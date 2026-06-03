@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<!-- Installed to /Library/LaunchAgents. Starts at (automatic) login in the GUI session, restarts after an unexpected stop. -->
+<plist version="1.0">
+<dict>
+    <key>Label</key>
+    <string>com.headlessmac.agent</string>
+    <key>ProgramArguments</key>
+    <array>
+        <string>/Library/Application Support/HeadlessMac/HeadlessMacAgent.app/Contents/MacOS/headless-agent</string>
+    </array>
+    <key>LimitLoadToSessionType</key>
+    <string>Aqua</string>
+    <key>RunAtLoad</key>
+    <true/>
+    <key>KeepAlive</key>
+    <true/>
+    <key>ThrottleInterval</key>
+    <integer>10</integer>
+    <key>ProcessType</key>
+    <string>Interactive</string>
+</dict>
+</plist>
