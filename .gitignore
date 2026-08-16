@@ -2,5 +2,4 @@
 dist/
 .swiftpm/
 .DS_Store
-Tests/
 scripts/web-stub/

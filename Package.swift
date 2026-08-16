@@ -26,5 +26,7 @@ let package = Package(
             "HeadlessCore", "HeadlessSystem",
             .product(name: "ArgumentParser", package: "swift-argument-parser"),
         ]),
+        .testTarget(name: "HeadlessCoreTests", dependencies: ["HeadlessCore"]),
+        .testTarget(name: "HeadlessIntegrationTests", dependencies: ["HeadlessCore", "HeadlessSystem", "headlessd", "headless", "headless-agent"]),
     ]
 )
