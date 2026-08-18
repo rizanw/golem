@@ -1,0 +1,223 @@
+import Foundation
+import Testing
+import HeadlessCore
+import HeadlessSystem
+@testable import headlessd
+@testable import headless
+
+private let me = getuid()
+private let missingSocket = "/tmp/hm-check-missing-\(UUID().uuidString.prefix(8)).sock"
+
+private let readyFacts = Facts(
+    appleSilicon: true, macOSMajor: Readiness.currentMacOSMajor, daemonUp: true,
+    agent: AgentInfo(uid: me, inputMonitoringGranted: true), fileVault: true,
+    autoLoginUID: me, ownerUID: me, autorestartSupported: true, powerAttachStart: true)
+
+private func check(_ args: [String] = ["check"], facts: @escaping (String) -> Facts,
+                   path: String = missingSocket) -> (code: Int32, out: String, err: String) {
+    var out: [String] = [], err: [String] = []
+    var env = CLIEnv(socketPath: path, out: { out.append($0) }, err: { err.append($0) }, timeZone: .gmt)
+    env.facts = facts
+    let code = CLI.run(args, env: env)
+    return (code, out.joined(separator: "\n"), err.joined(separator: "\n"))
+}
+
+private func tempFile(_ contents: Data) throws -> String {
+    let path = NSTemporaryDirectory() + "hm-\(UUID().uuidString)"
+    try contents.write(to: URL(fileURLWithPath: path))
+    return path
+}
+
+@Suite("Readiness_Check command and probes", .serialized)
+struct CheckTests {
+    // MARK: headless check
+
+    @Test func readyMacExitsZeroAndPrintsWarnings() {
+        let r = check(facts: { _ in readyFacts })
+        #expect(r.code == 0)
+        #expect(r.err == "")
+        #expect(r.out == """
+        [met]    Daemon running
+        [met]    Agent running
+        [met]    Input Monitoring granted
+        [met]    Supported platform
+        [met]    Automatic login user is the Owner
+
+        Warnings:
+          ! \(Readiness.cannotRecoverWarning)
+        """)
+    }
+
+    @Test func unmetItemsPrintActionAndNeedsAndExitOne() {
+        let facts = Facts(appleSilicon: false, macOSMajor: 14, daemonUp: false, agent: nil, fileVault: false,
+                          autoLoginUID: me + 1, ownerUID: me, autorestartSupported: false, powerAttachStart: false)
+        let r = check(facts: { _ in facts })
+        #expect(r.code == 1)
+        #expect(r.err == "")
+        let platform = readiness(facts).items[3]
+        guard case .cannotBeMet(let reason) = platform.state else { Issue.record("expected cannotBeMet"); return }
+        #expect(r.out == """
+        [unmet]  Daemon running
+                 Run `sudo headless install` to load the daemon (com.headlessmac.daemon).
+                 Needs: Remote Login (SSH) only
+        [unmet]  Agent running
+                 Log in as the Owner so launchd starts the agent (com.headlessmac.agent).
+                 Needs: Remote Login (SSH) only
+        [unmet]  Input Monitoring granted
+                 Allow HeadlessMacAgent in System Settings > Privacy & Security > Input Monitoring.
+                 Needs: Screen Sharing or an external display
+        [cannot] Supported platform
+                 Cannot be met on this Mac: \(reason)
+        [unmet]  Automatic login user is the Owner
+                 Set automatic login to the Owner: `sudo sysadminctl -autologin set -userName <owner>`.
+                 Needs: Remote Login (SSH) only
+
+        Warnings:
+          ! \(Readiness.manualPowerOnWarning)
+          ! \(Readiness.diskReadableWarning)
+        """)
+    }
+
+    @Test func cannotBeMetAloneDoesNotFailTheCheck() {
+        let facts = Facts(appleSilicon: false, macOSMajor: Readiness.currentMacOSMajor, daemonUp: true,
+                          agent: readyFacts.agent, fileVault: true, autoLoginUID: me, ownerUID: me,
+                          autorestartSupported: true, powerAttachStart: false)
+        let r = check(facts: { _ in facts })
+        #expect(r.code == 0)
+        #expect(r.out.contains("[cannot] Supported platform"))
+    }
+
+    @Test func jsonListsEveryItemWithExplicitNulls() throws {
+        let facts = Facts(appleSilicon: true, macOSMajor: Readiness.currentMacOSMajor, daemonUp: true,
+                          agent: AgentInfo(uid: me, inputMonitoringGranted: false), fileVault: false,
+                          autoLoginUID: nil, ownerUID: me, autorestartSupported: true, powerAttachStart: true)
+        let r = check(["check", "--json"], facts: { _ in facts })
+        #expect(r.code == 1)
+        #expect(!r.out.contains("\n"))
+        let obj = try #require(try JSONSerialization.jsonObject(with: Data(r.out.utf8)) as? [String: Any])
+        #expect(obj["schema_version"] as? Int == 1)
+        #expect(obj["ready"] as? Bool == false)
+        #expect(obj["warnings"] as? [String] == [Readiness.cannotRecoverWarning, Readiness.diskReadableWarning])
+        let items = try #require(obj["items"] as? [[String: Any]])
+        #expect(items.map { $0["name"] as? String } == readiness(facts).items.map(\.name))
+        for item in items { #expect(item.count == 5) }
+        let input = items[2]
+        #expect(input["state"] as? String == "unmet")
+        #expect(input["needs"] as? String == "screen")
+        #expect(input["reason"] is NSNull)
+        #expect(items[0]["state"] as? String == "met")
+        #expect(items[0]["action"] is NSNull)
+    }
+
+    @Test func worksWithTheDaemonDown() {
+        // Real daemon probe against a missing socket: no "not running" exit 3, just an unmet item.
+        let r = check(facts: { path in
+            let d = Probes.daemon(socketPath: path)
+            return Facts(appleSilicon: true, macOSMajor: Readiness.currentMacOSMajor, daemonUp: d.up, agent: d.agent,
+                         fileVault: true, autoLoginUID: me, ownerUID: me, autorestartSupported: true,
+                         powerAttachStart: true)
+        })
+        #expect(r.code == 1)
+        #expect(r.err == "")
+        #expect(r.out.hasPrefix("[unmet]  Daemon running"))
+        #expect(r.out.contains("[unmet]  Agent running"))
+    }
+
+    @Test func liveProbesRunWithTheDaemonDown() {
+        let f = Probes().facts(socketPath: missingSocket)
+        #expect(f.daemonUp == false)
+        #expect(f.agent == nil)
+        #expect(f.macOSMajor == ProcessInfo.processInfo.operatingSystemVersion.majorVersion)
+        #expect(f.ownerUID != nil)
+        #expect(Probes.appleSilicon() == Self.arm64())
+    }
+
+    private static func arm64() -> Bool {
+        Probes.launch("/usr/sbin/sysctl", ["-n", "hw.optional.arm64"])?.output.hasPrefix("1") == true
+    }
+
+    // MARK: daemon reachability
+
+    @Test func daemonProbeReportsUpAndTheAgent() throws {
+        let path = "/tmp/hm-check-\(UUID().uuidString.prefix(8)).sock"
+        let queue = DispatchQueue(label: "test.check")
+        let store = FakeStore()
+        store.owner = me
+        let server = IPCServer(path: path, queue: queue, log: { _ in })
+        server.controller = Controller(store: store, power: FakePowerControl(), source: FakePowerSource(.mains),
+                                       agent: server, log: { _ in })
+        try queue.sync { try server.start() }
+        defer { queue.sync { server.stop() } }
+
+        #expect(Probes.daemon(socketPath: path) == (true, nil))
+        let hello = AgentInfo(uid: me, inputMonitoringGranted: true)
+        _ = try IPCClient(path: path).send(.agentHello(hello))
+        #expect(Probes.daemon(socketPath: path) == (true, hello))
+        // Another user's daemon refuses `readiness` but is still up.
+        store.owner = me + 1
+        #expect(Probes.daemon(socketPath: path) == (true, nil))
+        #expect(Probes.daemon(socketPath: missingSocket) == (false, nil))
+    }
+
+    // MARK: system probes
+
+    @Test(arguments: [
+        (nil, true),
+        ("BootPreference\t%00\n", false),
+        ("BootPreference\t%01\n", true),
+        ("BootPreference\t%02\n", false),
+    ] as [(String?, Bool)])
+    func bootPreferenceDecidesPowerAttachStart(_ output: String?, _ expected: Bool) {
+        #expect(Probes.powerAttachStart(bootPreference: output) == expected)
+    }
+
+    @Test func toolProbesParseTheirOutput() {
+        func probes(_ table: [String: (Int32, String)]) -> Probes {
+            Probes(run: { path, args in table[([path] + args).joined(separator: " ")] })
+        }
+        let on = probes([
+            "/usr/bin/fdesetup isactive": (0, "true\n"),
+            "/usr/sbin/pmset -g": (0, "System-wide power settings:\n autorestart          0\n sleep 1\n"),
+            "/usr/sbin/nvram BootPreference": (0, "BootPreference\t%00\n"),
+        ])
+        #expect(on.fileVault())
+        #expect(on.autorestartSupported())
+        #expect(!on.powerAttachStart())
+
+        let off = probes([
+            "/usr/bin/fdesetup isactive": (1, "false\n"),
+            "/usr/sbin/pmset -g": (0, " sleep 1\n"),
+            "/usr/sbin/nvram BootPreference": (1, ""),
+        ])
+        #expect(!off.fileVault())
+        #expect(!off.autorestartSupported())
+        #expect(off.powerAttachStart())
+
+        let missing = probes([:])
+        #expect(!missing.fileVault())
+        #expect(!missing.autorestartSupported())
+        #expect(!missing.powerAttachStart())
+    }
+
+    @Test func autoLoginUserIsReadFromLoginWindowPreferences() throws {
+        let name = try #require(getpwuid(me).map { String(cString: $0.pointee.pw_name) })
+        let withUser = try tempFile(try PropertyListSerialization.data(
+            fromPropertyList: ["autoLoginUser": name], format: .binary, options: 0))
+        let without = try tempFile(try PropertyListSerialization.data(
+            fromPropertyList: ["lastUser": "loggedIn"], format: .xml, options: 0))
+        let unknown = try tempFile(try PropertyListSerialization.data(
+            fromPropertyList: ["autoLoginUser": "no-such-user-\(UUID().uuidString.prefix(6))"], format: .xml, options: 0))
+        defer { [withUser, without, unknown].forEach { unlink($0) } }
+        #expect(Probes(loginWindowPlist: withUser).autoLoginUID() == me)
+        #expect(Probes(loginWindowPlist: without).autoLoginUID() == nil)
+        #expect(Probes(loginWindowPlist: unknown).autoLoginUID() == nil)
+        #expect(Probes(loginWindowPlist: "/nonexistent.plist").autoLoginUID() == nil)
+    }
+
+    @Test func ownerComesFromOwnerFileElseTheCurrentUser() throws {
+        let file = try tempFile(Data(#"{"ownerUID":4242}"#.utf8))
+        defer { unlink(file) }
+        #expect(Probes(ownerFile: file).ownerUID() == 4242)
+        #expect(Probes(ownerFile: "/nonexistent.json").ownerUID() == me)
+    }
+}

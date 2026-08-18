@@ -1,0 +1,204 @@
+import Foundation
+import Testing
+import HeadlessCore
+import HeadlessSystem
+@testable import headlessd
+@testable import headless
+
+/// `sudo headless uninstall [--yes]` against a temp root, a real Controller on a temp socket backed by a
+/// file StateStore in that root, and a fake launchctl.
+@Suite("Uninstall", .serialized)
+struct UninstallTests {
+    final class Calls: @unchecked Sendable {
+        private let lock = NSLock()
+        private var _items: [[String]] = []
+        var items: [[String]] { lock.withLock { _items } }
+        func add(_ c: [String]) { lock.withLock { _items.append(c) } }
+    }
+
+    final class Rig {
+        let root: URL
+        let dir: URL
+        let sock = "/tmp/hm-un-\(UUID().uuidString.prefix(8)).sock"
+        let calls = Calls()
+        let queue = DispatchQueue(label: "test.uninstall")
+        let power = FakePowerControl()
+        var server: IPCServer?
+        var out: [String] = []
+        var err: [String] = []
+        /// Run when the fake launchctl is asked to kickstart the agent.
+        var onAgentKickstart: () -> Void = {}
+
+        init(daemon: Bool = true, state: State? = nil, ledger: [LedgerEntry] = [], lid: LidState = .open) throws {
+            root = FileManager.default.temporaryDirectory.appendingPathComponent("hm-uninstall-\(UUID().uuidString)")
+            dir = root.appendingPathComponent(String(InstallPaths.directory.dropFirst()))
+            let store = StateStore(directory: dir)
+            if let state { try store.save(state) }
+            if !ledger.isEmpty { try store.saveLedger(ledger) }
+            try store.saveOwner(uid: getuid())
+            for path in [InstallPaths.daemonPlist, InstallPaths.agentPlist] {
+                try AtomicFile.write(Data("<plist/>".utf8), to: url(path))
+            }
+            let link = url(InstallPaths.link)
+            try FileManager.default.createDirectory(at: link.deletingLastPathComponent(), withIntermediateDirectories: true)
+            try FileManager.default.createSymbolicLink(atPath: link.path, withDestinationPath: dir.appendingPathComponent("headless").path)
+            try Data("cli".utf8).write(to: dir.appendingPathComponent("headless"))
+
+            power.lid = lid
+            if daemon {
+                let s = IPCServer(path: sock, queue: queue, log: { _ in })
+                let c = Controller(store: StateStore(directory: dir), power: power, source: FakePowerSource(.mains),
+                                   agent: s, stats: nil, log: { _ in })
+                s.controller = c
+                try queue.sync { try s.start() }
+                server = s
+            }
+        }
+
+        deinit { if let server { queue.sync { server.stop() } } }
+
+        func url(_ abs: String) -> URL { root.appendingPathComponent(String(abs.dropFirst())) }
+        func exists(_ abs: String) -> Bool {
+            let p = url(abs).path
+            return FileManager.default.fileExists(atPath: p) || (try? FileManager.default.destinationOfSymbolicLink(atPath: p)) != nil
+        }
+        var launchctl: [[String]] { calls.items.filter { $0[0] == "/bin/launchctl" }.map { Array($0.dropFirst()) } }
+
+        func send(_ r: Request) throws -> Response { try IPCClient(path: sock).send(r) }
+
+        func run(_ args: [String] = ["uninstall", "--yes"], euid: uid_t = 0) -> Int32 {
+            let calls = self.calls
+            let kick = { [unowned self] in self.onAgentKickstart() }
+            var o: [String] = [], e: [String] = []
+            var env = CLIEnv(socketPath: sock, out: { o.append($0) }, err: { e.append($0) }, timeZone: .gmt)
+            env.install = InstallEnv(
+                euid: euid, environment: ["SUDO_UID": "\(getuid())"],
+                source: root, root: root,
+                run: { tool, args in
+                    calls.add([tool] + args)
+                    if args.first == "kickstart", args.last?.hasSuffix(InstallPaths.agentLabel) == true { kick() }
+                    // A booted-out daemon: kickstart fails, as launchd does for an unknown service.
+                    if args.first == "kickstart" { return (113, "Could not find service") }
+                    return (0, "")
+                },
+                chownToRoot: false, pause: { _ in })
+            let code = CLI.run(args, env: env)
+            out = o
+            err = e
+            return code
+        }
+
+        func assertRemoved() {
+            for p in [InstallPaths.directory, InstallPaths.daemonPlist, InstallPaths.agentPlist, InstallPaths.link] {
+                #expect(!exists(p), "left behind: \(p)")
+            }
+        }
+
+        func assertNothingRemoved() {
+            for p in [InstallPaths.directory, InstallPaths.daemonPlist, InstallPaths.agentPlist, InstallPaths.link] {
+                #expect(exists(p), "removed: \(p)")
+            }
+            #expect(!launchctl.contains { $0.first == "bootout" })
+        }
+    }
+
+    @Test func withoutRootSaysRunWithSudo() throws {
+        let rig = try Rig()
+        #expect(rig.run(euid: 501) == 1)
+        #expect(rig.err == ["run with sudo"])
+        rig.assertNothingRemoved()
+    }
+
+    @Test func turnsModeOffRestoresTheLedgerThenRemovesEverything() throws {
+        let rig = try Rig()
+        guard case .ok = try rig.send(.command(.setMode(true), confirm: false)) else { Issue.record("on failed"); return }
+        #expect(rig.power.sleepDisabledValue)
+
+        #expect(rig.run() == 0)
+        #expect(!rig.power.sleepDisabledValue)          // the ledger's `before` value is back
+        #expect(rig.out.first == "Headless mode: off")
+        #expect(rig.out.last == "Removed Headless_Mac.")
+        #expect(rig.launchctl == [
+            ["bootout", "gui/\(getuid())/\(InstallPaths.agentLabel)"],
+            ["bootout", "system/\(InstallPaths.daemonLabel)"],
+        ])
+        rig.assertRemoved()
+    }
+
+    @Test func settingChangedByHandIsLeftAndNamed() throws {
+        let rig = try Rig()
+        guard case .ok = try rig.send(.command(.setMode(true), confirm: false)) else { Issue.record("on failed"); return }
+        rig.power.autorestartValue = false               // the owner turned it off by hand while on
+        #expect(rig.run() == 0)
+        #expect(rig.out.contains { $0.hasPrefix("Left unchanged (changed by hand):") })
+        #expect(rig.power.autorestartValue == false)
+        rig.assertRemoved()
+    }
+
+    @Test func sleepRiskWithoutYesOffTerminalExits4AndRemovesNothing() throws {
+        let rig = try Rig(lid: .closed)
+        guard case .ok = try rig.send(.command(.setMode(true), confirm: true)) else { Issue.record("on failed"); return }
+        #expect(rig.run(["uninstall"]) == 4)
+        #expect(rig.err.last?.contains("--yes") == true)
+        rig.assertNothingRemoved()
+        #expect(rig.power.sleepDisabledValue)            // still on: nothing changed
+    }
+
+    @Test func pendingSnapshotWithNoAgentFailsAndRemovesNothing() throws {
+        var st = State.initial
+        st.headlessMode = true
+        st.deviceSnapshots[.display] = .display(brightness: 0.6)
+        let rig = try Rig(state: st)
+        #expect(rig.run() == 1)
+        #expect(rig.err.last?.contains("the agent did not restore: display") == true)
+        #expect(rig.launchctl.contains(["kickstart", "gui/\(getuid())/\(InstallPaths.agentLabel)"]))
+        rig.assertNothingRemoved()
+    }
+
+    @Test func agentRestoringAfterKickstartLetsRemovalFinish() throws {
+        var st = State.initial
+        st.headlessMode = true
+        st.deviceSnapshots[.display] = .display(brightness: 0.6)
+        let rig = try Rig(state: st)
+        // The agent comes back, restores the display and clears its snapshot.
+        rig.onAgentKickstart = { [unowned rig] in _ = try? rig.send(.snapshot(.display, nil)) }
+        #expect(rig.run() == 0)
+        rig.assertRemoved()
+    }
+
+    @Test func daemonDownIsStartedFirst() throws {
+        let rig = try Rig(daemon: false, ledger: [LedgerEntry(setting: "SleepDisabled", before: "0", applied: "1")])
+        #expect(rig.run() == 1)                          // the fake never brings it up
+        #expect(rig.err.last?.hasPrefix("could not start headlessd, so nothing was restored or removed") == true)
+        #expect(Array(rig.launchctl.prefix(2)) == [
+            ["kickstart", "system/\(InstallPaths.daemonLabel)"],
+            ["bootstrap", "system", rig.url(InstallPaths.daemonPlist).path],
+        ])
+        rig.assertNothingRemoved()
+    }
+
+    @Test func daemonDownWithNothingToRestoreStillRemoves() throws {
+        let rig = try Rig(daemon: false, state: .initial)
+        #expect(rig.run() == 0)
+        #expect(rig.out.contains("headlessd is not running; nothing to restore"))
+        rig.assertRemoved()
+    }
+
+    @Test func stateAndLedgerFilesGoToo() throws {
+        let rig = try Rig()
+        guard case .ok = try rig.send(.command(.setMode(true), confirm: false)) else { Issue.record("on failed"); return }
+        #expect(FileManager.default.fileExists(atPath: rig.dir.appendingPathComponent("state.json").path))
+        #expect(rig.run() == 0)
+        #expect(!FileManager.default.fileExists(atPath: rig.dir.path))
+    }
+
+    @Test func heartbeatFileGoesToo() throws {
+        let rig = try Rig()
+        let store = StateStore(directory: rig.dir)
+        try store.saveHeartbeat("https://hc-ping.com/secret-uuid")
+        #expect(FileManager.default.fileExists(atPath: store.heartbeatURL.path))
+        #expect(rig.run() == 0)
+        #expect(!FileManager.default.fileExists(atPath: store.heartbeatURL.path))
+        #expect(!FileManager.default.fileExists(atPath: rig.dir.path))
+    }
+}
