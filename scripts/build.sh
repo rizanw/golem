@@ -42,9 +42,11 @@ done
 # --- 2. Stage and bundle
 log "staging into $DIST"
 rm -rf "$DIST"
-mkdir -p "$DIST/$APP_NAME/Contents/MacOS"
+mkdir -p "$DIST/$APP_NAME/Contents/MacOS" "$DIST/$APP_NAME/Contents/Resources"
 cp "$BIN/golemd" "$BIN/golem" "$DIST/"
 cp "$BIN/golem-agent" "$DIST/$APP_NAME/Contents/MacOS/golem-agent"
+# The icon System Settings shows next to GolemAgent, e.g. under Input Monitoring.
+cp "$ROOT/Resources/AppIcon.icns" "$DIST/$APP_NAME/Contents/Resources/AppIcon.icns"
 # launchd plists, read by `sudo ./dist/golem install` from its own directory.
 for plist in "$ROOT"/Resources/launchd/*.plist; do
     plutil -lint "$plist" >/dev/null || die "invalid plist $plist"
@@ -60,6 +62,8 @@ cat > "$DIST/$APP_NAME/Contents/Info.plist" <<EOF
     <string>$BUNDLE_ID</string>
     <key>CFBundleName</key>
     <string>GolemAgent</string>
+    <key>CFBundleIconFile</key>
+    <string>AppIcon</string>
     <key>CFBundleExecutable</key>
     <string>golem-agent</string>
     <key>CFBundlePackageType</key>
