@@ -1,12 +1,12 @@
 #!/bin/bash
-# Build and sign Headless Mac.
+# Build and sign Golem.
 #
 # Produces in dist/:
-#   headlessd, headless, HeadlessMacAgent.app, com.headlessmac.{daemon,agent}.plist
-#   Install from there with: sudo ./dist/headless install
+#   golemd, golem, GolemAgent.app, xyz.rzndwb.golem.{daemon,agent}.plist
+#   Install from there with: sudo ./dist/golem install
 #
 # Signing:
-#   - HEADLESS_SIGN_IDENTITY set: sign with that identity (Developer ID name or SHA-1 hash).
+#   - GOLEM_SIGN_IDENTITY set: sign with that identity (Developer ID name or SHA-1 hash).
 #   - otherwise: create a local self-signed code-signing certificate once, in a dedicated
 #     keychain, and reuse it on every later build so the designated requirement stays
 #     stable and the Input Monitoring grant survives rebuilds.
@@ -17,14 +17,14 @@
 set -euo pipefail
 
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
-DIST="${HEADLESS_DIST:-$ROOT/dist}"
-APP_NAME="HeadlessMacAgent.app"
-BUNDLE_ID="com.headlessmac.agent"
-VERSION="${HEADLESS_VERSION:-0.1.0}"
+DIST="${GOLEM_DIST:-$ROOT/dist}"
+APP_NAME="GolemAgent.app"
+BUNDLE_ID="xyz.rzndwb.golem.agent"
+VERSION="${GOLEM_VERSION:-0.1.0}"
 
-CERT_CN="${HEADLESS_LOCAL_CERT_CN:-HeadlessMac Local Signing}"
-KEYCHAIN="${HEADLESS_KEYCHAIN:-$HOME/Library/Keychains/headless-mac-signing.keychain-db}"
-KEYCHAIN_PASSWORD="${HEADLESS_KEYCHAIN_PASSWORD:-headless-mac-local}"
+CERT_CN="${GOLEM_LOCAL_CERT_CN:-Golem Local Signing}"
+KEYCHAIN="${GOLEM_KEYCHAIN:-$HOME/Library/Keychains/golem-signing.keychain-db}"
+KEYCHAIN_PASSWORD="${GOLEM_KEYCHAIN_PASSWORD:-golem-local}"
 OPENSSL=/usr/bin/openssl   # LibreSSL: writes PKCS#12 that `security import` accepts.
 
 log() { printf '==> %s\n' "$*" >&2; }
@@ -35,7 +35,7 @@ log "swift build -c release"
 cd "$ROOT"
 swift build -c release
 BIN="$(swift build -c release --show-bin-path)"
-for p in headlessd headless headless-agent; do
+for p in golemd golem golem-agent; do
     [[ -x "$BIN/$p" ]] || die "missing build product $BIN/$p"
 done
 
@@ -43,9 +43,9 @@ done
 log "staging into $DIST"
 rm -rf "$DIST"
 mkdir -p "$DIST/$APP_NAME/Contents/MacOS"
-cp "$BIN/headlessd" "$BIN/headless" "$DIST/"
-cp "$BIN/headless-agent" "$DIST/$APP_NAME/Contents/MacOS/headless-agent"
-# launchd plists, read by `sudo ./dist/headless install` from its own directory.
+cp "$BIN/golemd" "$BIN/golem" "$DIST/"
+cp "$BIN/golem-agent" "$DIST/$APP_NAME/Contents/MacOS/golem-agent"
+# launchd plists, read by `sudo ./dist/golem install` from its own directory.
 for plist in "$ROOT"/Resources/launchd/*.plist; do
     plutil -lint "$plist" >/dev/null || die "invalid plist $plist"
     cp "$plist" "$DIST/"
@@ -59,9 +59,9 @@ cat > "$DIST/$APP_NAME/Contents/Info.plist" <<EOF
     <key>CFBundleIdentifier</key>
     <string>$BUNDLE_ID</string>
     <key>CFBundleName</key>
-    <string>HeadlessMacAgent</string>
+    <string>GolemAgent</string>
     <key>CFBundleExecutable</key>
-    <string>headless-agent</string>
+    <string>golem-agent</string>
     <key>CFBundlePackageType</key>
     <string>APPL</string>
     <key>CFBundleInfoDictionaryVersion</key>
@@ -117,7 +117,7 @@ subjectKeyIdentifier = hash
 EOF
     "$OPENSSL" req -x509 -newkey rsa:2048 -nodes -days 3650 \
         -config "$tmp/cert.cnf" -keyout "$tmp/key.pem" -out "$tmp/cert.pem" 2>/dev/null
-    local p12pass="headless"
+    local p12pass="golem"
     "$OPENSSL" pkcs12 -export -inkey "$tmp/key.pem" -in "$tmp/cert.pem" \
         -name "$CERT_CN" -passout "pass:$p12pass" -out "$tmp/id.p12"
     security import "$tmp/id.p12" -k "$KEYCHAIN" -P "$p12pass" -T /usr/bin/codesign >/dev/null
@@ -127,9 +127,9 @@ EOF
     rm -rf "$tmp"
 }
 
-if [[ -n "${HEADLESS_SIGN_IDENTITY:-}" ]]; then
-    IDENTITY="$HEADLESS_SIGN_IDENTITY"
-    log "signing with HEADLESS_SIGN_IDENTITY"
+if [[ -n "${GOLEM_SIGN_IDENTITY:-}" ]]; then
+    IDENTITY="$GOLEM_SIGN_IDENTITY"
+    log "signing with GOLEM_SIGN_IDENTITY"
     TIMESTAMP_ARGS=(--timestamp)
 else
     ensure_keychain
@@ -154,12 +154,12 @@ sign() {
     codesign --force --options runtime "${TIMESTAMP_ARGS[@]}" ${KEYCHAIN_ARGS[@]+"${KEYCHAIN_ARGS[@]}"} \
         --identifier "$ident" --sign "$IDENTITY" "$target"
 }
-sign com.headlessmac.daemon "$DIST/headlessd"
-sign com.headlessmac.cli    "$DIST/headless"
+sign xyz.rzndwb.golem.daemon "$DIST/golemd"
+sign xyz.rzndwb.golem.cli    "$DIST/golem"
 sign "$BUNDLE_ID"           "$DIST/$APP_NAME"
 
 # --- 5. Verify
-for t in "$DIST/headlessd" "$DIST/headless" "$DIST/$APP_NAME"; do
+for t in "$DIST/golemd" "$DIST/golem" "$DIST/$APP_NAME"; do
     codesign --verify --deep --strict "$t" || die "codesign verify failed: $t"
     if codesign -dv "$t" 2>&1 | grep -q 'Signature=adhoc'; then
         die "ad-hoc signature found on $t"

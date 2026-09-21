@@ -1,0 +1,2648 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="dark light">
+<title>Golem</title>
+<style>
+:root {
+  color-scheme: dark light;
+  --ground: #161719;
+  --face: #222326;
+  --face-2: #2a2b2f;
+  --edge: rgb(255 255 255 / 0.07);
+  --edge-strong: rgb(255 255 255 / 0.14);
+  --ink: #f2f2f0;
+  --mute: #9b9da2;
+  --faint: #8d8f94;
+  --led: #ffffff;
+  --led-glow: rgb(255 255 255 / 0.55);
+  --led-off: #3a3b3f;
+  --well: #0e0f10;
+  --well-lit: #0e0f10;
+  --warn: #ffb340;
+  --err: #ff7a6e;
+  --on-err: #161719;
+  --focus: #9ec5ff;
+  --field: #18191b;
+  --btn: #f2f2f0;
+  --btn-ink: #161719;
+  --track: #18191b;
+  --chip: #3a3b3f;
+  --radius: 14px;
+  --font: -apple-system, BlinkMacSystemFont, "SF Pro Text", system-ui, "Helvetica Neue", sans-serif;
+}
+@media (prefers-color-scheme: light) {
+  :root {
+    --ground: #dfe0e3;
+    --face: #f1f1f3;
+    --face-2: #e8e9eb;
+    --edge: rgb(0 0 0 / 0.07);
+    --edge-strong: rgb(0 0 0 / 0.14);
+    --ink: #1b1c1e;
+    --mute: #5c5e63;
+    --faint: #5e6065;
+    --led: #ffffff;
+    --led-glow: rgb(255 255 255 / 1);
+    --led-off: #55575c;
+    --well: #c3c4c8;
+    --well-lit: #7d7f84;
+    --warn: #a85a00;
+    --err: #c4291c;
+    --on-err: #ffffff;
+    --focus: #0a64d8;
+    --field: #ffffff;
+    --btn: #1b1c1e;
+    --btn-ink: #f2f2f0;
+    --track: #e3e4e7;
+    --chip: #ffffff;
+  }
+}
+* { box-sizing: border-box; }
+html { -webkit-text-size-adjust: 100%; scrollbar-gutter: stable; scroll-padding-top: 3.5rem; }  /* views of different heights keep the slab in place */
+body {
+  margin: 0;
+  min-height: 100vh;
+  background: var(--ground);
+  color: var(--ink);
+  font: 400 1rem/1.45 var(--font);
+  font-variant-numeric: tabular-nums;
+  overflow-wrap: anywhere;
+  -webkit-font-smoothing: antialiased;
+}
+::selection { background: var(--focus); color: var(--btn-ink); }
+:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
+[hidden] { display: none !important; }
+
+main {
+  width: 100%;
+  max-width: 34rem;
+  margin: 0 auto;
+  padding: max(1rem, env(safe-area-inset-top)) 1rem 2.5rem;
+  display: grid;
+  gap: 0.75rem;
+}
+
+/* The machined slab: the whole console is one face; groups are divided by hairlines. */
+.slab {
+  background: var(--face);
+  border: 1px solid var(--edge);
+  border-radius: var(--radius);
+  box-shadow: 0 1px 0 var(--edge-strong) inset, 0 -1px 0 rgb(0 0 0 / 0.12) inset, 0 10px 28px -18px rgb(0 0 0 / 0.55);
+}
+.group { border-top: 1px solid var(--edge-strong); }
+
+.top {
+  display: grid;
+  grid-template-columns: auto 1fr auto;
+  align-items: center;
+  gap: 0.25rem 0.875rem;
+  padding: 1.125rem 1rem 1.125rem 1.25rem;
+}
+/* The light sits in a small recessed well, like the pinhole on the machine's face. */
+.led {
+  margin: 4px;
+  width: 0.625rem;
+  height: 0.625rem;
+  border-radius: 50%;
+  background: var(--led-off);
+  box-shadow: 0 0 0 4px var(--well), 0 0 0 5px var(--edge-strong);
+  transition: background-color 250ms ease-out, box-shadow 250ms ease-out;
+}
+.led[data-state="awake"],
+.led[data-state="idle"] {
+  background: var(--led);
+  box-shadow: 0 0 5px 2px var(--led-glow), 0 0 0 4px var(--well-lit), 0 0 0 5px var(--edge-strong), 0 0 12px 3px var(--led-glow);
+}
+.led[data-state="idle"] { animation: breathe 4.2s ease-in-out infinite; }
+@keyframes breathe {
+  0%, 100% { opacity: 1; box-shadow: 0 0 5px 2px var(--led-glow), 0 0 0 4px var(--well-lit), 0 0 0 5px var(--edge-strong), 0 0 12px 3px var(--led-glow); }
+  50% { background: var(--led-off); box-shadow: 0 0 0 0 transparent, 0 0 0 4px var(--well-lit), 0 0 0 5px var(--edge-strong), 0 0 0 0 transparent; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .led[data-state="idle"] { animation: none; box-shadow: 0 0 3px 1px var(--led-glow), 0 0 0 4px var(--well-lit), 0 0 0 5px var(--edge-strong); }
+}
+.name { font-size: 1.0625rem; font-weight: 600; letter-spacing: -0.01em; margin: 0; }
+.state { grid-column: 2 / 4; margin: 0; color: var(--mute); font-size: 0.9375rem; }
+.top .age { margin: 0; justify-self: end; text-align: right; white-space: nowrap; }
+.state strong { color: var(--ink); font-weight: 500; }
+.state.is-stale, .state.is-stale strong { color: var(--faint); }
+.glance { grid-column: 2 / 4; margin: 0; font-size: 0.9375rem; }
+.glance .sep { color: var(--faint); margin: 0 0.375rem 0 0.125rem; }
+.glance > span { white-space: nowrap; }  /* each "·" travels with the item after it, so no line ends on one */
+.age { color: var(--faint); font-size: 0.8125rem; }
+
+/* The master switch: headless mode, first in Settings and the subject of the state line, so it reads first. */
+.master .row-label { font-weight: 600; }
+
+.group-title {
+  margin: 0;
+  padding: 0.875rem 1.25rem 0.25rem;
+  font-size: 0.6875rem;
+  font-weight: 600;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--mute);
+}
+.row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.25rem 1rem;
+  padding: 0.75rem 1.25rem;
+  min-height: 3.25rem;
+}
+.row + .row { border-top: 1px solid var(--edge); }
+/* A hidden Protection row (its device is absent) takes no hairline with it. */
+#protections > .row { border-top: 0; }
+#protections > .row:not([hidden]) ~ .row { border-top: 1px solid var(--edge); }
+.row-label { margin: 0; font-weight: 500; }
+.row-note { flex-basis: 100%; margin: 0; color: var(--mute); font-size: 0.875rem; }
+.row-note.is-warn { color: var(--warn); }
+.row-note code, .notice code { font-family: ui-monospace, "SF Mono", Menlo, monospace; font-size: 0.8125rem; color: var(--ink); }
+
+.vitals {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  margin: 0;
+  padding: 0.25rem 0.5rem 0.75rem;
+}
+.vital { padding: 0.625rem 0.75rem; min-width: 0; }
+.vital dt { font-size: 0.8125rem; color: var(--mute); }
+.vital dd { margin: 0.125rem 0 0; font-size: 1.0625rem; font-weight: 500; }
+.vital dd .unit { color: var(--mute); font-weight: 400; font-size: 0.875rem; margin-left: 0.125rem; }
+.vital.wide { grid-column: 1 / -1; }
+.vital dd .unit, .vital dd .nowrap { white-space: nowrap; }
+.vital dd.unknown { color: var(--faint); font-weight: 400; }
+
+#console-view { display: grid; gap: 0.75rem; }
+
+/* View navigation: four quiet links under the status band. It stays in reach while a long list
+   scrolls; the open view is set in ink and weight, with a hairline the width of its label. */
+.views {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  display: flex;
+  gap: 0 clamp(0.75rem, 4.5vw, 2rem);
+  padding: 0 1.25rem;
+  background: var(--face);
+  border-top: 1px solid var(--edge);
+  /* At rest this lands on the next group's own hairline; once stuck it is the seam above the list. */
+  box-shadow: 0 1px 0 var(--edge-strong);
+}
+.view-link {
+  display: flex;
+  align-items: center;
+  justify-content: flex-start;
+  min-height: 2.75rem;
+  color: var(--mute);
+  font-size: 0.9375rem;
+  font-weight: 500;
+  text-decoration: none;
+  border-radius: 10px;
+  transition: color 150ms ease-out;
+}
+.view-link { flex: none; }
+.view-link > span { position: relative; padding: 0.25rem 0; white-space: nowrap; }  /* a tab name never breaks mid-word */
+.view-link:hover { color: var(--ink); }
+.view-link[aria-current="page"] { color: var(--ink); font-weight: 600; }
+.view-link[aria-current="page"] > span::after {
+  content: "";
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: -0.125rem;
+  height: 2px;
+  border-radius: 999px;
+  background: var(--ink);
+}
+.view-link:focus-visible { outline-offset: -2px; }
+@media (prefers-reduced-motion: reduce) { .view-link { transition: none; } }
+.list-view { border-top: 1px solid var(--edge-strong); }
+/* A list's own trouble sits at the top of its view, inside the slab, next to what it describes. */
+.list-error, .list-stale { margin: 0; padding: 0.75rem 1.25rem; font-size: 0.9375rem; }
+.list-error { color: var(--err); display: grid; gap: 0.125rem; background: color-mix(in srgb, var(--err) 7%, var(--face)); }
+.list-error p { margin: 0; text-wrap: pretty; }
+.list-error [id$="-reason"] { color: var(--ink); }   /* only the headline is red; the Mac's reason reads as text */
+.list-error strong, .list-stale strong { font-weight: 600; }
+.list-retry { color: var(--mute); font-size: 0.875rem; }
+.list-stale:not([hidden]) ~ .list-body .fig, .list-error:not([hidden]) ~ .list-body .fig,
+.list-stale:not([hidden]) ~ .list-body .port-reach { color: var(--mute); }
+.list-stale { color: var(--warn); background: color-mix(in srgb, var(--warn) 8%, var(--face)); }
+@media (prefers-color-scheme: light) { .list-stale { color: color-mix(in srgb, var(--warn) 82%, #000); } }
+/* Port filter: three native radios drawn as one machined segmented control.
+   Outer height matches the 2.75rem search field: 2.25rem segments + 2 × 0.1875rem padding + 2px border.
+   Each radio's hit area reaches over the padding and border, so a tap target stays 2.75rem tall. */
+.segmented { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 0.1875rem; margin: 0; padding: 0.1875rem; border: 1px solid color-mix(in srgb, var(--mute) 80%, var(--face)); border-radius: 12px; background: var(--track); }
+.segmented label { position: relative; display: flex; }
+.segmented input { position: absolute; opacity: 0; inset: calc(-0.1875rem - 1px) 0; margin: 0; cursor: pointer; }
+.segmented span { flex: 1; display: flex; align-items: center; justify-content: center; min-height: 2.25rem; padding: 0 0.5rem; border-radius: 9px; color: var(--mute); font-size: 0.875rem; font-weight: 500; text-align: center; transition: background-color 150ms ease-out, color 150ms ease-out; }
+.segmented input:checked + span { background: var(--chip); color: var(--ink); font-weight: 600; box-shadow: 0 0 0 1px var(--edge-strong), 0 1px 2px rgb(0 0 0 / 0.18); }
+.segmented input:focus-visible + span { outline: 2px solid var(--focus); outline-offset: 1px; }
+.segmented label:hover input:not(:checked) + span { color: var(--ink); }
+@media (prefers-reduced-motion: reduce) { .segmented span { transition: none; } }
+.tools-note { margin: 0; color: var(--mute); font-size: 0.8125rem; }
+/* Ports view rows: number, protocol and holder on one line; reach beneath. Rows always wrap. */
+.list-head.port-head, .port-main { display: grid; grid-template-columns: 4.25rem 2.75rem minmax(0, 1fr); gap: 0 0.75rem; align-items: baseline; }
+.port { padding: 0.625rem 1.25rem; border-top: 1px solid var(--edge); }
+.port-num { font-weight: 600; }
+.port-proto { color: var(--mute); font-size: 0.8125rem; font-weight: 500; }
+.port-holder { min-width: 0; overflow-wrap: anywhere; }
+.port-holder.is-quiet { color: var(--mute); }
+.holder-link { color: inherit; text-decoration: underline; text-decoration-color: color-mix(in srgb, var(--ink) 60%, transparent); text-underline-offset: 0.2em; text-decoration-thickness: 1px; padding: 0.625rem 0; margin: -0.625rem 0; }  /* the padding widens the tap area, not the line */
+.holder-link:hover { text-decoration-color: var(--ink); }
+.port-reach { display: block; margin: 0.125rem 0 0 8.5rem; color: var(--mute); font-size: 0.8125rem; }
+.port-reach.is-network { color: var(--ink); }
+
+/* Processes view: local filters, then the list. Figures sit in two right-aligned columns. */
+.list-tools { display: grid; gap: 0.625rem; padding: 0.875rem 1.25rem 1rem; }
+.list-error:not([hidden]) ~ .list-tools, .list-stale:not([hidden]) ~ .list-tools { border-top: 1px solid var(--edge); }
+.search-field { display: block; }
+.field[type="search"] { min-height: 2.75rem; }
+.tools-row { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem 1.25rem; }
+.sort-field { color: var(--mute); font-size: 0.875rem; }
+.field.select { width: auto; min-height: 2.75rem; padding: 0 0.75rem; cursor: pointer; }
+.toggle { display: flex; align-items: center; gap: 0.625rem; min-height: 2.75rem; cursor: pointer; }
+.list-body:not(:empty) { border-top: 1px solid var(--edge-strong); }
+.list-head, .proc-main {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 4.75rem 4.75rem;
+  gap: 0 0.75rem;
+  align-items: baseline;
+}
+.list-head {
+  padding: 0.625rem 1.25rem 0.5rem;
+  font-size: 0.6875rem;
+  font-weight: 600;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--mute);
+}
+.list-head .fig { line-height: 1.25; justify-self: end; white-space: nowrap; }  /* its note may reach left, over the short Name label */
+.list-head .fig small { display: block; font-size: inherit; font-weight: 500; letter-spacing: 0.04em; text-transform: none; color: var(--faint); }
+.proc-list { list-style: none; margin: 0; padding: 0; }
+.proc { border-top: 1px solid var(--edge); }
+/* Each entry is one quiet button; the open one sits on the slab's second face, its name in full. */
+.proc-head {
+  appearance: none;
+  display: block;
+  width: 100%;
+  margin: 0;
+  padding: 0.625rem 1.25rem;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  text-align: left;
+  cursor: pointer;
+  transition: background-color 150ms ease-out;
+}
+.proc-head:hover { background: color-mix(in srgb, var(--ink) 4%, transparent); }
+.proc-head:focus-visible { outline-offset: -2px; }
+.proc.is-open > .proc-head { background: var(--face-2); }
+.proc-name { font-weight: 500; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; padding-left: 0.9375rem; text-indent: -0.9375rem; }  /* a wrapped name hangs past its chevron */
+.proc-name::before {
+  content: "";
+  display: inline-block;
+  width: 0.4375rem;
+  height: 0.4375rem;
+  margin: 0 0.5rem 0.125rem 0;
+  border-right: 1.5px solid var(--mute);
+  border-bottom: 1.5px solid var(--mute);
+  transform: rotate(-45deg);
+  transition: transform 150ms ease-out;
+}
+.proc.is-open > .proc-head .proc-name { white-space: normal; overflow: visible; overflow-wrap: anywhere; }
+.proc.is-open > .proc-head .proc-name::before { transform: rotate(45deg); }
+.proc.is-ended > .proc-head .proc-name { color: var(--mute); }
+.proc-meta { display: block; }
+.proc-detail { background: var(--face-2); padding: 0 1.25rem 0.875rem; }
+.proc-loc { margin: 0; padding-top: 0.25rem; font-size: 0.8125rem; overflow-wrap: anywhere; display: grid; gap: 0.125rem; }
+.proc-loc-label { color: var(--mute); font-size: 0.6875rem; font-weight: 600; letter-spacing: 0.08em; text-transform: uppercase; }
+.proc-loc .is-quiet, .proc-loc.is-quiet { color: var(--mute); }
+.proc-path { overflow-wrap: normal; word-break: normal; }
+.proc-loc .proc-path { overflow-wrap: anywhere; }
+/* On the open row's second face the quiet ink steps up to keep its contrast. */
+.proc.is-open > .proc-head .fig.is-quiet { color: var(--mute); }
+/* An open group's own Processes: an inset list on the second face. */
+.proc-detail > .proc-list { border: 1px solid var(--edge-strong); border-radius: 10px; background: var(--face); overflow: hidden; }
+.proc-detail > .proc-list > .proc:first-child { border-top: 0; }
+.proc-detail .proc-head { padding: 0.5rem 0.75rem; }
+.proc-detail .proc-detail { padding: 0 0.75rem 0.75rem; }
+/* Inside the inset the figures narrow, so a helper's name keeps room to be read. */
+.proc-detail .proc-main { grid-template-columns: minmax(0, 1fr) 4rem 4rem; gap: 0 0.5rem; }
+@media (prefers-reduced-motion: reduce) { .proc-head, .proc-name::before { transition: none; } }
+.fig { text-align: right; overflow-wrap: normal; }
+.fig.is-quiet { color: var(--faint); }
+.proc-meta { margin: 0.125rem 0 0; color: var(--mute); font-size: 0.8125rem; }
+.list-note { margin: 0; padding: 0.875rem 1.25rem; color: var(--mute); font-size: 0.9375rem; border-top: 1px solid var(--edge); }
+.list-note:first-child { border-top: 0; }
+.list-note.is-ink { color: var(--ink); }
+.list-note:focus-visible { outline-offset: -2px; }
+.list-note + .list-head { border-top: 1px solid var(--edge); }
+.proc-meta .part { white-space: nowrap; overflow-wrap: normal; }
+.proc-meta .m-ports { white-space: normal; }  /* many ports wrap between ports, never past 360 px */
+.proc-meta .part:not([hidden]):has(~ .part:not([hidden]))::after { content: " ·"; color: var(--faint); }  /* the dot ends a line, never starts one */
+.wide-only { display: none; }
+.list-head .h-name { grid-column: 1; }
+
+/* From 800 px: the lists widen to a 60rem slab and each entry is one row of aligned columns. */
+@media (min-width: 800px) {
+  main[data-width="wide"] { max-width: 60rem; }
+  main[data-width="wide"] .list-tools { grid-template-columns: minmax(0, 1fr) auto; align-items: center; column-gap: 1.25rem; }
+  main[data-width="wide"] .list-tools > .tools-row:last-child, main[data-width="wide"] .tools-note { grid-column: 1 / -1; }
+  main[data-width="wide"] .segmented { min-width: 18rem; }
+  .wide-only { display: block; }
+  #processes-view .list-head, #processes-view .proc-head {
+    display: grid;
+    /* Name keeps at least 9rem at 800 px; the rest of the room goes two to one to Name and Ports. */
+    grid-template-columns: minmax(9rem, 2fr) 5rem 5.5rem 6.5rem minmax(4.5rem, 1fr) 5.5rem 5rem;
+    gap: 0 0.625rem;
+    align-items: baseline;
+  }
+  #processes-view .proc-main, #processes-view .proc-meta { display: contents; }
+  #processes-view .proc-name { grid-column: 1; }
+  #processes-view .h-id, #processes-view .m-id { grid-column: 2; }
+  #processes-view .h-user, #processes-view .m-user { grid-column: 3; }
+  #processes-view .h-time, #processes-view .m-time { grid-column: 4; }
+  #processes-view .h-ports, #processes-view .m-ports { grid-column: 5; }
+  #processes-view .proc-head .fig:nth-child(2), #processes-view .list-head .fig:nth-child(2) { grid-column: 6; }
+  #processes-view .proc-head .fig:nth-child(3), #processes-view .list-head .fig:nth-child(3) { grid-column: 7; }
+  #processes-view .list-head > * { grid-row: 1; }
+  #processes-view .proc-head > * > * { grid-row: 1; }
+  #processes-view .proc-meta .part { color: var(--mute); font-size: 0.875rem; white-space: normal; overflow-wrap: anywhere; }
+  #processes-view .proc-meta .part::after { content: none; }
+  /* The column head names it on screen; a screen reader still hears "PID" and "running". */
+  #processes-view .proc-meta .lbl { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+  /* An open group's Processes run edge to edge with the same padding, so their cells sit under the heads;
+     only the name steps in. */
+  #processes-view .proc-detail:has(> .proc-list) { padding-left: 0; padding-right: 0; }
+  #processes-view .proc-detail > .proc-list { border-radius: 0; border-left: 0; border-right: 0; }
+  #processes-view .proc-detail .proc-head { padding-left: 1.25rem; padding-right: 1.25rem; }
+  #processes-view .proc-detail .proc-name { margin-left: 1rem; }
+  #processes-view .proc-detail .proc-detail { padding: 0 1.25rem 0.75rem 2.25rem; }
+  #processes-view .m-ports { white-space: normal; }
+  .list-head.port-head, .port { display: grid; grid-template-columns: 5rem 4rem minmax(0, 1fr) 12rem; gap: 0 0.75rem; align-items: baseline; }
+  .port-main { display: contents; }
+  .port-reach { margin: 0; }
+}
+.list-head .fig.is-sorted { color: var(--ink); }
+.list-head .fig.is-sorted .h-label::after { content: " ↓"; }
+/* While an entry is open the order is held, so the column no longer claims to sort it. */
+.list-head.is-held .fig.is-sorted { color: var(--mute); }
+.list-head.is-held .fig.is-sorted .h-label::after { content: " · held"; text-transform: none; letter-spacing: 0; font-weight: 500; }
+.list-note .btn { margin-top: 0.625rem; display: block; }
+.list-error:not([hidden]) ~ .list-body:not(:empty), .list-stale:not([hidden]) ~ .list-body:not(:empty) { border-top: 1px solid var(--edge); }
+
+/* Switches: the standard checkbox, drawn as a machined toggle. */
+.switch {
+  appearance: none;
+  flex: none;
+  position: relative;
+  width: 3.125rem;
+  height: 1.875rem;
+  margin: 0;
+  border-radius: 999px;
+  background: var(--face-2);
+  box-shadow: 0 0 0 1px var(--edge-strong) inset;
+  cursor: pointer;
+  transition: background-color 200ms ease-out, opacity 150ms ease-out;
+}
+.switch::after {
+  content: "";
+  position: absolute;
+  top: 0.1875rem;
+  left: 0.1875rem;
+  width: 1.5rem;
+  height: 1.5rem;
+  border-radius: 50%;
+  background: var(--mute);
+  box-shadow: 0 1px 2px rgb(0 0 0 / 0.35);
+  transition: transform 200ms cubic-bezier(0.2, 0.8, 0.2, 1), background-color 200ms ease-out;
+}
+.switch:checked { background: var(--ink); box-shadow: none; }
+.switch:checked::after { transform: translateX(1.25rem); background: var(--face); }
+.switch:disabled { opacity: 0.4; cursor: default; }
+.switch[aria-busy="true"] { cursor: progress; }
+@media (prefers-reduced-motion: reduce) { .switch, .switch::after { transition: none; } }
+
+.row-error { flex-basis: 100%; margin: 0; color: var(--err); font-size: 0.875rem; }
+.row-error p { margin: 0; }
+/* The 422 `missing` list: the refusal in red, each gap and its next step in ordinary ink. */
+.gaps { margin: 0.375rem 0 0; padding: 0; list-style: none; color: var(--ink); }
+.gaps li + li { margin-top: 0.375rem; }
+.gap-step { display: block; color: var(--mute); }
+.row-note, .row-error { overflow-wrap: anywhere; text-wrap: pretty; }
+/* Remote access addresses: one per line, the label in its own column so a wrapped address keeps its left edge;
+   each dot-separated part moves to the next line whole, so a break never lands at a hyphen in the name. */
+.note-warn { display: block; }
+.addr { display: grid; grid-template-columns: 2.75rem minmax(0, 1fr); align-items: baseline; }
+.addr code { min-width: 0; overflow-wrap: normal; word-break: normal; user-select: all; -webkit-user-select: all; }
+.addr-part { display: inline-block; max-width: 100%; overflow-wrap: anywhere; }  /* wraps inside only when one part is wider than the line */
+.note-warn { color: var(--warn); }
+.row-error code { font-family: ui-monospace, "SF Mono", Menlo, monospace; font-size: 0.8125rem; color: var(--ink); }
+/* Heartbeat: the field takes the line, Save beside it; the two other actions on their own line. */
+.hb-set { flex-basis: 100%; display: flex; flex-wrap: wrap; align-items: center; gap: 0.375rem; margin-top: 0.375rem; }
+/* Wide enough for the whole placeholder; on a narrow phone Save moves under the field rather than clip it. */
+.hb-set .field { flex: 1 1 16.5rem; min-width: min(16.5rem, 100%); min-height: 2.25rem; }
+.hb-set .btn, .hb-actions .btn { flex: none; white-space: nowrap; }
+.hb-actions { flex: none; display: flex; gap: 0.625rem; margin-left: auto; }
+.hb-actions.is-off { visibility: hidden; }  /* keeps its place, so turning the Heartbeat on moves nothing */
+/* On a phone the actions take a line of their own, so while off that reserved line would show as an empty gap. */
+@media (max-width: 30rem) { .hb-actions.is-off { display: none; } }
+#heartbeat-state { min-width: 0; }
+/* The host breaks only after a dot, like the remote access addresses, never at a hyphen in the name. */
+.hb-host { font-weight: 400; color: var(--mute); }
+.hb-host code { font: inherit; overflow-wrap: anywhere; }  /* anywhere only for one label longer than the line */
+.hb-part { display: inline-block; max-width: 100%; }  /* moves to the next line whole; wraps inside only when one part is wider than the line */
+.field[aria-invalid="true"] { border-color: var(--err); }
+@media (pointer: coarse) {
+  .hb-set .field, .hb-set .btn, .threshold .field { min-height: 2.75rem; }
+}
+.threshold { flex: none; display: flex; align-items: center; gap: 0.375rem; }
+.threshold .btn { flex: none; white-space: nowrap; }
+.field:disabled { opacity: 0.45; }
+.field-num { width: 4.5rem; min-height: 2.25rem; text-align: right; padding: 0 0.625rem; }
+.unit-label { color: var(--mute); margin-right: 0.375rem; }
+.btn.btn-danger { background: var(--err); color: var(--on-err); }  /* .btn.btn- so it wins over .btn, set later */
+
+.dialog {
+  width: min(24rem, calc(100% - 2rem));
+  padding: 1.25rem;
+  color: var(--ink);
+}
+.dialog::backdrop { background: rgb(0 0 0 / 0.55); }
+.dialog-title { margin: 0 0 0.5rem; font-size: 1.0625rem; font-weight: 600; }
+.dialog-text { margin: 0 0 1.25rem; color: var(--mute); }
+.dialog-actions { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 0.5rem; }
+.dialog-actions .btn-quiet { min-height: 2.75rem; font-size: 1rem; padding: 0 1.25rem; }
+
+.stale {
+  margin: 0;
+  padding: 0.75rem 1.25rem;
+  border: 1px solid color-mix(in srgb, var(--warn) 45%, transparent);
+  border-radius: var(--radius);
+  background: color-mix(in srgb, var(--warn) 12%, var(--face));
+  color: var(--warn);
+  font-size: 0.9375rem;
+}
+.stale strong { font-weight: 600; }
+/* The light amber is tuned for the slab; on the banner's own tint it needs a little more depth to read. */
+@media (prefers-color-scheme: light) { .stale { color: color-mix(in srgb, var(--warn) 82%, #000); } }
+
+.notice { margin: 0; padding: 0.875rem 1.25rem; color: var(--warn); font-size: 0.9375rem; border-top: 1px solid var(--edge-strong); }
+.notice-link { color: var(--ink); text-decoration: underline; text-decoration-color: color-mix(in srgb, var(--ink) 60%, transparent); text-underline-offset: 0.2em; text-decoration-thickness: 1px; white-space: nowrap; padding: 0.75rem 0; margin: -0.75rem 0; }  /* the padding widens the tap area, not the line */
+.notice-link:hover { text-decoration-color: var(--ink); }
+
+button, input, select { font: inherit; color: inherit; }
+.btn {
+  appearance: none;
+  border: 0;
+  border-radius: 999px;
+  min-height: 2.75rem;
+  padding: 0 1.25rem;
+  background: var(--btn);
+  color: var(--btn-ink);
+  font-weight: 600;
+  cursor: pointer;
+  transition: opacity 150ms ease-out, transform 150ms ease-out;
+}
+.btn:active { transform: scale(0.98); }
+.btn:disabled { opacity: 0.45; cursor: default; transform: none; }
+.btn-quiet {
+  background: transparent;
+  color: var(--mute);
+  border: 1px solid color-mix(in srgb, var(--mute) 80%, var(--face));
+  min-height: 2.25rem;
+  padding: 0 0.875rem;
+  font-weight: 500;
+  font-size: 0.875rem;
+}
+.btn-quiet:hover { color: var(--ink); }
+@media (pointer: coarse) { .btn-quiet { min-height: 2.75rem; } }  /* after the base rule, so it wins on a touch screen */
+.field {
+  width: 100%;
+  min-height: 2.875rem;
+  padding: 0 0.875rem;
+  border: 1px solid var(--edge-strong);
+  border-radius: 10px;
+  background: var(--field);
+  caret-color: var(--ink);
+  /* The outline carries the field (non-text contrast 3:1 on the slab). */
+  border-color: color-mix(in srgb, var(--mute) 80%, var(--face));
+}
+.field::placeholder { color: var(--faint); opacity: 1;
+}
+
+.login { padding: 1.5rem 1.25rem 1.25rem; display: grid; gap: 1rem; }
+.login-head { display: flex; align-items: center; gap: 0.875rem; }
+.login label { display: grid; gap: 0.375rem; font-size: 0.875rem; color: var(--mute); }
+.login .btn { width: 100%; }
+.hint { margin: -0.5rem 0 0; font-size: 0.8125rem; color: var(--faint); }
+.hint code { font-family: ui-monospace, "SF Mono", Menlo, monospace; font-size: 0.8125rem; color: var(--mute); }
+.login-msg { margin: 0; font-size: 0.9375rem; color: var(--err); }
+.login-msg:empty { display: none; }
+.login-msg.is-warn { color: var(--warn); }
+.login-msg.is-info { color: var(--ink); }
+
+.sr-only {
+  position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px;
+  overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0;
+}
+</style>
+</head>
+<body>
+<main>
+  <!-- Signed-out view: asks for the owner password. -->
+  <section class="slab" id="login-view" hidden aria-labelledby="login-title">
+    <form class="login" id="login-form" novalidate>
+      <div class="login-head">
+        <span class="led" aria-hidden="true"></span>
+        <h1 class="name" id="login-title">Golem</h1>
+      </div>
+      <p class="login-msg" id="login-msg" role="alert"></p>
+      <label>Owner password
+        <input class="field" id="password" type="password" name="password" autocomplete="current-password" required aria-describedby="password-hint">
+      </label>
+      <p class="hint" id="password-hint">Set or change it on the Mac with <code>golem password</code>.</p>
+      <button class="btn" id="login-btn" type="submit">Sign in</button>
+    </form>
+  </section>
+
+  <!-- Signed-in view: the status report. -->
+  <div id="console-view" hidden>
+    <p class="sr-only" id="live" aria-live="polite"></p>
+
+    <!-- Shown after a failed poll; the age counts up every second. -->
+    <p class="stale" id="stale" hidden><strong>Out of date</strong> — last updated <span id="stale-age">0</span>&nbsp;s ago</p>
+
+    <div class="slab">
+    <header class="top">
+      <span class="led" id="led" aria-hidden="true"></span>
+      <h1 class="name">Golem</h1>
+      <p class="age" id="age" hidden></p>
+      <p class="state" id="state-line">Connecting…</p>
+      <p class="glance" id="glance" hidden></p>
+    </header>
+
+    <!-- View navigation: the status band above stays put; only what is below it changes. -->
+    <nav class="views" aria-label="Views">
+      <a class="view-link" href="#overview" data-view-link="overview"><span>Overview</span></a>
+      <a class="view-link" href="#processes" data-view-link="processes"><span>Processes</span></a>
+      <a class="view-link" href="#ports" data-view-link="ports"><span>Ports</span></a>
+      <a class="view-link" href="#settings" data-view-link="settings"><span>Settings</span></a>
+    </nav>
+
+    <!-- No element carries the id `overview`, `processes`, `ports` or `settings`, so following a link never scrolls. -->
+    <section id="overview-view" data-view="overview" aria-label="Overview">
+    <p class="notice" id="reset-note" hidden>Settings were reset after the stored state could not be read. <a class="notice-link" href="#settings">Review settings</a></p>
+    <section class="group" aria-labelledby="load-title">
+      <h2 class="group-title" id="load-title">Load</h2>
+      <dl class="vitals" id="vitals-load"></dl>
+    </section>
+    <section class="group" aria-labelledby="power-title">
+      <h2 class="group-title" id="power-title">Power</h2>
+      <dl class="vitals" id="vitals-power"></dl>
+    </section>
+    </section>
+
+    <section id="settings-view" data-view="settings" aria-label="Settings" hidden>
+    <section class="group" aria-labelledby="session-title">
+      <h2 class="group-title" id="session-title">Session</h2>
+      <div class="row">
+        <p class="row-label">Signed in</p>
+        <button class="btn btn-quiet" id="logout-btn" type="button">Sign out</button>
+      </div>
+    </section>
+
+    <section class="group" aria-labelledby="mode-title">
+      <h2 class="group-title" id="mode-title">Headless Mode</h2>
+      <div class="row master">
+        <label class="row-label" for="mode-switch">Headless Mode</label>
+        <input class="switch" id="mode-switch" type="checkbox" role="switch" data-control aria-describedby="mode-note mode-error">
+        <p class="row-note" id="mode-note">Keeps the Mac awake with the lid closed.</p>
+        <p class="row-error" id="mode-error" role="alert" hidden></p>
+        <p class="row-note" id="left-unchanged" hidden></p>
+      </div>
+    </section>
+
+    <!-- Remote access: the Tunnel through the Owner's Tailscale network. -->
+    <section class="group" aria-labelledby="remote-title">
+      <h2 class="group-title" id="remote-title">Remote access</h2>
+      <div class="row remote">
+        <label class="row-label" for="remote-switch">Remote access</label>
+        <input class="switch" id="remote-switch" type="checkbox" role="switch" data-control aria-describedby="remote-note remote-error">
+        <p class="row-note" id="remote-note">Reach this page and SSH from anywhere over Tailscale.</p>
+        <div class="row-error" id="remote-error" role="alert" hidden></div>
+      </div>
+    </section>
+
+    <!-- Heartbeat: the masked host only; the saved URL never comes back, so changing it means pasting the whole new one. -->
+    <section class="group" aria-labelledby="heartbeat-title">
+      <h2 class="group-title" id="heartbeat-title">Heartbeat</h2>
+      <form class="row heartbeat" id="heartbeat-form" novalidate>
+        <p class="row-label" id="heartbeat-state">Heartbeat: off</p>
+        <span class="hb-actions" id="heartbeat-actions">
+          <button class="btn btn-quiet" id="heartbeat-test" type="button" data-control="heartbeat">Send test</button>
+          <button class="btn btn-quiet" id="heartbeat-clear" type="button" data-control="heartbeat">Remove</button>
+        </span>
+        <p class="row-note" id="heartbeat-note">Pings your monitoring service every 5 minutes while the Mac is awake.</p>
+        <span class="hb-set">
+          <label class="sr-only" for="heartbeat-url">Heartbeat URL</label>
+          <input class="field" id="heartbeat-url" type="url" inputmode="url" placeholder="Paste your Heartbeat URL" autocomplete="off" spellcheck="false" autocapitalize="off" data-control="heartbeat" aria-describedby="heartbeat-note heartbeat-error">
+          <button class="btn btn-quiet" id="heartbeat-save" type="submit" data-control="heartbeat">Add</button>
+        </span>
+        <p class="row-note" id="heartbeat-result" role="status" hidden></p>
+        <p class="row-error" id="heartbeat-error" role="alert" hidden></p>
+      </form>
+    </section>
+
+    <section class="group" id="prot-group" aria-labelledby="prot-title">
+      <h2 class="group-title" id="prot-title">Protections</h2>
+      <div id="protections">
+        <div class="row" data-protection="display">
+          <label class="row-label" for="prot-display">Display</label>
+          <input class="switch" id="prot-display" type="checkbox" role="switch" data-control aria-describedby="prot-display-note prot-display-error">
+          <p class="row-note" id="prot-display-note"></p>
+          <p class="row-error" id="prot-display-error" role="alert" hidden></p>
+        </div>
+        <div class="row" data-protection="input">
+          <label class="row-label" for="prot-input">Input</label>
+          <input class="switch" id="prot-input" type="checkbox" role="switch" data-control aria-describedby="prot-input-note prot-input-error">
+          <p class="row-note" id="prot-input-note"></p>
+          <p class="row-error" id="prot-input-error" role="alert" hidden></p>
+        </div>
+        <div class="row" data-protection="mic">
+          <label class="row-label" for="prot-mic">Microphone</label>
+          <input class="switch" id="prot-mic" type="checkbox" role="switch" data-control aria-describedby="prot-mic-note prot-mic-error">
+          <p class="row-note" id="prot-mic-note"></p>
+          <p class="row-error" id="prot-mic-error" role="alert" hidden></p>
+        </div>
+      </div>
+    </section>
+
+    <section class="group" id="battery-group" aria-labelledby="sleep-title">
+      <h2 class="group-title" id="sleep-title">Battery</h2>
+      <form class="row" id="threshold-form" novalidate>
+        <label class="row-label" for="threshold">Sleep when battery reaches</label>
+        <span class="threshold">
+          <input class="field field-num" id="threshold" type="number" inputmode="numeric" min="5" max="50" step="1" required data-control="threshold" aria-describedby="threshold-note threshold-error"><span class="unit-label" aria-hidden="true">%</span>
+          <button class="btn btn-quiet" id="threshold-save" type="submit" data-control="threshold">Save</button>
+        </span>
+        <p class="row-note" id="threshold-note">From 5 to 50 %, while Headless Mode is on and the Mac runs on battery.</p>
+        <p class="row-error" id="threshold-error" role="alert" hidden></p>
+      </form>
+    </section>
+    </section>
+
+    <section class="list-view" id="processes-view" data-view="processes" aria-label="Processes" hidden>
+      <div class="list-error" id="processes-error" hidden>
+        <p role="alert"><strong>Cannot read the list.</strong> <span id="processes-reason"></span></p>
+        <p class="list-retry"><span id="processes-error-age"></span>Trying again.</p>
+      </div>
+      <p class="list-stale" id="processes-stale" hidden><strong>Out of date</strong> — the process list was last updated <span id="processes-stale-age">0</span>&nbsp;s ago.<span id="processes-stale-cause"></span></p>
+      <!-- Local filters: they send nothing, so they stay usable while the status poll is out of date. -->
+      <div class="list-tools" role="search" aria-label="Processes">
+        <label class="search-field"><span class="sr-only">Search processes</span>
+          <input class="field" id="proc-search" type="search" placeholder="Search name, PID or location" autocomplete="off" spellcheck="false" autocapitalize="off">
+        </label>
+        <div class="tools-row">
+          <label class="sort-field" for="proc-sort">Sort by</label>
+          <select class="field select" id="proc-sort"></select>
+        </div>
+        <div class="tools-row">
+          <label class="toggle"><input class="switch" id="proc-grouped" type="checkbox" role="switch"> Group by app or service</label>
+          <label class="toggle"><input class="switch" id="proc-system" type="checkbox" role="switch"> Show macOS’s own processes</label>
+        </div>
+      </div>
+      <div class="list-body" id="processes-body"></div>
+    </section>
+    <section class="list-view" id="ports-view" data-view="ports" aria-label="Ports" hidden>
+      <div class="list-error" id="ports-error" hidden>
+        <p role="alert"><strong>Cannot read the list.</strong> <span id="ports-reason"></span></p>
+        <p class="list-retry"><span id="ports-error-age"></span>Trying again.</p>
+      </div>
+      <p class="list-stale" id="ports-stale" hidden><strong>Out of date</strong> — the port list was last updated <span id="ports-stale-age">0</span>&nbsp;s ago.<span id="ports-stale-cause"></span></p>
+      <div class="list-tools" role="search" aria-label="Ports">
+        <label class="search-field"><span class="sr-only">Search ports</span>
+          <input class="field" id="port-search" type="search" placeholder="Search port number or holder" autocomplete="off" spellcheck="false" autocapitalize="off" inputmode="search">
+        </label>
+        <fieldset class="segmented" id="port-filter">
+          <legend class="sr-only">Show</legend>
+          <label><input type="radio" name="port-filter" value="all"><span>All ports</span></label>
+          <label><input type="radio" name="port-filter" value="fixed"><span>Fixed</span></label>
+          <label><input type="radio" name="port-filter" value="dynamic"><span>Dynamic</span></label>
+        </fieldset>
+        <p class="tools-note">Fixed: below 49152, chosen by the program. Dynamic: 49152 and up, lent by macOS for a connection or session.</p>
+      </div>
+      <div class="list-body" id="ports-body"></div>
+    </section>
+    </div>
+  </div>
+
+  <!-- A 409 asks before a change the daemon flagged; the title and text come from the command (see CONFIRM). -->
+  <dialog class="slab dialog" id="confirm-dialog" aria-labelledby="confirm-title" aria-describedby="confirm-text">
+    <form method="dialog">
+      <h2 class="dialog-title" id="confirm-title">Turn off Headless Mode?</h2>
+      <p class="dialog-text" id="confirm-text"></p>
+      <div class="dialog-actions">
+        <button class="btn btn-quiet" value="cancel" id="confirm-cancel" autofocus>Cancel</button>
+        <button class="btn btn-danger" value="confirm" id="confirm-ok">Turn off anyway</button>
+      </div>
+    </form>
+  </dialog>
+</main>
+
+<script>
+"use strict";
+// Plain JS; every value shown comes from the last status report.
+
+const POLL_TIMEOUT_MS = 2500;
+const POLL_GAP_MS = 2000;
+
+// list-logic start
+// Pure list logic for the Processes view and Ports view. No DOM here: the tests run this block in
+// JavaScriptCore, cut out of the bundled page between the two marker comments.
+
+/** Sort orders of the "Sort by" menu. Figures and running time sort highest first, the rest ascending. */
+const SORTS = {
+  cpu: { label: "Processor use", desc: true },
+  memory: { label: "Memory use", desc: true },
+  time: { label: "Running time", desc: true },
+  name: { label: "Name", desc: false },
+  pid: { label: "Process number", desc: false },
+  user: { label: "User", desc: false },
+};
+
+/** A Process is known by its number and start time together, since numbers are reused. */
+function processKey(p) {
+  return `${p.pid}@${p.started_at}`;
+}
+
+/** A reply's process row as a list entry; `cpu` is null while measuring or unknown. */
+function processEntry(p) {
+  const measured = p.cpu_state === "measured" && typeof p.cpu_percent === "number";
+  const start = Date.parse(p.started_at);
+  return {
+    kind: "process",
+    key: processKey(p),
+    name: p.name,
+    pid: p.pid,
+    user: p.user == null ? null : p.user,
+    cpu: measured ? p.cpu_percent : null,
+    cpuState: measured ? "measured" : p.cpu_state === "measuring" ? "measuring" : "unknown",
+    mem: typeof p.memory_bytes === "number" ? p.memory_bytes : null,
+    start: isNaN(start) ? null : start,
+    row: p,
+    ended: false,
+  };
+}
+
+/** The value an entry sorts on; null means measuring or unknown, which always sorts last. */
+function sortValue(e, sort) {
+  switch (sort) {
+    case "cpu": return e.cpu;
+    case "memory": return e.mem;
+    case "time": return e.start == null ? null : -e.start;  // running longest = started earliest
+    case "name": return e.name == null ? null : e.name;
+    case "pid": return e.pid;
+    case "user": return e.user;
+    default: return null;
+  }
+}
+
+/** Case-insensitive text order, then exact order, so the result never depends on the locale. */
+function compareText(a, b) {
+  const la = a.toLowerCase(), lb = b.toLowerCase();
+  if (la !== lb) return la < lb ? -1 : 1;
+  return a === b ? 0 : a < b ? -1 : 1;
+}
+
+function compareValues(a, b) {
+  return typeof a === "string" ? compareText(a, b) : a - b;
+}
+
+/** Orders two entries by `sort`: unknown last, then the key, then name, then process number. */
+function compareEntries(a, b, sort) {
+  const va = sortValue(a, sort), vb = sortValue(b, sort);
+  if (va == null && vb != null) return 1;
+  if (vb == null && va != null) return -1;
+  if (va != null && vb != null) {
+    const c = compareValues(va, vb);
+    if (c !== 0) return (SORTS[sort] && SORTS[sort].desc) ? -c : c;
+  }
+  const n = compareText(a.name || "", b.name || "");
+  if (n !== 0) return n;
+  return (a.pid == null ? 0 : a.pid) - (b.pid == null ? 0 : b.pid);
+}
+
+/** A sorted copy; the input is left as it is. */
+function sortEntries(entries, sort) {
+  return entries.slice().sort((a, b) => compareEntries(a, b, sort));
+}
+
+/** Search text as matched: trimmed and lower case; empty matches everything. */
+function searchNeedle(text) {
+  return String(text == null ? "" : text).trim().toLowerCase();
+}
+
+/** True when the name, process number or program location contains the search, ignoring case. */
+function processMatches(p, text) {
+  const q = searchNeedle(text);
+  if (!q) return true;
+  return (p.name != null && String(p.name).toLowerCase().includes(q))
+    || String(p.pid).includes(q)
+    || (p.path != null && String(p.path).toLowerCase().includes(q));
+}
+
+/**
+ * The order held while an entry is open. Entries already shown keep their places; one that is
+ * gone stays where it was, marked ended; new ones join at the end in the current sort order.
+ * `shown` is the list on screen, `current` the entries of the new reply, both keyed by `key`.
+ */
+function holdOrder(shown, current, sort) {
+  const byKey = new Map(current.map((e) => [e.key, e]));
+  const seen = new Set();
+  const out = [];
+  for (const old of shown) {
+    if (seen.has(old.key)) continue;
+    seen.add(old.key);
+    const now = byKey.get(old.key);
+    out.push(now || Object.assign({}, old, { ended: true }));
+  }
+  const fresh = current.filter((e) => !seen.has(e.key));
+  return out.concat(sortEntries(fresh, sort));
+}
+
+/**
+ * Sums one figure over Processes. A member that is measuring or unknown makes the sum a floor
+ * ("at least N"); with no known member the total is measuring (any member measuring) or unknown.
+ */
+function sumFigure(entries, field) {
+  let total = 0, known = 0, measuring = false;
+  for (const e of entries) {
+    if (e[field] == null) {
+      if (field === "cpu" && e.cpuState === "measuring") measuring = true;
+    } else {
+      total += e[field];
+      known += 1;
+    }
+  }
+  if (known === 0) return { value: null, atLeast: false, state: measuring ? "measuring" : "unknown" };
+  return { value: total, atLeast: known < entries.length, state: "measured" };
+}
+
+/** One app group from its visible members: totals, count, earliest start and its user or users. */
+function groupEntry(group, members) {
+  const cpu = sumFigure(members, "cpu");
+  const mem = sumFigure(members, "mem");
+  const users = [...new Set(members.map((m) => m.user).filter((u) => u != null))];
+  const starts = members.map((m) => m.start).filter((s) => s != null);
+  return {
+    kind: "group",
+    key: `group:${group.key}`,
+    groupKind: group.kind,
+    name: group.name,
+    pid: Math.min(...members.map((m) => m.pid)),   // sorts by its lowest process number
+    count: members.length,
+    members,
+    user: users.length === 1 ? users[0] : null,
+    severalUsers: users.length > 1,
+    cpu: cpu.value,
+    cpuState: cpu.state,
+    cpuAtLeast: cpu.atLeast,
+    mem: mem.value,
+    memAtLeast: mem.atLeast,
+    start: starts.length ? Math.min(...starts) : null,
+    ended: false,
+  };
+}
+
+/**
+ * The Processes view's entries for one reply, before ordering.
+ * - `showSystem` off hides every system process; they are counted in `hidden`, never in a group.
+ * - `grouped` on joins Processes of one app group; a Process with no group stays on its own.
+ * - Search keeps a group when its name or any member matches, with its whole (visible) totals.
+ * `hidden.matches` counts the hidden Processes the search would match.
+ */
+function buildProcessList(rows, opts) {
+  const o = Object.assign({ search: "", grouped: true, showSystem: false }, opts);
+  const q = searchNeedle(o.search);
+  const visible = [], hiddenRows = [];
+  for (const p of rows) (p.system && !o.showSystem ? hiddenRows : visible).push(p);
+
+  const hiddenEntries = hiddenRows.map(processEntry);
+  const hiddenCpu = sumFigure(hiddenEntries, "cpu");
+  const hiddenMem = sumFigure(hiddenEntries, "mem");
+  const groupNameMatches = (p) => !!(o.grouped && p.group && q && String(p.group.name).toLowerCase().includes(q));
+  const hidden = {
+    count: hiddenRows.length,
+    keys: hiddenEntries.map((e) => e.key),
+    cpu: hiddenCpu.value, cpuState: hiddenCpu.state, cpuAtLeast: hiddenCpu.atLeast,
+    mem: hiddenMem.value, memAtLeast: hiddenMem.atLeast,
+    matches: q ? hiddenRows.filter((p) => processMatches(p, q) || groupNameMatches(p)).length : 0,
+  };
+
+  const entries = [];
+  if (!o.grouped) {
+    for (const p of visible) if (processMatches(p, q)) entries.push(processEntry(p));
+    return { entries, hidden };
+  }
+  const groups = new Map();   // group key → { group, rows }, in first-seen order
+  for (const p of visible) {
+    if (!p.group) {
+      if (processMatches(p, q)) entries.push(processEntry(p));
+      continue;
+    }
+    let g = groups.get(p.group.key);
+    if (!g) groups.set(p.group.key, (g = { group: p.group, rows: [] }));
+    g.rows.push(p);
+  }
+  for (const { group, rows: members } of groups.values()) {
+    const keep = !q || String(group.name).toLowerCase().includes(q) || members.some((p) => processMatches(p, q));
+    if (keep) entries.push(groupEntry(group, members.map(processEntry)));
+  }
+  return { entries, hidden };
+}
+
+/** Processor use as text: "12 %", "at least 12 %", "0.4 %", or "Measuring" / "Unknown" in words. */
+function cpuText(value, state, atLeast) {
+  if (value == null) return state === "measuring" ? "Measuring" : "Unknown";
+  const n = value < 10 ? (Math.round(value * 10) / 10).toFixed(1) : String(Math.round(value));
+  return `${atLeast ? "at least " : ""}${n} %`;
+}
+
+/** Memory use as text: "640 MB", "at least 1.2 GB", or "Unknown". */
+function memText(bytes, atLeast) {
+  if (bytes == null) return "Unknown";
+  const t = bytes >= 1e9 ? `${(bytes / 1e9).toFixed(1)} GB` : `${Math.max(0, Math.round(bytes / 1e6))} MB`;
+  return `${atLeast ? "at least " : ""}${t}`;
+}
+
+/** Running time from the reply's `at` and a start, both in ms: "45 s", "12 min", "2 h 05 min", "3 d 4 h"; null when either is unknown. */
+function durationText(atMs, startMs) {
+  if (atMs == null || startMs == null || isNaN(atMs) || isNaN(startMs)) return null;
+  const s = Math.max(0, Math.floor((atMs - startMs) / 1000));
+  if (s < 60) return `${s} s`;
+  const m = Math.floor(s / 60);
+  if (m < 60) return `${m} min`;
+  const h = Math.floor(m / 60);
+  if (h < 24) return `${h} h ${String(m % 60).padStart(2, "0")} min`;
+  return `${Math.floor(h / 24)} d ${h % 24} h`;
+}
+
+/**
+ * The listening ports held by one or more reply rows, lowest first, each port and protocol once:
+ * "" when none, "Ports unknown" when none could be read, "Ports 22 TCP, 8096 TCP", or with
+ * ", others unknown" when some row's ports could not be read.
+ */
+function portsText(rows) {
+  const seen = new Map();
+  let unknown = 0;
+  for (const r of rows) {
+    if (r.ports == null) { unknown += 1; continue; }
+    for (const p of r.ports) seen.set(`${p.port}/${p.protocol}`, p);
+  }
+  const ports = [...seen.values()].sort((a, b) => a.port - b.port || compareText(String(a.protocol), String(b.protocol)));
+  if (ports.length === 0) return unknown ? "Ports unknown" : "";
+  const list = ports.map((p) => `${p.port} ${String(p.protocol).toUpperCase()}`).join(", ");
+  return `${ports.length === 1 ? "Port" : "Ports"} ${list}${unknown ? ", others unknown" : ""}`;
+}
+
+/** Below 49152 a port is fixed; 49152 and above it is one macOS hands out (dynamic). */
+const DYNAMIC_FROM = 49152;
+
+function portKind(port) {
+  return port >= DYNAMIC_FROM ? "dynamic" : "fixed";
+}
+
+/** The search covers the port number and the holder's name, ignoring case. */
+function portMatches(r, text) {
+  const q = searchNeedle(text);
+  if (!q) return true;
+  return String(r.port).includes(q) || (r.holder_name != null && String(r.holder_name).toLowerCase().includes(q));
+}
+
+/**
+ * The Ports view's rows, lowest number first (TCP before UDP on the same number), and how many
+ * ports that match the search the port filter (`all`, `fixed`, `dynamic`) hides.
+ */
+function buildPortList(rows, opts) {
+  const o = Object.assign({ search: "", filter: "all" }, opts);
+  const matching = rows.filter((r) => portMatches(r, o.search));
+  const ports = matching.filter((r) => o.filter === "all" || portKind(r.port) === o.filter);
+  ports.sort((a, b) => a.port - b.port || compareText(String(a.protocol), String(b.protocol)));
+  return { ports, hiddenByFilter: matching.length - ports.length };
+}
+
+/** "on (hc-ping.com)" or "off", as `golem heartbeat set|clear` print it; a host that cannot be shown is "(hidden)". */
+function heartbeatState(h) {
+  if (!h || !h.on) return "off";
+  const host = h.host == null ? "(hidden)" : h.host;
+  return host === "(hidden)" ? `on ${host}` : `on (${host})`;
+}
+
+/** Local time: `HH:mm` when `d` is the same day as `now`, otherwise `YYYY-MM-DD HH:mm` (as `golem status`). */
+function heartbeatTime(d, now) {
+  const two = (n) => String(n).padStart(2, "0");
+  const hm = `${two(d.getHours())}:${two(d.getMinutes())}`;
+  const sameDay = d.getFullYear() === now.getFullYear() && d.getMonth() === now.getMonth() && d.getDate() === now.getDate();
+  return sameDay ? hm : `${d.getFullYear()}-${two(d.getMonth() + 1)}-${two(d.getDate())} ${hm}`;
+}
+
+/** A test send's outcome in the CLI's words (`HeartbeatTestResult.message`); `ok` only for a 2xx. */
+function heartbeatTestText(r) {
+  switch (r && r.type) {
+    case "success": return { ok: true, text: `Heartbeat sent: the service answered ${r.status}` };
+    case "http_status": return { ok: false, text: `HTTP ${r.status}` };
+    case "redirect_refused": return { ok: false, text: `redirect not followed (HTTP ${r.status})` };
+    case "timed_out": return { ok: false, text: "timed out after 30 s" };
+    case "failed": return { ok: false, text: "could not reach the service" };
+    case "abandoned": return { ok: false, text: "the Heartbeat_URL changed or was cleared; test abandoned" };
+    default: return { ok: false, text: "The Mac gave an answer this page does not understand." };
+  }
+}
+
+// list-logic end
+
+// hardware-logic start
+// What the page shows from `report.hardware`. DOM-free, so the JavaScriptCore tests
+// evaluate it straight from this file. Each item is true (present), false (absent) or null
+// (unknown); a missing `hardware` key counts as all unknown. Only `false` hides anything.
+
+const PROTECTIONS = [
+  { key: "display", device: "built_in_display", name: "Display", what: "Built-in backlight kept dark" },
+  { key: "input", device: "built_in_input", name: "Input", what: "Built-in keyboard and trackpad ignored" },
+  { key: "mic", device: "built_in_mic", name: "Microphone", what: "Built-in microphone muted" },
+];
+
+/** False only when the hardware profile marks the battery absent. */
+function hasBattery(hw) {
+  return (hw || {}).battery !== false;
+}
+
+/** The mode note: a Mac without a lid has none to close. */
+function modeNote(hw) {
+  return (hw || {}).lid === false ? "Keeps the Mac awake." : "Keeps the Mac awake with the lid closed.";
+}
+
+/** The Protections whose built-in device is not absent. */
+function shownProtections(hw) {
+  return PROTECTIONS.filter((p) => (hw || {})[p.device] !== false);
+}
+
+/** The status band's state line; counts only the shown Protections, and leaves the clause out when none is. */
+function stateLine(s) {
+  if (!s.headless_mode) return "<strong>Sleeps normally</strong> · Headless Mode is off";
+  const shown = shownProtections(s.hardware);
+  if (shown.length === 0) return "<strong>Held awake</strong>";
+  const active = shown.map((p) => (s.protections || {})[p.key]).filter(Boolean).filter((p) => p.active);
+  const applied = active.filter((p) => p.applied).length;
+  const prot = active.length === 0 ? "no Protections enabled"
+    : applied === active.length ? `${applied === shown.length ? "all" : applied} Protections applied`
+    : `${applied} of ${active.length} Protections applied`;
+  return `<strong>Held awake</strong> · ${prot}`;
+}
+
+// hardware-logic end
+
+const $ = (id) => document.getElementById(id);
+const view = { login: $("login-view"), console: $("console-view") };
+
+let report = null;        // last good status report
+let reportAt = null;      // its `at`, as a Date
+let pollTimer = null;     // pending setTimeout for the next poll
+let polling = false;      // true while signed in
+let stale = false;        // the last poll failed
+let lastGoodAt = 0;       // Date.now() when the last poll succeeded
+let staleTicker = null;   // 1 s interval that counts the banner up
+let ageTicker = null;     // 1 s interval that keeps "Updated N s ago" true
+
+/** POST JSON; the daemon refuses any POST without Content-Type: application/json. */
+function postJSON(path, body, signal) {
+  return fetch(path, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(body),
+    credentials: "same-origin",
+    cache: "no-store",
+    signal,
+  });
+}
+
+/** "Try again at HH:MM" from a 429 `{"retry_at": ISO-8601}`, in local time. */
+async function retryMessage(res) {
+  try {
+    const { retry_at } = await res.json();
+    const at = new Date(retry_at);
+    if (!isNaN(at)) {
+      const hhmm = at.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit", hour12: false });
+      return `Try again at ${hhmm}`;
+    }
+  } catch (_) { /* fall through */ }
+  return "Too many attempts. Try again in a few minutes.";
+}
+
+let resumeView = null;   // the view open when the session ended, reopened at the next sign-in
+
+/** A 401 while signed in says so, and remembers the open view for the next sign-in. */
+function sessionEnded() {
+  if (view.console.hidden) return signedOut("");   // never signed in on this page: just ask
+  resumeView = currentView;
+  signedOut("Your session ended. Sign in again.", "info");
+  if (resumeView !== "overview") $("login-msg").textContent += ` ${VIEW_LABELS[resumeView]} will reopen.`;
+}
+
+/** A 401 on any call shows the login form. */
+function signedOut(message, tone) {
+  stopPolling();
+  session += 1;
+  stale = false;
+  clearInterval(staleTicker);
+  staleTicker = null;
+  $("stale").hidden = true;
+  pending.clear();
+  thresholdDirty = false;
+  // Nothing typed into the Heartbeat field outlives the session.
+  heartbeatAction = null;
+  $("heartbeat-url").value = "";
+  showHeartbeatResult("", true);
+  stopListPolling();
+  clearLists();
+  viewState = null;
+  document.title = "Golem";
+  $("live").textContent = "";
+  const dialog = $("confirm-dialog");
+  if (dialog.open) dialog.close("cancel");
+  report = null;
+  reportAt = null;
+  view.console.hidden = true;
+  view.login.hidden = false;
+  syncWidth();
+  const msg = $("login-msg");
+  msg.textContent = message || "";
+  msg.classList.toggle("is-warn", tone === "warn");
+  msg.classList.toggle("is-info", tone === "info");
+  $("password").value = "";
+  $("password").focus();
+}
+
+function startPolling() {
+  if (polling) return;
+  polling = true;
+  ageTicker = setInterval(tickAge, 1000);
+  poll();
+}
+
+function stopPolling() {
+  polling = false;
+  clearInterval(ageTicker);
+  ageTicker = null;
+  clearTimeout(pollTimer);
+  pollTimer = null;
+}
+
+/** One poll at a time: aborts after 2.5 s, and schedules the next 2 s after it settles. */
+async function poll() {
+  pollTimer = null;
+  const ctl = new AbortController();
+  const timeout = setTimeout(() => ctl.abort(), POLL_TIMEOUT_MS);
+  try {
+    const res = await fetch("/api/status", { credentials: "same-origin", cache: "no-store", signal: ctl.signal });
+    if (res.status === 401) return sessionEnded();
+    if (res.status === 429) return signedOut(await retryMessage(res), "warn");
+    if (!res.ok) throw new Error(`status ${res.status}`);
+    const body = await res.json();
+    showConsole();
+    fresh();
+    render(body.status, new Date(body.at));
+  } catch (_) {
+    pollFailed();
+  } finally {
+    clearTimeout(timeout);
+    if (polling) pollTimer = setTimeout(poll, POLL_GAP_MS);
+  }
+}
+
+/** A network error, timeout or non-2xx other than 401/429: out of date, every control disabled. */
+function pollFailed() {
+  if (!report) {
+    $("state-line").textContent = "Cannot reach the Mac.";
+    return;
+  }
+  if (stale) return;
+  stale = true;
+  $("led").dataset.state = "";
+  markStateLine();
+  tickStale();
+  $("stale").hidden = false;
+  staleTicker = setInterval(tickStale, 1000);
+  $("live").textContent = "Out of date: cannot reach the Mac. Controls are off until it answers.";
+  syncDisabled();
+}
+
+/** The page banner: the status poll's age, shown while that poll fails. Lists carry their own line. */
+function tickStale() {
+  const statusAge = lastGoodAt ? Date.now() - lastGoodAt : 0;
+  $("stale-age").textContent = String(Math.max(0, Math.floor(statusAge / 1000)));
+  const show = !view.console.hidden && stale;
+  if ($("stale").hidden === show) $("stale").hidden = !show;
+  tickListStale();
+}
+
+const setText = (id, text) => { const el = $(id); if (el.textContent !== text) el.textContent = text; };
+
+/**
+ * The open list's own warning, at the top of its view: an amber line once it is over 5 s old or its last
+ * poll failed; while it cannot be read, the red error carries the age of the list still shown below it.
+ */
+function tickListStale() {
+  for (const name of Object.keys(LIST_PATHS)) {
+    const list = lists[name];
+    const seconds = list.reply ? Math.max(0, Math.floor((Date.now() - list.sampleAt) / 1000)) : 0;
+    const behind = name === listOpen() && listStale();
+    const line = behind && !list.error;
+    setText(`${name}-stale-age`, String(seconds));
+    setText(`${name}-stale-cause`, list.failed ? " The Mac is not answering. Trying again." : "");
+    // A failure that starts while the line already shows (the list was only old) is said once too.
+    if (line && list.failed && !list.saidFailed && !$(`${name}-stale`).hidden) $("live").textContent = `Cannot update the ${LIST_NAMES[name]}. Trying again.`;
+    list.saidFailed = line && list.failed;
+    setText(`${name}-error-age`, list.error && list.reply ? `The list below is from ${seconds}\u00a0s ago. ` : "");
+    const el = $(`${name}-stale`);
+    if (line && el.hidden) {
+      $("live").textContent = list.failed
+        ? `Cannot update the ${LIST_NAMES[name]}. It stays on screen, marked out of date.`
+        : `Out of date: the ${LIST_NAMES[name]} was last updated ${seconds} seconds ago.`;
+    }
+    const alarm = line || !!list.error;
+    if (list.alarm && !alarm && name === listOpen()) $("live").textContent = `The ${LIST_NAMES[name]} is up to date again.`;
+    list.alarm = alarm;
+    if (el.hidden === line) el.hidden = !line;
+  }
+}
+
+/** The report's age in the top band, from the last successful poll. */
+function tickAge() {
+  tickStale();
+  if (!lastGoodAt) return;
+  const n = Math.max(0, Math.floor((Date.now() - lastGoodAt) / 1000));
+  $("age").textContent = n < 2 ? "Updated just now" : `Updated ${n}\u00a0s ago`;
+  $("age").hidden = false;
+}
+
+/** While out of date, the state line says it is the last known state (truth over reassurance). */
+function markStateLine() {
+  if (!report) return;
+  $("state-line").innerHTML = (stale ? "Last known: " : "") + stateLine(report);
+  $("state-line").classList.toggle("is-stale", stale);
+}
+
+/** A poll succeeded: drop the banner and give the controls back. */
+function fresh() {
+  lastGoodAt = Date.now();
+  if (!stale) return;
+  stale = false;
+  clearInterval(staleTicker);
+  staleTicker = null;
+  tickStale();
+  $("live").textContent = "Back in touch with the Mac.";
+}
+
+/** From 800 px the page widens to 60rem for the two lists only; the Overview and sign-in keep 34rem. */
+function syncWidth() {
+  document.querySelector("main").dataset.width = !view.console.hidden && LIST_PATHS[currentView] ? "wide" : "";
+}
+
+function showConsole() {
+  if (!view.console.hidden) return;
+  view.login.hidden = true;
+  view.console.hidden = false;
+  syncWidth();
+  if (!viewState) viewState = newViewState();
+  restartListPolling();
+}
+
+const fmt = {
+  pct: (n) => (n == null ? null : [String(Math.round(n)), "%"]),
+  temp: (n) => (n == null ? null : [n.toFixed(0), "°C"]),
+  gb: (b) => (b / 1e9).toFixed(1),
+  when: (d) => {
+    const sameDay = d.toDateString() === new Date().toDateString();
+    const t = d.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit", hour12: false });
+    return sameDay ? `Today, ${t}` : `${d.toLocaleDateString([], { day: "numeric", month: "short" })}, ${t}`;
+  },
+};
+
+/** The note under a Protection's switch: what it does, or why it is not doing it. */
+function protectionNote(p, what) {
+  if (p.enabled && p.active && !p.applied) return { text: `Not applied: ${p.reason || "macOS did not allow it."}`, warn: true };
+  if (p.enabled && !p.active) return { text: `${what}. Engages when Headless Mode is on.`, warn: false };
+  if (p.enabled) return { text: `${what}. Applied.`, warn: false };
+  return { text: `${what}. Off.`, warn: false };
+}
+
+function vital(label, value, unknownText, wide) {
+  const dt = document.createElement("dt");
+  dt.textContent = label;
+  const dd = document.createElement("dd");
+  if (value == null) {
+    dd.textContent = unknownText || "Unknown";
+    dd.classList.add("unknown");
+  } else if (Array.isArray(value)) {
+    const v = document.createElement("span");
+    v.className = "nowrap";
+    v.textContent = value[0];
+    dd.append(v);
+    const u = document.createElement("span");
+    u.className = "unit";
+    u.textContent = value[1];
+    dd.append(u);
+  } else {
+    dd.textContent = value;
+  }
+  const wrap = document.createElement("div");
+  wrap.className = wide ? "vital wide" : "vital";
+  wrap.append(dt, dd);
+  return wrap;
+}
+
+function render(s, at) {
+  const wasMode = report ? report.headless_mode : null;
+  const wasRemote = report && report.remote_access ? report.remote_access.on : null;
+  report = s;
+  reportAt = at;
+
+  $("led").dataset.state = stale ? "" : s.headless_mode ? "awake" : "idle";
+  markStateLine();
+  const glance = [
+    s.power_source === "battery" ? (s.battery_percent == null ? "On battery" : `Battery ${s.battery_percent} %`) : "On power adapter",
+    s.cpu_load_percent == null ? null : `CPU ${Math.round(s.cpu_load_percent)} %`,
+    s.thermal_state ? s.thermal_state[0].toUpperCase() + s.thermal_state.slice(1) : null,
+  ].filter(Boolean);
+  $("glance").replaceChildren(...glance.map((t, i) => {
+    const part = document.createElement("span");
+    if (i > 0) {
+      const sep = document.createElement("span");
+      sep.className = "sep";
+      sep.setAttribute("aria-hidden", "true");
+      sep.textContent = "·";
+      part.append(sep);
+    }
+    part.append(t);
+    return part;
+  }));
+  // Two spans on one line need a space between them to wrap; it sits before each "·".
+  for (const sp of [...$("glance").children].slice(1)) sp.before(" ");
+  $("glance").hidden = glance.length === 0;
+
+  $("reset-note").hidden = !s.state_reset;
+  renderControls(s);
+
+  const power = s.power_source === "battery"
+    ? (s.battery_percent == null ? "Battery" : ["Battery " + s.battery_percent, "%"])
+    : "Power adapter";
+  const mem = s.memory_used_bytes == null || s.memory_total_bytes == null ? null
+    : [`${fmt.gb(s.memory_used_bytes)} of ${fmt.gb(s.memory_total_bytes)}`, "GB"];
+  const guard = s.last_guard_sleep
+    ? [fmt.when(new Date(s.last_guard_sleep.at)), ` at ${s.last_guard_sleep.battery_percent} %`]
+    : null;
+  $("vitals-load").replaceChildren(
+    vital("CPU load", fmt.pct(s.cpu_load_percent)),
+    vital("Memory", mem),
+    vital("Temperature", fmt.temp(s.temperature_c)),
+    vital("Thermal state", s.thermal_state ? s.thermal_state[0].toUpperCase() + s.thermal_state.slice(1) : null),
+  );
+  // No battery: its figures leave the Overview, so their "No battery" fallback never shows.
+  $("vitals-power").replaceChildren(
+    vital("Source", power),
+    ...(hasBattery(s.hardware) ? [
+      vital("Battery health", fmt.pct(s.battery_health_percent), "No battery"),
+      vital("Battery cycles", s.battery_cycles == null ? null : String(s.battery_cycles), "No battery"),
+      vital("Last battery sleep", guard, "Never"),
+    ] : []),
+  );
+
+  tickAge();
+  if (wasMode !== null && wasMode !== s.headless_mode) {
+    $("live").textContent = s.headless_mode ? "Headless Mode is on." : "Headless Mode is off.";
+  } else if (wasRemote !== null && s.remote_access && wasRemote !== s.remote_access.on) {
+    $("live").textContent = s.remote_access.on ? "Remote access is on." : "Remote access is off.";
+  }
+}
+
+const pending = new Set();    // control groups waiting for their reply
+const wanted = new Map();     // group → the on/enabled value its command asked for
+const asking = new Set();     // groups held while the 409 dialog asks; their notes show the current state
+let thresholdDirty = false;   // the Owner is typing a threshold that is not saved yet
+let session = 0;              // bumped on sign-out, so a late reply cannot redraw a closed console
+
+const groupOf = (el) => el.dataset.control || el.id;
+
+/** A control is usable only with a report on screen and no reply pending for it. */
+function syncDisabled() {
+  for (const el of document.querySelectorAll("[data-control]")) {
+    const busy = pending.has(groupOf(el));
+    el.disabled = !report || stale || busy;
+    el.setAttribute("aria-busy", String(busy));
+  }
+  // Nothing to test or clear while the Heartbeat is off: both leave the row, so pasting the URL is the one step shown.
+  const hbOff = !(report && report.heartbeat && report.heartbeat.on);
+  if (hbOff) $("heartbeat-test").disabled = $("heartbeat-clear").disabled = true;
+  $("heartbeat-actions").classList.toggle("is-off", hbOff);
+  syncPendingNotes();
+}
+
+const REMOTE_NOTE = "Reach this page and SSH from anywhere over Tailscale.";
+const REMOTE_OFF = { on: false, ssh_reachable: false, web_reachable: false, reason: null, web_console_url: null, ssh_host: null };
+const GAP_NAMES = {
+  tailscale_not_installed: "Tailscale is not installed",
+  not_signed_in: "Tailscale is not signed in",
+  not_connected: "Tailscale is not connected",
+};
+
+/** Text with `backtick` spans as nodes, the spans as <code>: the server's steps name commands that way. */
+function withCode(text) {
+  return String(text).split("`").map((part, i) => i % 2 ? el("code", "", part) : document.createTextNode(part));
+}
+
+/** One address on its own line, a break allowed only after a dot or `//`, never at a hyphen in the name. */
+function addrLine(label, value) {
+  const code = el("code");
+  if (value == null) code.textContent = "unknown";
+  else String(value).split(/(?<=\.|:\/\/)/).forEach((part, i) => {
+    if (i) code.append(document.createElement("wbr"));
+    code.append(el("span", "addr-part", part));
+  });
+  const line = el("span", "addr");
+  line.append(el("span", "addr-label", label), code);
+  return line;
+}
+
+/** The remote access note: the addresses while reachable, otherwise what is wrong; amber only on what is wrong. */
+function remoteNote(r) {
+  const reason = withCode(r.reason == null ? "reason unknown" : r.reason);
+  if (!r.on) return r.reason == null ? { parts: [REMOTE_NOTE], warn: false } : { parts: ["Couldn't finish turning off: ", ...reason], warn: true };
+  if (!r.ssh_reachable) return { parts: ["Not reachable from outside yet: ", ...reason], warn: true };
+  const ssh = addrLine("SSH", r.ssh_host);
+  if (!r.web_reachable) {
+    const why = el("span", "note-warn");
+    why.append("This page is not reachable from outside: ", ...reason);
+    return { parts: [ssh, why], warn: false };
+  }
+  return { parts: [ssh, addrLine("Page", r.web_console_url)], warn: false };
+}
+
+function drawRemoteNote() {
+  const note = $("remote-note");
+  if (busyNow("remote-switch")) {
+    note.textContent = wanted.get("remote-switch") ? "Turning remote access on…" : "Turning remote access off…";
+    note.classList.remove("is-warn");
+    return;
+  }
+  const r = (report && report.remote_access) || REMOTE_OFF;
+  const n = remoteNote(r);
+  note.replaceChildren(...n.parts);
+  note.classList.toggle("is-warn", n.warn);
+}
+
+/** A group whose command is on its way (not one held while the dialog asks). */
+const busyNow = (group) => pending.has(group) && !asking.has(group);
+
+/** While a switch waits for its reply, its note says so instead of describing the old state. */
+function syncPendingNotes() {
+  $("mode-note").textContent = busyNow("mode-switch")
+    ? (wanted.get("mode-switch") ? "Turning Headless Mode on…" : "Turning Headless Mode off…") : modeNote(report && report.hardware);
+  drawRemoteNote();
+  if (busyNow("heartbeat")) $("heartbeat-note").textContent = HEARTBEAT_BUSY[heartbeatAction] || "Working…";
+  else if (report) drawHeartbeat(report.heartbeat);
+  for (const p of PROTECTIONS) {
+    const sw = $(`prot-${p.key}`);
+    if (!busyNow(sw.id)) continue;
+    const el = $(`prot-${p.key}-note`);
+    el.textContent = wanted.get(sw.id) ? "Turning on…" : "Turning off…";
+    el.classList.remove("is-warn");
+  }
+}
+
+/** Redraws every control from a status report; a control waiting for its reply keeps its place. */
+function renderControls(s) {
+  if (!pending.has("mode-switch")) $("mode-switch").checked = s.headless_mode;
+  if (!pending.has("remote-switch")) {
+    const on = (s.remote_access || REMOTE_OFF).on;
+    $("remote-switch").checked = on;
+    if (on) showError("remote-error", "");   // a refusal from before no longer applies once it is on
+  }
+  for (const p of PROTECTIONS) {
+    const st = s.protections[p.key] || { enabled: false, active: false, applied: false, reason: null };
+    const sw = $(`prot-${p.key}`);
+    if (!pending.has(sw.id)) sw.checked = st.enabled;
+    const note = protectionNote(st, p.what);
+    const el = $(`prot-${p.key}-note`);
+    el.textContent = note.text;
+    el.classList.toggle("is-warn", note.warn);
+  }
+  if (!pending.has("threshold") && !thresholdDirty) $("threshold").value = s.low_battery_threshold;
+  drawHardware(s.hardware);
+  drawHeartbeat(s.heartbeat);
+  syncDisabled();
+}
+
+/** Hides what the Mac lacks: a row per absent device, a group with nothing left. */
+function drawHardware(hw) {
+  const shown = new Set(shownProtections(hw).map((p) => p.key));
+  for (const p of PROTECTIONS) document.querySelector(`[data-protection="${p.key}"]`).hidden = !shown.has(p.key);
+  $("prot-group").hidden = shown.size === 0;
+  $("battery-group").hidden = !hasBattery(hw);
+}
+
+/** Shows a control's error; a 422 `missing` list goes under it, each gap with its next step. */
+function showError(id, text, missing) {
+  const box = $(id);
+  if (!missing || !missing.length) {
+    box.textContent = text || "";
+  } else {
+    const list = el("ul", "gaps");
+    const shown = [];
+    for (const m of missing) {
+      const li = el("li", "", GAP_NAMES[m.item] || m.item);
+      // A step already covered by an earlier one (`run tailscale up`) is not repeated.
+      if (m.next_step && !shown.some((t) => t.includes(m.next_step))) {
+        const step = el("span", "gap-step");
+        step.append("Next: ", ...withCode(m.next_step));
+        li.append(step);
+        shown.push(m.next_step);
+      }
+      list.append(li);
+    }
+    box.replaceChildren(el("p", "", text), list);
+  }
+  box.hidden = !text;
+}
+
+/** What the 409 dialog says for each command; anything else asks with the lid wording. */
+const CONFIRM = {
+  set_mode: { title: "Turn off Headless Mode?", text: "Turning Headless Mode off with the lid closed will put this Mac to sleep, and you will not be able to reach it until it wakes." },
+  clear_heartbeat: { title: "Remove the Heartbeat URL?", text: "Heartbeats stop. This page never shows the saved URL, so turning them back on means pasting the whole URL again.", ok: "Remove" },
+  set_remote_access: { title: "Turn off remote access?", text: "New connections over Tailscale will be refused, and the web console's Tailscale address will stop working. SSH sessions already open stay connected until they end." },
+};
+
+/** Asks before a change the daemon flagged (409); resolves true on "Turn off anyway". The server's warning wins over the fallback text. */
+function ask(command, warning) {
+  const dialog = $("confirm-dialog");
+  const words = CONFIRM[command] || CONFIRM.set_mode;
+  $("confirm-title").textContent = words.title;
+  $("confirm-text").textContent = warning || words.text;
+  $("confirm-ok").textContent = words.ok || "Turn off anyway";
+  dialog.returnValue = "";
+  dialog.showModal();
+  return new Promise((resolve) => {
+    dialog.addEventListener("close", () => resolve(dialog.returnValue === "confirm"), { once: true });
+  });
+}
+
+/**
+ * Sends one command. Its control stays disabled until the reply, then everything is redrawn from
+ * the status the reply carries. 409 asks and resends with `confirm: true`; 422 shows the reason.
+ */
+async function send(group, body, errorId) {
+  const focused = document.activeElement;
+  await sendOnce(group, body, errorId);
+  const now = document.activeElement;
+  if (focused && focused !== document.body && focused.isConnected && !focused.disabled
+      && !$("confirm-dialog").open && (!now || now === document.body)) focused.focus();
+  // The Owner left Settings while the dialog asked: the control is out of sight, so focus lands on the open view's link.
+  if (!$("confirm-dialog").open && (!document.activeElement || document.activeElement === document.body)) {
+    const link = document.querySelector('.view-link[aria-current="page"]');
+    if (link && !view.console.hidden) link.focus();
+  }
+}
+
+async function sendOnce(group, body, errorId) {
+  const mine = session;
+  wanted.set(group, body.on ?? body.enabled);
+  pending.add(group);
+  syncDisabled();
+  showError(errorId, "");
+  let res, reply = null;
+  try {
+    res = await postJSON("/api/command", body);
+    reply = await res.json().catch(() => null);
+  } catch (_) {
+    res = null;
+  }
+  if (mine !== session) return;
+  if (res && res.status === 401) { pending.clear(); return sessionEnded(); }
+  if (res && res.status === 429) { pending.clear(); return signedOut(await retryMessage(res), "warn"); }
+  if (res && res.status === 409 && reply && reply.status) {
+    pending.delete(group);
+    render(reply.status, new Date(reply.at));
+    pending.add(group);
+    asking.add(group);
+    syncDisabled();
+    const confirmed = await ask(body.command, reply.warning);
+    asking.delete(group);
+    if (mine !== session) return;
+    if (confirmed) {
+      pending.delete(group);
+      return sendOnce(group, { ...body, confirm: true }, errorId);
+    }
+  }
+  pending.delete(group);
+  if (group === "threshold") thresholdDirty = false;
+  if (reply && reply.status) render(reply.status, new Date(reply.at));
+  else if (report) renderControls(report);
+  else syncDisabled();
+
+  if (!res) showError(errorId, "Cannot reach the Mac. The change may not have been made.");
+  else if (res.status === 422) showError(errorId, (reply && reply.error) || "The command was refused.", reply && reply.missing);
+  else if (!res.ok && res.status !== 409) showError(errorId, (reply && reply.error) || "The Mac could not make the change.");
+
+  if (res && res.ok && reply && reply.status && body.command === "set_mode") {
+    const left = reply.status.left_unchanged || [];
+    const el = $("left-unchanged");
+    el.textContent = left.length ? `Left as you changed them by hand: ${left.join(", ")}.` : "";
+    el.hidden = left.length === 0;
+  }
+}
+
+$("mode-switch").addEventListener("change", (e) => {
+  send("mode-switch", { type: "command", command: "set_mode", on: e.target.checked, confirm: false }, "mode-error");
+});
+
+$("remote-switch").addEventListener("change", (e) => {
+  send("remote-switch", { type: "command", command: "set_remote_access", on: e.target.checked, confirm: false }, "remote-error");
+});
+
+for (const p of PROTECTIONS) {
+  $(`prot-${p.key}`).addEventListener("change", (e) => {
+    send(e.target.id, { type: "command", command: "set_protection", protection: p.key, enabled: e.target.checked, confirm: false }, `prot-${p.key}-error`);
+  });
+}
+
+$("threshold").addEventListener("input", () => { thresholdDirty = true; $("threshold").setAttribute("aria-invalid", "false"); });
+
+$("threshold-form").addEventListener("submit", async (e) => {
+  e.preventDefault();
+  if (!hasBattery(report && report.hardware)) return;   // hidden with no battery; the stored value stays
+  const raw = $("threshold").value.trim();
+  const percent = Number(raw);
+  if (raw === "" || !Number.isInteger(percent) || percent < 5 || percent > 50) {
+    showError("threshold-error", "Enter a whole number from 5 to 50.");
+    $("threshold").setAttribute("aria-invalid", "true");
+    return;
+  }
+  await send("threshold", { type: "command", command: "set_threshold", percent, confirm: false }, "threshold-error");
+  // A save changes nothing visible, so it is announced once the reply carries the new value.
+  if (report && report.low_battery_threshold === percent && $("threshold-error").hidden) {
+    $("live").textContent = `Saved: sleeps at ${percent} %.`;
+  }
+});
+
+const HEARTBEAT_OFF_NOTE = "Pings your monitoring service every 5 minutes while the Mac is awake.";
+const HEARTBEAT_BUSY = {
+  save: "Saving the Heartbeat URL…",
+  clear: "Removing the Heartbeat URL…",
+  test: "Sending a test Heartbeat… this can take up to 30 s.",
+};
+let heartbeatAction = null;   // "save" | "clear" | "test" while one is pending
+
+/** The Heartbeat row from a report: the masked host, never the URL, and the last success. */
+function drawHeartbeat(h) {
+  h = h || { on: false, host: null, last_success_at: null };
+  const state = $("heartbeat-state");
+  const words = heartbeatState(h);
+  if (h.on && h.host != null && h.host !== "(hidden)") {
+    const host = el("span", "hb-host");
+    const code = el("code");
+    const parts = String(h.host).split(/(?<=\.)/);
+    parts.forEach((part, i) => {
+      if (i) code.append(document.createElement("wbr"));
+      // The brackets travel with the first and last parts, so neither sits alone on a line.
+      code.append(el("span", "hb-part", (i === 0 ? "(" : "") + part + (i === parts.length - 1 ? ")" : "")));
+    });
+    host.append(code);
+    state.replaceChildren("Heartbeat: on ", host);
+  } else {
+    state.textContent = `Heartbeat: ${words}`;
+  }
+  $("heartbeat-url").placeholder = h.on ? "Paste a new URL" : "Paste your Heartbeat URL";
+  $("heartbeat-save").textContent = h.on ? "Replace" : "Add";
+  if (busyNow("heartbeat")) return;
+  const at = h.last_success_at ? new Date(h.last_success_at) : null;
+  $("heartbeat-note").textContent = !h.on ? HEARTBEAT_OFF_NOTE
+    : at && !isNaN(at) ? `Last success ${heartbeatTime(at, new Date())}` : "No success yet";
+}
+
+function showHeartbeatResult(text, ok, fieldInvalid) {
+  $("heartbeat-url").setAttribute("aria-invalid", String(!!fieldInvalid));
+  $("heartbeat-result").textContent = ok ? text : "";
+  $("heartbeat-result").hidden = !ok || !text;
+  showError("heartbeat-error", ok ? "" : text);
+}
+
+/**
+ * Save, clear or test. All four Heartbeat controls stay disabled until the reply; a save or clear
+ * redraws from the status it carries, a test shows its outcome next to the row.
+ */
+async function sendHeartbeat(action, path, body) {
+  const mine = session;
+  const focused = document.activeElement;
+  heartbeatAction = action;
+  pending.add("heartbeat");
+  syncDisabled();
+  showHeartbeatResult("", true);
+  let res, reply = null;
+  try {
+    res = await postJSON(path, body);
+    reply = await res.json().catch(() => null);
+  } catch (_) {
+    res = null;
+  }
+  if (mine !== session) return;
+  if (res && res.status === 401) { pending.clear(); return sessionEnded(); }
+  if (res && res.status === 429) { pending.clear(); return signedOut(await retryMessage(res), "warn"); }
+  pending.delete("heartbeat");
+  heartbeatAction = null;
+  // A save or clear, and a refused test, carry a status report; a test's outcome does not.
+  if (reply && reply.status && typeof reply.status === "object") render(reply.status, new Date(reply.at));
+  else if (report) renderControls(report);
+  else syncDisabled();
+
+  let said, announce = null;
+  if (!res) {
+    said = action === "test" ? "Cannot reach the Mac. The test may not have been sent." : "Cannot reach the Mac. The change may not have been made.";
+    showHeartbeatResult(said, false);
+  } else if (res.ok && action === "test") {
+    const r = heartbeatTestText(reply);
+    said = r.ok ? r.text : `Test failed: ${r.text}`;
+    showHeartbeatResult(said, r.ok);
+  } else if (res.ok) {
+    if (action === "save") $("heartbeat-url").value = "";   // the URL does not stay on the page once saved
+    if (action === "clear") $("heartbeat-url").focus();     // Remove is disabled once removed; the field is the next step
+    const h = reply && reply.status && reply.status.heartbeat;
+    announce = `Heartbeat is ${heartbeatState(h)}.`;
+  } else {
+    said = (reply && reply.error) || "The Mac could not make the change.";
+    showHeartbeatResult(said, false, action === "save" && res.status === 422);
+  }
+  // A result or error line announces itself (role status/alert); only a quiet save or clear goes through #live.
+  $("live").textContent = announce || "";
+  if (focused && focused !== document.body && focused.isConnected && !focused.disabled
+      && (!document.activeElement || document.activeElement === document.body)) focused.focus();
+}
+
+$("heartbeat-form").addEventListener("submit", (e) => {
+  e.preventDefault();
+  const url = $("heartbeat-url").value.trim();
+  if (url === "") {
+    showHeartbeatResult("Paste the whole Heartbeat URL first.", false, true);
+    return;
+  }
+  sendHeartbeat("save", "/api/heartbeat", { url });
+});
+$("heartbeat-url").addEventListener("input", () => $("heartbeat-url").setAttribute("aria-invalid", "false"));
+// One tap would drop a URL this page can never show again, so Remove asks first.
+$("heartbeat-clear").addEventListener("click", async () => {
+  const mine = session;
+  if (!(await ask("clear_heartbeat")) || mine !== session) return;
+  sendHeartbeat("clear", "/api/heartbeat", { url: null });
+});
+$("heartbeat-test").addEventListener("click", () => sendHeartbeat("test", "/api/heartbeat/test", {}));
+
+const LIST_TIMEOUT_MS = 1500;
+const LIST_GAP_MS = 500;
+const LIST_MAX_AGE_MS = 5000;   // Older than this, the list is out of date
+const LIST_PATHS = { processes: "/api/processes", ports: "/api/ports" };
+
+/** Per-view state, made at sign-in and dropped at sign-out; nothing goes to browser storage. */
+function newViewState() {
+  return {
+    processes: { search: "", sort: "cpu", grouped: true, showSystem: false, open: null, scrollY: 0 },
+    ports: { search: "", filter: "all", scrollY: 0 },
+  };
+}
+
+const emptyList = () => ({ reply: null, sampleAt: 0, polledAt: 0, failed: false, error: null, settling: false, alarm: false });
+const LIST_NAMES = { processes: "process list", ports: "port list" };
+let viewState = null;
+let procShown = null;   // the order on screen, kept while an entry is open
+let procReorder = false; // the next draw follows a control change: order afresh
+let procRowSeq = 0;      // ids for rows' detail panels
+let procEndedSaid = null; // the ended open entry already announced
+let lists = { processes: emptyList(), ports: emptyList() };
+let listTimer = null;    // pending setTimeout for the next list poll
+let listCtl = null;      // AbortController of the list poll in flight
+let listRun = 0;         // bumped to drop a reply that belongs to an earlier view or session
+
+/** The open view's list name, or null on the Overview. */
+function listOpen() {
+  return LIST_PATHS[currentView] ? currentView : null;
+}
+
+/** The open list is out of date: its last poll failed, or its sample is over 5 s old. */
+function listStale() {
+  const name = listOpen();
+  // Back on a view or in a shown tab, the first poll decides: an age from before the pause is no alarm.
+  if (!name || !lists[name].reply || lists[name].settling) return false;
+  return lists[name].failed || Date.now() - lists[name].sampleAt > LIST_MAX_AGE_MS;
+}
+
+function stopListPolling() {
+  clearTimeout(listTimer);
+  listTimer = null;
+  listRun += 1;
+  if (listCtl) listCtl.abort();
+  listCtl = null;
+}
+
+/** Polls the open view's list, unless signed out, on the Overview or in a hidden tab. */
+function restartListPolling() {
+  stopListPolling();
+  const name = listOpen();
+  if (name && !view.console.hidden && !document.hidden) lists[name].settling = true;
+  scheduleList(0);
+}
+
+function scheduleList(delay) {
+  clearTimeout(listTimer);
+  listTimer = null;
+  if (view.console.hidden || !listOpen() || document.hidden) return;
+  listTimer = setTimeout(pollList, delay);
+}
+
+/** One list request at a time: aborted after 1.5 s; the next starts 0.5 s after it settles. */
+async function pollList() {
+  listTimer = null;
+  const name = listOpen();
+  if (!name) return;
+  const run = ++listRun;
+  const mine = session;
+  const current = () => mine === session && run === listRun;
+  const ctl = new AbortController();
+  listCtl = ctl;
+  const timeout = setTimeout(() => ctl.abort(), LIST_TIMEOUT_MS);
+  const started = Date.now();
+  const list = lists[name];
+  try {
+    const res = await fetch(LIST_PATHS[name], { credentials: "same-origin", cache: "no-store", signal: ctl.signal });
+    if (!current()) return;
+    if (res.status === 401) return sessionEnded();
+    if (res.status === 429) return signedOut(await retryMessage(res), "warn");
+    const body = await res.json().catch(() => null);
+    if (!current()) return;
+    if (res.status === 503) {
+      list.failed = true;
+      list.error = (body && body.error) || "The Mac did not give a reason.";
+    } else if (!res.ok || !body) {
+      throw new Error(`list ${res.status}`);
+    } else {
+      // The sample's age when sent, plus the time since this request started: no clock is shared.
+      list.reply = body;
+      list.sampleAt = started - Math.max(0, Number(body.age_ms) || 0);
+      list.failed = false;
+      list.error = null;
+      list.polledAt = Date.now();
+    }
+  } catch (_) {
+    if (!current()) return;
+    // Network error or timeout: a list already shown stays, marked out of date; with none, say so.
+    list.failed = true;
+    list.error = list.reply ? null : "The Mac did not answer in time.";
+  } finally {
+    clearTimeout(timeout);
+    if (listCtl === ctl) listCtl = null;
+  }
+  list.settling = false;
+  renderList(name);
+  tickStale();
+  scheduleList(LIST_GAP_MS);
+}
+
+/** List renderers by view, filled in by the Processes view and Ports view below. */
+const LIST_RENDERERS = {};
+
+/** Draws one list view: "Cannot read the list" with the reason, then the last list if there is one. */
+function renderList(name) {
+  const list = lists[name];
+  // The error is an alert: touch it only when it changes, or a screen reader repeats it every poll.
+  const error = $(`${name}-error`), reason = $(`${name}-reason`), text = list.error || "";
+  if (error.hidden !== !text) error.hidden = !text;
+  if (reason.textContent !== text) reason.textContent = text;
+  if (LIST_RENDERERS[name]) LIST_RENDERERS[name](list, viewState && viewState[name]);
+}
+
+/** Sign-out: both lists leave the screen and memory. */
+function clearLists() {
+  lists = { processes: emptyList(), ports: emptyList() };
+  for (const name of Object.keys(LIST_PATHS)) {
+    $(`${name}-body`).replaceChildren();
+    $(`${name}-error`).hidden = true;
+    $(`${name}-reason`).textContent = "";
+    $(`${name}-error-age`).textContent = "";
+    $(`${name}-stale`).hidden = true;
+  }
+  procShown = null;
+  procFollow = null;
+  procFollowNote = "";
+  portFollowFrom = null;
+  syncProcessControls(newViewState().processes);
+  syncPortControls(newViewState().ports);
+}
+
+for (const [value, { label }] of Object.entries(SORTS)) $("proc-sort").append(new Option(label, value));
+
+/** Puts the view state into the filter controls; they are never the source of truth. */
+function syncProcessControls(st) {
+  if ($("proc-search").value !== st.search) $("proc-search").value = st.search;
+  if ($("proc-sort").value !== st.sort) $("proc-sort").value = st.sort;
+  $("proc-grouped").checked = st.grouped;
+  $("proc-system").checked = st.showSystem;
+}
+
+/** Makes an element; text only ever goes in through `textContent`, since a program's name is not trusted. */
+function el(tag, className, text) {
+  const node = document.createElement(tag);
+  if (className) node.className = className;
+  if (text != null) node.textContent = text;
+  return node;
+}
+
+/** The view's fixed parts, made once and put back after a sign-out emptied the body. */
+const procParts = (() => {
+  const head = el("div", "list-head");
+  head.setAttribute("aria-hidden", "true");
+  const cpuHead = el("span", "fig");
+  cpuHead.append(el("span", "h-label", "Processor"), el("small", null, "of the whole Mac"));
+  const memHead = el("span", "fig");
+  memHead.append(el("span", "h-label", "Memory"));
+  head.append(el("span", "h-name", "Name"), cpuHead, memHead,
+    el("span", "wide-only h-id", "PID"), el("span", "wide-only h-user", "User"),
+    el("span", "wide-only h-time", "Running"), el("span", "wide-only h-ports", "Ports"));
+  const list = el("ul", "proc-list");
+  list.setAttribute("aria-label", "Processes");
+  const loading = el("p", "list-note", "Reading the list…");
+  const empty = el("div", "list-note");
+  const emptyText = el("p", null);
+  emptyText.style.margin = "0";
+  const clear = el("button", "btn btn-quiet", "Clear search");
+  clear.type = "button";
+  empty.append(emptyText, clear);
+  const hidden = el("div", "list-note");
+  const hiddenText = el("p", null);
+  hiddenText.style.margin = "0";
+  const showSystem = el("button", "btn btn-quiet", "Show them");
+  showSystem.type = "button";
+  hidden.append(hiddenText, showSystem);
+  return { head, cpuHead, memHead, list, loading, empty, emptyText, clear, hidden, hiddenText, showSystem };
+})();
+
+/** Sets `text` so it breaks after each `sep` (a dot or a slash) before it breaks inside a word. */
+function setBreakable(node, text, sep) {
+  const key = `${sep}|${text}`;
+  if (node._text === key) return;
+  node._text = key;
+  node.replaceChildren();
+  if (!sep) return void node.append(document.createTextNode(text));   // a cut name has no break points
+  text.split(sep).forEach((part, i) => {
+    if (i > 0) node.append(document.createTextNode(sep), document.createElement("wbr"));
+    node.append(document.createTextNode(part));
+  });
+}
+
+const setNodeText = (node, text) => { if (node.textContent !== text) node.textContent = text; };
+const setShown = (node, show) => { if (node.hidden === show) node.hidden = !show; };
+const plural = (n, one, many) => `${n} ${n === 1 ? one : many}`;
+
+/**
+ * One entry's row: a button with the name and figures, then process number or count, user, running
+ * time and ports; under it, once opened, the full program location or the group's own Processes.
+ */
+function newProcRow() {
+  const li = el("li", "proc");
+  const head = el("button", "proc-head");
+  head.type = "button";
+  head.setAttribute("aria-expanded", "false");
+  const main = el("span", "proc-main");
+  const name = el("span", "proc-name");
+  const cpu = el("span", "fig");
+  const cpuValue = el("span");
+  cpu.append(el("span", "sr-only", "Processor use, of the whole Mac: "), cpuValue);
+  const mem = el("span", "fig");
+  const memValue = el("span");
+  mem.append(el("span", "sr-only", "Memory: "), memValue);
+  main.append(name, cpu, mem);
+  // Four fixed slots: number or count, user, running time, ports. On a narrow screen they run as one
+  // line under the name; from 800 px they become columns. A space between them is where the line breaks.
+  const meta = el("span", "proc-meta");
+  const slots = ["m-id", "m-user", "m-time", "m-ports"].map((c) => {
+    const slot = el("span", `part ${c}`);
+    slot.append(el("span", "lbl"), el("span", "val"));
+    return slot;
+  });
+  slots.forEach((slot, i) => meta.append(...(i ? [document.createTextNode(" "), slot] : [slot])));
+  head.append(main, meta);
+  const detail = el("div", "proc-detail");
+  detail.id = `proc-detail-${++procRowSeq}`;
+  detail.hidden = true;
+  head.setAttribute("aria-controls", detail.id);
+  li.append(head, detail);
+  li._parts = { head, name, cpu, cpuValue, mem, memValue, meta, slots, detail, detailKey: null };
+  return li;
+}
+
+/** Fills a row in place, touching only text that changed; an open process row shows its program location. */
+function fillProcRow(li, e, atMs, open) {
+  const p = li._parts;
+  // Cut while closed, in full (breaking after dots) once opened.
+  setBreakable(p.name, e.name == null ? "Name unknown" : String(e.name), open ? "." : null);
+  li.classList.toggle("is-ended", !!e.ended);
+  // A Process that is gone stays in its place while the order is held, marked "Ended".
+  setNodeText(p.cpuValue, e.ended ? "Ended" : cpuText(e.cpu, e.cpuState, e.cpuAtLeast));
+  p.cpu.classList.toggle("is-quiet", e.ended || e.cpu == null);
+  setNodeText(p.memValue, e.ended ? "" : memText(e.mem, e.memAtLeast));
+  p.mem.classList.toggle("is-quiet", e.mem == null);
+  setShown(p.mem.firstChild, !e.ended);
+  const group = e.kind === "group";
+  const running = durationText(atMs, e.start);
+  // A group with one Process shown (the others hidden) reads like that Process: its number, not "1 process".
+  // Each slot is [label, value]; the label ("PID ", "running ") is dropped where a column head names it.
+  const ports = e.ended ? "" : portsText(group ? e.members.map((m) => m.row) : [e.row]);
+  const portsSplit = ports.indexOf(" ");
+  const slots = [
+    !group ? ["PID ", String(e.pid)] : e.count === 1 ? ["PID ", String(e.members[0].pid)] : ["", plural(e.count, "process", "processes")],
+    ["", e.user != null ? String(e.user) : e.severalUsers ? "several users" : "user unknown"],
+    e.ended ? ["", ""] : running ? ["running ", running] : ["running time ", "unknown"],
+    // A long port list wraps between ports, each "443 TCP" kept whole by a no-break space.
+    ports ? [ports.slice(0, portsSplit + 1), ports.slice(portsSplit + 1).replace(/(\d) (TCP|UDP)/g, "$1\u00a0$2")] : ["", ""],
+  ];
+  slots.forEach(([lbl, val], i) => {
+    const slot = p.slots[i];
+    setNodeText(slot.firstChild, lbl);
+    setNodeText(slot.lastChild, val);
+    setShown(slot, val !== "");
+  });
+  if (p.head.getAttribute("aria-expanded") !== String(open)) p.head.setAttribute("aria-expanded", String(open));
+  li.classList.toggle("is-open", open);
+  setShown(p.detail, open);
+  if (!open && p.detail.firstChild) { p.detail.replaceChildren(); p.detailKey = null; }
+  if (open && (!group || e.count === 1)) {
+    // The full name wraps in the open row; the program location is read here in full.
+    // A group showing one Process opens straight to that Process's location, not to a copy of itself.
+    const row = group ? e.members[0].row : e.row;
+    const where = row && row.path != null ? String(row.path) : null;
+    const dkey = `${where}|${!!e.ended}`;
+    if (p.detailKey !== dkey) {
+      p.detailKey = dkey;
+      const loc = el("p", "proc-loc");
+      const path = el("span", where ? "proc-path" : "is-quiet");
+      if (!where) path.textContent = "Unknown";
+      // A path breaks after a slash, never inside a folder name unless it must.
+      else where.split("/").forEach((part, i) => {
+        if (i > 0) path.append(document.createTextNode("/"), document.createElement("wbr"));
+        path.append(document.createTextNode(part));
+      });
+      loc.append(el("span", "proc-loc-label", "Location"), path);
+      p.detail.replaceChildren(loc, ...(e.ended ? [el("p", "proc-loc is-quiet", "This process has ended.")] : []));
+    }
+  }
+}
+
+/** Keeps `ul`'s rows in the order of `entries`, reusing each row by key; focus stays on the row it was on. */
+function syncRows(ul, entries, fill, make = newProcRow) {
+  const active = document.activeElement;
+  const rows = new Map();
+  for (const li of ul.children) rows.set(li.dataset.key, li);
+  entries.forEach((e, i) => {
+    let li = rows.get(e.key);
+    if (li) rows.delete(e.key);
+    else { li = make(); li.dataset.key = e.key; }
+    fill(li, e);
+    if (ul.children[i] !== li) ul.insertBefore(li, ul.children[i] || null);
+  });
+  for (const li of rows.values()) li.remove();
+  if (active && active !== document.activeElement && active.isConnected) active.focus({ preventScroll: true });
+}
+
+/** Draws the Processes view from the last reply and the view state; rows are kept and updated by key. */
+function drawProcesses(list, st) {
+  syncProcessControls(st || newViewState().processes);
+  const body = $("processes-body");
+  const parts = procParts;
+  const reorder = procReorder;
+  procReorder = false;
+  if (!st) return;
+  // Only the parts in use are attached, in this order, so the first one needs no top hairline.
+  // They are re-attached only when that set changes, never on an ordinary poll.
+  const attach = (nodes) => {
+    const same = nodes.length === body.children.length && nodes.every((n, i) => body.children[i] === n);
+    if (!same) body.replaceChildren(...nodes);
+  };
+  // Rows left in a detached list belong to a closed session: start from an empty list.
+  if (!body.contains(parts.list)) parts.list.replaceChildren();
+  followFailed(list);
+  const reply = list.reply;
+  if (!reply) {
+    attach([...(procFollowNote ? [parts.followNote] : []), ...(list.error ? [] : [parts.loading])]);
+    setNodeText(parts.followNote, procFollowNote);
+    if (procFollowFocus && procFollowNote) { procFollowFocus = false; parts.followNote.focus(); }
+    return;
+  }
+  const followed = resolveFollow(list);
+  if (followed) syncProcessControls(st);
+  const reorderNow = reorder || procReorder;
+  procReorder = false;
+  const { entries, hidden } = buildProcessList(reply.processes || [], st);
+
+  // While an entry is open the order on screen holds; a control change or closing it reorders at once.
+  const hold = !!(st.open && procShown && !reorderNow);
+  const ordered = hold ? holdOrder(procShown.entries, entries, st.sort) : sortEntries(entries, st.sort);
+  if (st.open && !ordered.some((e) => e.key === st.open.key)) st.open = null;   // filtered away
+  const openEntry = st.open ? ordered.find((e) => e.key === st.open.key) : null;
+  let members = null;
+  if (openEntry && openEntry.kind === "group") {
+    const before = hold && procShown.groupKey === openEntry.key ? procShown.members : null;
+    members = before ? holdOrder(before, openEntry.members, st.sort) : sortEntries(openEntry.members, st.sort);
+    if (openEntry.ended) members = members.map((m) => Object.assign({}, m, { ended: true }));
+    if (st.open.child && !members.some((m) => m.key === st.open.child)) st.open.child = null;
+  }
+  procShown = { entries: ordered, groupKey: openEntry ? openEntry.key : null, members };
+  const openChild = members && st.open.child ? members.find((m) => m.key === st.open.child) : null;
+  const endedNow = [openEntry, openChild].find((x) => x && x.ended) || null;
+  const endedKey = endedNow ? endedNow.key : null;
+  if (endedKey && endedKey !== procEndedSaid) $("live").textContent = `${endedNow.name == null ? "The open process" : endedNow.name} has ended.`;
+  procEndedSaid = endedKey;
+  parts.head.classList.toggle("is-held", !!st.open);
+  const atMs = Date.parse(reply.at);
+
+  syncRows(parts.list, ordered, (li, e) => {
+    const open = !!openEntry && e.key === openEntry.key;
+    fillProcRow(li, e, atMs, open);
+    if (!open || e.kind !== "group" || e.count === 1) return;
+    // An open group lists its own Processes with their own figures; one of them can be open too.
+    const p = li._parts;
+    let sub = p.detail.querySelector(":scope > .proc-list");
+    if (!sub) {
+      sub = el("ul", "proc-list");
+      sub.setAttribute("aria-label", `Processes of ${e.name == null ? "this group" : e.name}`);
+      p.detail.replaceChildren(sub);
+    }
+    syncRows(sub, members, (mli, m) => fillProcRow(mli, m, atMs, st.open.child === m.key));
+  });
+
+  const q = st.search.trim();
+  const none = ordered.length === 0;
+
+  // Nothing matches the search; say so, say whether hidden processes do, and offer to clear it.
+  if (none) {
+    const n = hidden.matches;
+    setNodeText(parts.emptyText, !q ? "No processes to show."
+      : n ? `Nothing shown matches “${q}”, but ${n} of macOS’s own processes ${n === 1 ? "does" : "do"}.`
+      : `Nothing matches “${q}”.`);
+    setShown(parts.clear, q !== "");
+  }
+
+  // What the system switch hides and its totals; at the top, so "Show them" keeps the reader's place.
+  if (hidden.count > 0) {
+    // A total not yet measured or unknown gets its own words, never "using Measuring of the whole Mac".
+    const using = [];
+    if (hidden.cpu != null) using.push(`${cpuText(hidden.cpu, hidden.cpuState, hidden.cpuAtLeast)} of the whole Mac`);
+    if (hidden.mem != null) using.push(`${memText(hidden.mem, hidden.memAtLeast)} of memory`);
+    const missing = [hidden.cpu == null ? (hidden.cpuState === "measuring" ? "processor use is still being measured" : "processor use is unknown") : null,
+                     hidden.mem == null ? "memory use is unknown" : null].filter(Boolean);
+    let text = `${plural(hidden.count, "macOS process", "macOS processes")} hidden`
+      + (using.length ? `, using ${using.join(" and ")}` : "")
+      + (missing.length ? `${using.length ? "; their" : ". Their"} ${missing.join(" and ")}` : "") + ".";
+    if (q && !none) text += hidden.matches ? ` ${hidden.matches} of them ${hidden.matches === 1 ? "matches" : "match"} the search.` : "";
+    setNodeText(parts.hiddenText, text);
+    setShown(parts.showSystem, !q || hidden.matches > 0);
+  }
+
+  // The sorted column is marked; other orders are named by the "Sort by" menu.
+  parts.cpuHead.classList.toggle("is-sorted", st.sort === "cpu");
+  parts.memHead.classList.toggle("is-sorted", st.sort === "memory");
+
+  setNodeText(parts.followNote, procFollowNote);
+  attach([
+    ...(procFollowNote ? [parts.followNote] : []),
+    ...(none ? [parts.empty] : []),
+    ...(hidden.count > 0 ? [parts.hidden] : []),
+    ...(none ? [] : [parts.head, parts.list]),
+  ]);
+  if (followed) landOnFollowed(followed);
+  if (procFollowFocus && procFollowNote) { procFollowFocus = false; parts.followNote.focus(); }
+}
+LIST_RENDERERS.processes = drawProcesses;
+
+/** A control changed the view state: redraw at once from the last reply, in a fresh order. */
+function processStateChanged(change) {
+  if (!viewState) return;
+  Object.assign(viewState.processes, change);
+  procFollowNote = "";
+  procReorder = true;
+  renderList("processes");
+  announceCount("processes");
+}
+
+$("proc-search").addEventListener("input", (e) => processStateChanged({ search: e.target.value }));
+$("proc-sort").addEventListener("change", (e) => processStateChanged({ sort: e.target.value }));
+$("proc-grouped").addEventListener("change", (e) => processStateChanged({ grouped: e.target.checked, open: null }));
+$("proc-system").addEventListener("change", (e) => processStateChanged({ showSystem: e.target.checked }));
+procParts.clear.addEventListener("click", () => {
+  processStateChanged({ search: "" });
+  $("proc-search").focus();
+});
+procParts.showSystem.addEventListener("click", () => {
+  processStateChanged({ showSystem: true });
+  $("proc-system").focus();
+  $("live").textContent = "macOS’s own processes are shown.";
+});
+
+// Opening and closing: one entry open at a time, and inside an open group one of its Processes.
+procParts.list.addEventListener("click", (ev) => {
+  const head = ev.target.closest(".proc-head");
+  if (!head || !viewState) return;
+  const st = viewState.processes;
+  const li = head.parentElement;
+  const top = li.parentElement === procParts.list ? li : li.parentElement.closest(".proc");
+  if (top === li) st.open = st.open && st.open.key === li.dataset.key ? null : { key: li.dataset.key, child: null };
+  else if (st.open && st.open.key === top.dataset.key) st.open.child = st.open.child === li.dataset.key ? null : li.dataset.key;
+  // Opening holds the order on screen; closing the last open entry releases it and reorders at once.
+  renderList("processes");
+});
+
+/** Puts the view state into the Ports view's controls. */
+function syncPortControls(st) {
+  if ($("port-search").value !== st.search) $("port-search").value = st.search;
+  for (const r of document.querySelectorAll('input[name="port-filter"]')) r.checked = r.value === st.filter;
+}
+
+const PORT_FILTER_WORDS = { fixed: "fixed", dynamic: "dynamic" };
+
+const portParts = (() => {
+  const head = el("div", "list-head port-head");
+  head.setAttribute("aria-hidden", "true");
+  head.append(el("span", null, "Port"), el("span", null, "Type"), el("span", null, "Held by"), el("span", "wide-only", "Reach"));
+  const list = el("ul", "proc-list");
+  list.setAttribute("aria-label", "Listening ports");
+  const loading = el("p", "list-note", "Reading the list…");
+  const empty = el("div", "list-note");
+  const emptyText = el("p", null);
+  emptyText.style.margin = "0";
+  const clear = el("button", "btn btn-quiet", "Clear search");
+  clear.type = "button";
+  empty.append(emptyText, clear);
+  const filtered = el("div", "list-note");
+  const filteredText = el("p", null);
+  filteredText.style.margin = "0";
+  const showAll = el("button", "btn btn-quiet", "Show all ports");
+  showAll.type = "button";
+  filtered.append(filteredText, showAll);
+  return { head, list, loading, empty, emptyText, clear, filtered, filteredText, showAll };
+})();
+
+function newPortRow() {
+  const li = el("li", "port");
+  const main = el("span", "port-main");
+  const num = el("span", "port-num");
+  const proto = el("span", "port-proto");
+  const holder = el("span", "port-holder");
+  main.append(num, proto, holder);
+  const reach = el("span", "port-reach");
+  li.append(main, reach);
+  li._parts = { num, proto, holder, reach, holderText: null };
+  return li;
+}
+
+/** The holder in words; the service manager and an unknown holder are plain text, never a link. */
+function holderText(r) {
+  if (r.holder_kind === "service_manager") return { text: "macOS’s service manager", quiet: true };
+  if (r.holder_kind === "unknown" || r.holder_name == null) return { text: "Holder unknown", quiet: true };
+  return { text: String(r.holder_name), quiet: false };
+}
+
+function fillPortRow(li, r) {
+  const p = li._parts;
+  setNodeText(p.num, String(r.port));
+  setNodeText(p.proto, String(r.protocol).toUpperCase());
+  const h = holderText(r);
+  // A Process holder is a link to that Process; the service manager and an unknown holder stay text.
+  const link = !h.quiet && r.pid != null && r.started_at != null;
+  const hkey = `${h.text}|${link ? `${r.pid}@${r.started_at}` : ""}`;
+  if (p.holderText !== hkey) {
+    p.holderText = hkey;
+    const into = link ? el("a", "holder-link") : p.holder;
+    if (link) {
+      into.href = "#processes";
+      into.dataset.pid = String(r.pid);
+      into.dataset.started = String(r.started_at);
+      into.setAttribute("aria-label", `${h.text}, process ${r.pid}: show in Processes`);
+    }
+    p.holder.replaceChildren();
+    // A label like homebrew.mxcl.jellyfin breaks after a dot, not inside a word unless it must.
+    h.text.split(".").forEach((part, i) => {
+      if (i > 0) into.append(document.createTextNode("."), document.createElement("wbr"));
+      into.append(document.createTextNode(part));
+    });
+    if (link) p.holder.append(into);
+  }
+  p.holder.classList.toggle("is-quiet", h.quiet);
+  const network = r.reach === "network";
+  setNodeText(p.reach, network ? "Open to the network" : r.reach === "local" ? "This Mac only" : "Reach unknown");
+  p.reach.classList.toggle("is-network", network);
+}
+
+/** Draws the Ports view from the last reply and the view state, lowest number first. */
+function drawPorts(list, st) {
+  syncPortControls(st || newViewState().ports);
+  if (!st) return;
+  const body = $("ports-body");
+  const parts = portParts;
+  const attach = (nodes) => {
+    const same = nodes.length === body.children.length && nodes.every((n, i) => body.children[i] === n);
+    if (!same) body.replaceChildren(...nodes);
+  };
+  // Rows left in a detached list belong to a closed session: start from an empty list.
+  if (!body.contains(parts.list)) parts.list.replaceChildren();
+  const reply = list.reply;
+  if (!reply) return attach(list.error ? [] : [parts.loading]);
+  const { ports, hiddenByFilter } = buildPortList(reply.ports || [], st);
+  // Keyed by number, protocol and holder; a repeat of the same key gets its place in the list too.
+  const seen = new Map();
+  const keyed = ports.map((r) => {
+    const base = `${r.port}/${r.protocol}/${r.pid == null ? "-" : r.pid}`;
+    const n = (seen.get(base) || 0) + 1;
+    seen.set(base, n);
+    return { key: n === 1 ? base : `${base}#${n}`, row: r };
+  });
+  syncRows(parts.list, keyed, (li, e) => fillPortRow(li, e.row), newPortRow);
+
+  const q = st.search.trim();
+  const none = keyed.length === 0;
+  const word = PORT_FILTER_WORDS[st.filter];
+  // With a search and a filter both narrowing, one note says it, and its one way out is the filter.
+  const filterOnly = none && hiddenByFilter > 0;
+  if (none) {
+    setNodeText(parts.emptyText, !q && !hiddenByFilter ? "No ports are open."
+      : !q ? `No ${word} ports are open, but ${plural(hiddenByFilter, `${st.filter === "fixed" ? "dynamic" : "fixed"} port is`, `${st.filter === "fixed" ? "dynamic" : "fixed"} ports are`)}.`
+      : hiddenByFilter ? `No ${word} port matches “${q}”, but ${plural(hiddenByFilter, `${st.filter === "fixed" ? "dynamic" : "fixed"} port does`, `${st.filter === "fixed" ? "dynamic" : "fixed"} ports do`)}.`
+      : `Nothing matches “${q}”.`);
+    setShown(parts.clear, q !== "" && !filterOnly);
+    if (filterOnly) parts.empty.append(parts.showAll);
+  }
+  if (!filterOnly && parts.showAll.parentNode !== parts.filtered) parts.filtered.append(parts.showAll);
+  // The number of ports the port filter hides, with a way back to all of them.
+  if (hiddenByFilter > 0) {
+    const other = st.filter === "fixed" ? "dynamic" : "fixed";
+    setNodeText(parts.filteredText, `${plural(hiddenByFilter, `${other} port`, `${other} ports`)} hidden by the filter.`);
+  }
+  attach([
+    ...(none ? [parts.empty] : []),
+    ...(hiddenByFilter > 0 && !filterOnly ? [parts.filtered] : []),
+    ...(none ? [] : [parts.head, parts.list]),
+  ]);
+}
+LIST_RENDERERS.ports = (list, st) => { drawPorts(list, st); if (list.reply) returnToPort(); };
+
+function portStateChanged(change) {
+  if (!viewState) return;
+  Object.assign(viewState.ports, change);
+  renderList("ports");
+  announceCount("ports");
+}
+
+let countTimer = null;
+/** After a search, filter or switch change, says how many entries are shown, once the Owner pauses. */
+function announceCount(name) {
+  clearTimeout(countTimer);
+  countTimer = setTimeout(() => {
+    if (!viewState || currentView !== name || !lists[name].reply) return;
+    const n = name === "ports"
+      ? $("ports-body").querySelectorAll(":scope > .proc-list > .port").length
+      : $("processes-body").querySelectorAll(":scope > .proc-list > .proc").length;
+    $("live").textContent = name === "ports" ? `${plural(n, "port", "ports")} shown.` : `${plural(n, "entry", "entries")} shown.`;
+  }, 600);
+}
+
+$("port-search").addEventListener("input", (e) => portStateChanged({ search: e.target.value }));
+$("port-filter").addEventListener("change", (e) => { if (e.target.name === "port-filter") portStateChanged({ filter: e.target.value }); });
+portParts.clear.addEventListener("click", () => {
+  portStateChanged({ search: "" });
+  $("port-search").focus();
+});
+
+let procFollow = null;     // { key, pid, name, at }: a holder the Owner followed, waiting for a fresh process list
+let procFollowNote = "";   // "… has ended", shown at the top of the Processes view until the next change
+let procFollowSaid = "";    // what the follow changed, for the announcement
+let procFollowFocus = false; // the note takes focus once, since the link that was followed is now hidden
+
+procParts.followNote = el("p", "list-note is-ink");
+procParts.followNote.tabIndex = -1;   // focus lands here when the followed Process has ended
+let portFollowFrom = null;            // the port row a holder link was followed from, for Back
+
+portParts.list.addEventListener("click", (ev) => {
+  const a = ev.target.closest(".holder-link");
+  if (!a || !viewState) return;
+  ev.preventDefault();
+  portFollowFrom = a.closest(".port").dataset.key;
+  const pid = Number(a.dataset.pid);
+  procFollow = { key: `${pid}@${a.dataset.started}`, pid, name: a.textContent, at: Date.now() };
+  procFollowNote = "";
+  // A real hash change, so Back returns to the Ports view.
+  location.hash = "#processes";
+});
+
+/**
+ * Once a process list newer than the click has arrived: clear a search that hides the Process, show
+ * macOS's own processes if it is one, open its group, then scroll to it and focus it, or say it has ended.
+ */
+function resolveFollow(list) {
+  const f = procFollow;
+  if (!f || !list.reply || list.polledAt < f.at || currentView !== "processes") return false;
+  procFollow = null;
+  const st = viewState.processes;
+  const row = (list.reply.processes || []).find((p) => processKey(p) === f.key);
+  if (!row) {
+    procFollowNote = `${f.name} (PID ${f.pid}) has ended since the port list was read.`;
+    procFollowFocus = true;
+    $("live").textContent = procFollowNote;
+    return false;
+  }
+  const changed = [];
+  const groupHit = st.grouped && row.group && searchNeedle(st.search) && String(row.group.name).toLowerCase().includes(searchNeedle(st.search));
+  if (!processMatches(row, st.search) && !groupHit && st.search) { st.search = ""; changed.push("Search cleared"); }
+  if (row.system && !st.showSystem) { st.showSystem = true; changed.push("macOS’s own processes shown"); }
+  // The followed entry always lands open: its group with it open inside, or the Process itself.
+  const groupKey = st.grouped && row.group ? `group:${row.group.key}` : null;
+  const shared = groupKey && buildProcessList(list.reply.processes || [], st).entries.find((e) => e.key === groupKey);
+  st.open = groupKey ? { key: groupKey, child: shared && shared.count > 1 ? f.key : null } : { key: f.key, child: null };
+  procFollowNote = changed.length ? `${changed.join("; ")} to show ${f.name}.` : "";
+  procFollowSaid = changed.length ? ` ${changed.join("; ")}.` : "";
+  procReorder = true;
+  return st.open.child || st.open.key;
+}
+
+/** The process list did not load after a holder was followed: say so instead of waiting in silence. */
+function followFailed(list) {
+  if (!procFollow || !list.failed || currentView !== "processes") return;
+  procFollowNote = `Cannot show ${procFollow.name}: the process list did not load.`;
+  procFollowFocus = true;
+  $("live").textContent = procFollowNote;
+  procFollow = null;
+}
+
+/** After the draw: the followed Process's row, scrolled into view and focused. */
+function landOnFollowed(key) {
+  const li = [...$("processes-body").querySelectorAll(".proc")].find((n) => n.dataset.key === key);
+  if (!li) return;
+  const head = li.querySelector(":scope > .proc-head");
+  head.focus({ preventScroll: true });
+  li.scrollIntoView({ block: "center", behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth" });
+  $("live").textContent = `Showing ${li.querySelector(".proc-name").textContent}.${procFollowSaid}`;
+}
+
+/** Back from a followed holder: the port row it came from is in view and its link has focus again. */
+function returnToPort() {
+  if (!portFollowFrom || currentView !== "ports") return;
+  const li = [...$("ports-body").querySelectorAll(".port")].find((n) => n.dataset.key === portFollowFrom);
+  portFollowFrom = null;
+  const a = li && li.querySelector(".holder-link");
+  if (!a) return;
+  a.focus({ preventScroll: true });
+  li.scrollIntoView({ block: "nearest" });
+}
+
+portParts.showAll.addEventListener("click", () => {
+  portStateChanged({ filter: "all" });
+  document.querySelector('input[name="port-filter"][value="all"]').focus();
+  $("live").textContent = "All ports are shown.";
+});
+
+// A hidden tab stops polling; it resumes at once, and the banner catches up, when the tab shows.
+document.addEventListener("visibilitychange", () => {
+  if (document.hidden) stopListPolling();
+  else restartListPolling();
+  tickStale();
+});
+
+const VIEWS = ["overview", "processes", "ports", "settings"];
+let currentView = "overview";
+
+/** The view the address names; an empty or unknown hash is the Overview. */
+function viewFromHash() {
+  const name = location.hash.slice(1);
+  return VIEWS.includes(name) ? name : "overview";
+}
+
+const VIEW_LABELS = { overview: "Overview", processes: "Processes", ports: "Ports", settings: "Settings" };
+
+/** Shows one view under the status band and marks its link as the open one. */
+function showView(name, announce) {
+  // Leaving a list view keeps its scroll position for the return.
+  const leaving = currentView;
+  if (viewState && viewState[leaving] && !view.console.hidden) viewState[leaving].scrollY = window.scrollY;
+  currentView = VIEWS.includes(name) ? name : "overview";
+  for (const el of document.querySelectorAll("[data-view]")) el.hidden = el.dataset.view !== currentView;
+  syncWidth();
+  for (const a of document.querySelectorAll("[data-view-link]")) {
+    if (a.dataset.viewLink === currentView) a.setAttribute("aria-current", "page");
+    else a.removeAttribute("aria-current");
+  }
+  document.title = currentView === "overview" ? "Golem" : `${VIEW_LABELS[currentView]} · Golem`;
+  if (announce) $("live").textContent = `${VIEW_LABELS[currentView]} view.`;
+  if (view.console.hidden) return;
+  // The last list is drawn at once; only the open view's list is polled.
+  if (listOpen()) renderList(currentView);
+  // Then the position: a list view's saved one, or the top of the Overview.
+  if (leaving !== currentView) window.scrollTo(0, (viewState && viewState[currentView] && viewState[currentView].scrollY) || 0);
+  restartListPolling();
+  tickStale();
+}
+
+/** The address always names the view on screen: an empty or unknown hash becomes `#overview`. */
+function settleHash() {
+  const name = viewFromHash();
+  if (location.hash !== `#${name}`) history.replaceState(null, "", `#${name}`);
+  return name;
+}
+
+// Links change the hash, so the browser's Back and Forward move between views too.
+window.addEventListener("hashchange", () => showView(settleHash(), true));
+
+/** Signing in opens the Overview; after a session ended, the view that was open instead. */
+function openAfterSignIn() {
+  const name = VIEWS.includes(resumeView) ? resumeView : "overview";
+  resumeView = null;
+  if (location.hash !== `#${name}`) history.replaceState(null, "", `#${name}`);
+  showView(name);
+}
+
+showView(settleHash());
+
+$("login-form").addEventListener("submit", async (e) => {
+  e.preventDefault();
+  const btn = $("login-btn");
+  const msg = $("login-msg");
+  const password = $("password").value;
+  if (!password) { msg.textContent = "Enter the Owner password."; msg.classList.remove("is-warn", "is-info"); return; }
+  btn.disabled = true;
+  btn.textContent = "Signing in…";
+  try {
+    const res = await postJSON("/api/login", { password });
+    if (res.status === 204) {
+      msg.textContent = "";
+      $("password").value = "";
+      $("state-line").textContent = "Connecting…";
+      $("led").dataset.state = "";
+      showConsole();
+      openAfterSignIn();
+      // The Sign in button is gone: focus moves to the open view's link, and the view is named.
+      const link = document.querySelector('[data-view-link][aria-current="page"]');
+      if (link) link.focus();
+      $("live").textContent = `Signed in. ${VIEW_LABELS[currentView]} view.`;
+      startPolling();
+    } else if (res.status === 429) {
+      msg.textContent = await retryMessage(res);
+      msg.classList.add("is-warn");
+      msg.classList.remove("is-info");
+    } else if (res.status === 401) {
+      msg.textContent = "That password is not right.";
+      msg.classList.remove("is-warn", "is-info");
+      $("password").select();
+    } else {
+      msg.textContent = "The Mac could not sign you in. Try again.";
+      msg.classList.remove("is-warn", "is-info");
+    }
+  } catch (_) {
+    msg.textContent = "Cannot reach the Mac.";
+    msg.classList.remove("is-warn", "is-info");
+  } finally {
+    btn.disabled = false;
+    btn.textContent = "Sign in";
+  }
+});
+
+$("logout-btn").addEventListener("click", async () => {
+  const btn = $("logout-btn");
+  btn.disabled = true;
+  try {
+    const res = await postJSON("/api/logout", {});
+    resumeView = null;
+    if (res.status === 204 || res.status === 401) {
+      history.replaceState(null, "", "#overview");
+      signedOut("Signed out.", "info");
+    }
+    else $("live").textContent = "Sign out failed. Try again.";
+  } catch (_) {
+    $("live").textContent = "Cannot reach the Mac to sign out.";
+  } finally {
+    btn.disabled = false;
+  }
+});
+
+// The cookie is HttpOnly, so the first poll is how the page learns whether it is signed in.
+startPolling();
+</script>
+</body>
+</html>

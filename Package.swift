@@ -2,31 +2,31 @@
 import PackageDescription
 
 let package = Package(
-    name: "headless-mac",
+    name: "golem",
     platforms: [.macOS(.v15)],
     products: [
-        .executable(name: "headlessd", targets: ["headlessd"]),
-        .executable(name: "headless-agent", targets: ["headless-agent"]),
-        .executable(name: "headless", targets: ["headless"]),
+        .executable(name: "golemd", targets: ["golemd"]),
+        .executable(name: "golem-agent", targets: ["golem-agent"]),
+        .executable(name: "golem", targets: ["golem"]),
     ],
     dependencies: [
         .package(url: "https://github.com/apple/swift-argument-parser.git", from: "1.5.0"),
     ],
     targets: [
-        .target(name: "HeadlessCore"),
-        .target(name: "HeadlessSystem", dependencies: ["HeadlessCore"]),
+        .target(name: "GolemCore"),
+        .target(name: "GolemSystem", dependencies: ["GolemCore"]),
         .executableTarget(
-            name: "headlessd",
-            dependencies: ["HeadlessCore", "HeadlessSystem"],
+            name: "golemd",
+            dependencies: ["GolemCore", "GolemSystem"],
             // The web console ships inside the binary, so install copies nothing new.
             resources: [.embedInCode("Web/index.html")]
         ),
-        .executableTarget(name: "headless-agent", dependencies: ["HeadlessCore", "HeadlessSystem"]),
-        .executableTarget(name: "headless", dependencies: [
-            "HeadlessCore", "HeadlessSystem",
+        .executableTarget(name: "golem-agent", dependencies: ["GolemCore", "GolemSystem"]),
+        .executableTarget(name: "golem", dependencies: [
+            "GolemCore", "GolemSystem",
             .product(name: "ArgumentParser", package: "swift-argument-parser"),
         ]),
-        .testTarget(name: "HeadlessCoreTests", dependencies: ["HeadlessCore"]),
-        .testTarget(name: "HeadlessIntegrationTests", dependencies: ["HeadlessCore", "HeadlessSystem", "headlessd", "headless", "headless-agent"]),
+        .testTarget(name: "GolemCoreTests", dependencies: ["GolemCore"]),
+        .testTarget(name: "GolemIntegrationTests", dependencies: ["GolemCore", "GolemSystem", "golemd", "golem", "golem-agent"]),
     ]
 )
