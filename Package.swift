@@ -19,7 +19,7 @@ let package = Package(
             name: "golemd",
             dependencies: ["GolemCore", "GolemSystem"],
             // The web console ships inside the binary, so install copies nothing new.
-            resources: [.embedInCode("Web/index.html")]
+            resources: [.embedInCode("Web/index.html"), .embedInCode("Web/apple-touch-icon.png")]
         ),
         .executableTarget(name: "golem-agent", dependencies: ["GolemCore", "GolemSystem"]),
         .executableTarget(name: "golem", dependencies: [

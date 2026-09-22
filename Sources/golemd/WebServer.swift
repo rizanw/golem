@@ -324,6 +324,7 @@ final class WebServer: @unchecked Sendable {
         let path = req.path
         guard path.hasPrefix("/api/") else {
             if path == "/" && req.method == "GET" { return respond(Self.page) }
+            if path == "/apple-touch-icon.png" && req.method == "GET" { return respond(Self.touchIcon) }
             return respond(.empty(404))
         }
         let loopback = Self.isLoopback(device)
@@ -426,4 +427,11 @@ final class WebServer: @unchecked Sendable {
         status: 200,
         headers: [("Content-Type", "text/html; charset=utf-8"), ("Cache-Control", "no-store")],
         body: Data(PackageResources.index_html))
+
+    /// The home screen icon a phone uses when the console is saved to it. It is public, like the page
+    /// shell: it carries no status, and iOS fetches it without the session cookie.
+    static let touchIcon = HTTPResponse(
+        status: 200,
+        headers: [("Content-Type", "image/png"), ("Cache-Control", "public, max-age=86400")],
+        body: Data(PackageResources.apple_touch_icon_png))
 }
