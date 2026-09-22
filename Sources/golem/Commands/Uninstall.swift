@@ -5,7 +5,7 @@ import GolemSystem
 
 /// `sudo golem uninstall [--yes]`. Turns headless mode off through the daemon, so the
 /// ledger and device snapshots are restored on the one restore path, then boots out both jobs
-/// and deletes the files, the link and the state. A daemon that is down is started first.
+/// clears the pf anchor and deletes the files, the link and the state. A daemon that is down is started first.
 struct Uninstall: GolemCommand {
     static let configuration = CommandConfiguration(abstract: "Turn Headless_Mode off and remove Golem (run with sudo).")
 
@@ -19,6 +19,7 @@ struct Uninstall: GolemCommand {
 
 struct Uninstaller {
     static let logFile = "/var/log/golemd.log"
+    static let pfctl = PacketFilter.pfctl
     /// Polls of 0.5 s: 15 s covers launchd's 10 s throttle plus the agent's 2 s reconnect.
     static let polls = 30
 
@@ -64,6 +65,14 @@ struct Uninstaller {
             _ = ins.run(Installer.launchctl, ["bootout", "gui/\(owner)/\(InstallPaths.agentLabel)"])
         }
         _ = ins.run(Installer.launchctl, ["bootout", "system/\(InstallPaths.daemonLabel)"])
+
+        // 4. The pf anchor, after the daemon is gone so nothing reloads it. pf keeps anchor rules in
+        // memory, so a closed Remote_Access would otherwise refuse tailnet SSH until the next restart.
+        let flush = ins.run(Self.pfctl, ["-a", pfAnchor, "-F", "rules"])
+        if flush?.status != 0 {
+            env.err("Warning: could not clear the pf anchor \(pfAnchor); it stays loaded until restart.\n"
+                    + "Clear it with: sudo pfctl -a \(pfAnchor) -F rules")
+        }
 
         var failures: [String] = []
         // Always the fixed socket directory: a GOLEM_SOCKET override must never point removal elsewhere.

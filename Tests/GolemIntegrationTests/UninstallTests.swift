@@ -28,6 +28,8 @@ struct UninstallTests {
         var err: [String] = []
         /// Run when the fake launchctl is asked to kickstart the agent.
         var onAgentKickstart: () -> Void = {}
+        /// Exit status the fake pfctl returns.
+        var pfctlStatus: Int32 = 0
 
         init(daemon: Bool = true, state: State? = nil, ledger: [LedgerEntry] = [], lid: LidState = .open) throws {
             root = FileManager.default.temporaryDirectory.appendingPathComponent("hm-uninstall-\(UUID().uuidString)")
@@ -63,12 +65,16 @@ struct UninstallTests {
             return FileManager.default.fileExists(atPath: p) || (try? FileManager.default.destinationOfSymbolicLink(atPath: p)) != nil
         }
         var launchctl: [[String]] { calls.items.filter { $0[0] == "/bin/launchctl" }.map { Array($0.dropFirst()) } }
+        var pfctl: [[String]] { calls.items.filter { $0[0] == PacketFilter.pfctl }.map { Array($0.dropFirst()) } }
+        /// Every tool call in order, as `tool args…`, to check what ran before what.
+        var order: [String] { calls.items.map { $0.joined(separator: " ") } }
 
         func send(_ r: Request) throws -> Response { try IPCClient(path: sock).send(r) }
 
         func run(_ args: [String] = ["uninstall", "--yes"], euid: uid_t = 0) -> Int32 {
             let calls = self.calls
             let kick = { [unowned self] in self.onAgentKickstart() }
+            let pfctlStatus = self.pfctlStatus
             var o: [String] = [], e: [String] = []
             var env = CLIEnv(socketPath: sock, out: { o.append($0) }, err: { e.append($0) }, timeZone: .gmt)
             env.install = InstallEnv(
@@ -76,6 +82,7 @@ struct UninstallTests {
                 source: root, root: root,
                 run: { tool, args in
                     calls.add([tool] + args)
+                    if tool == PacketFilter.pfctl { return (pfctlStatus, pfctlStatus == 0 ? "" : "pfctl: Operation not permitted") }
                     if args.first == "kickstart", args.last?.hasSuffix(InstallPaths.agentLabel) == true { kick() }
                     // A booted-out daemon: kickstart fails, as launchd does for an unknown service.
                     if args.first == "kickstart" { return (113, "Could not find service") }
@@ -99,6 +106,7 @@ struct UninstallTests {
                 #expect(exists(p), "removed: \(p)")
             }
             #expect(!launchctl.contains { $0.first == "bootout" })
+            #expect(pfctl.isEmpty)
         }
     }
 
@@ -200,5 +208,36 @@ struct UninstallTests {
         #expect(rig.run() == 0)
         #expect(!FileManager.default.fileExists(atPath: store.heartbeatURL.path))
         #expect(!FileManager.default.fileExists(atPath: rig.dir.path))
+    }
+}
+
+@Suite("Uninstall pf anchor", .serialized)
+struct UninstallPacketFilterTests {
+    typealias Rig = UninstallTests.Rig
+
+    @Test func clearsTheAnchorAfterTheDaemonIsBootedOut() throws {
+        let rig = try Rig()
+        #expect(rig.run() == 0)
+        #expect(rig.pfctl == [["-a", pfAnchor, "-F", "rules"]])
+        let bootout = rig.order.firstIndex(of: "/bin/launchctl bootout system/\(InstallPaths.daemonLabel)")
+        let flush = rig.order.firstIndex(of: "\(PacketFilter.pfctl) -a \(pfAnchor) -F rules")
+        #expect(bootout != nil && flush != nil && bootout! < flush!)
+        #expect(rig.err.isEmpty)
+        rig.assertRemoved()
+    }
+
+    @Test func failedClearWarnsAndStillRemoves() throws {
+        let rig = try Rig()
+        rig.pfctlStatus = 1
+        #expect(rig.run() == 0)
+        #expect(rig.err.contains { $0.hasPrefix("Warning: could not clear the pf anchor \(pfAnchor)") })
+        #expect(rig.out.last == "Removed Golem.")
+        rig.assertRemoved()
+    }
+
+    @Test func refusedUninstallLeavesPfAlone() throws {
+        let rig = try Rig()
+        #expect(rig.run(euid: 501) == 1)
+        #expect(rig.pfctl.isEmpty)
     }
 }
