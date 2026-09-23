@@ -284,6 +284,18 @@ struct WebServerTests {
         #expect(!html.contains("\"schema_version\":"))
     }
 
+    /// A phone saving the console to its home screen gets the Golem icon, without signing in.
+    @Test func touchIconIsPublicAndLinkedFromThePage() throws {
+        let rig = try WebRig()
+        let r = try RawHTTP.request(rig.port, "GET", "/apple-touch-icon.png")
+        #expect(r.status == 200)
+        #expect(r.headers["content-type"] == "image/png")
+        #expect(r.body.starts(with: [0x89, 0x50, 0x4E, 0x47]))
+        let html = String(decoding: try RawHTTP.request(rig.port, "GET", "/").body, as: UTF8.self)
+        #expect(html.contains(#"<link rel="apple-touch-icon" href="/apple-touch-icon.png">"#))
+        #expect(try RawHTTP.request(rig.port, "POST", "/apple-touch-icon.png").status != 200)
+    }
+
     /// `GET /` serves the embedded web console with its login form, poller and Sign out.
     @Test func pageIsTheEmbeddedWebConsole() throws {
         let rig = try WebRig()
