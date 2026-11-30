@@ -1,0 +1,47 @@
+name: Bug report
+description: Something in Golem does not work as described.
+labels: [bug]
+body:
+  - type: textarea
+    id: what-happened
+    attributes:
+      label: What happened
+      description: What you did, what you expected, and what happened instead.
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to reproduce
+      placeholder: |
+        1. golem on
+        2. close the lid
+        3. ...
+  - type: textarea
+    id: check
+    attributes:
+      label: Output of `golem check`
+      render: text
+  - type: textarea
+    id: status
+    attributes:
+      label: Output of `golem status`
+      description: The heartbeat URL is shown as its host only, so this is safe to paste.
+      render: text
+  - type: input
+    id: environment
+    attributes:
+      label: Mac model and macOS version
+      placeholder: MacBook Air M3, macOS 26.2
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: Golem commit or version
+  - type: textarea
+    id: logs
+    attributes:
+      label: Daemon log
+      description: Relevant lines from /var/log/golemd.log, if any.
+      render: text
