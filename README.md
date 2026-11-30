@@ -1,6 +1,10 @@
-# Golem
+<p align="center">
+  <img src=".github/golem-icon.png" width="128" height="128" alt="">
+</p>
 
-**A tireless worker for your Mac.**
+<h1 align="center">Golem</h1>
+
+<p align="center"><strong>A tireless worker for your Mac.</strong></p>
 
 Golem turns any Apple Silicon Mac into an always-on home server you never have to look at.
 
