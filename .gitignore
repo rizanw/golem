@@ -1,5 +1,27 @@
+# Swift Package Manager
 .build/
-dist/
 .swiftpm/
-.DS_Store
+dist/
+
+# Xcode, when the package is opened there
+xcuserdata/
+*.dSYM
+*.dSYM.zip
+
+# Editors and IDEs
+.vscode/
+.history/
+*.code-workspace
+.idea/
+.fleet/
+.zed/
+.nova/
+*.swp
+*~
+
+# Local stub for previewing the web console
 scripts/web-stub/
+
+.DS_Store
+.env
+.env.*
