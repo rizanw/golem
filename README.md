@@ -18,6 +18,7 @@ Tools like `caffeinate` or menu bar keep-awake apps are made for a Mac that some
 
 Golem looks at the hardware it runs on and offers only what makes sense there.
 
+<!-- golem:support-table -->
 | | Mac mini, Mac Studio, Mac Pro¹ | iMac¹ | MacBook |
 |---|:-:|:-:|:-:|
 | Stay awake around the clock | ✓ | ✓ | ✓ |
@@ -30,11 +31,12 @@ Golem looks at the hardware it runs on and offers only what makes sense there.
 | Battery guard | | | ✓ |
 
 ¹ Expected to work, but not tested yet. If you run Golem on one, please share how it went in [Discussions](https://github.com/rizanw/golem/discussions).
+<!-- /golem:support-table -->
 
 On a MacBook, Golem goes all the way: lid shut, screen dark, keys dead, quietly working until you need it.
 
 > [!WARNING]
-> Golem runs a root daemon and changes power and firewall settings. Read [What Golem changes on your Mac](#what-golem-changes-on-your-mac) before you install it.
+> Golem runs a root service and changes power and firewall settings. Read [What Golem changes on your Mac](#what-golem-changes-on-your-mac) before you install it.
 
 ## Contents
 
@@ -57,59 +59,67 @@ On a MacBook, Golem goes all the way: lid shut, screen dark, keys dead, quietly 
 
 ## Features
 
-- **Headless mode.** Stops the Mac from sleeping (on a MacBook, even with the lid closed) and turns on automatic restart after a power failure where the Mac supports it. When you turn it off, Golem puts back only the settings it changed; anything you changed by hand in the meantime stays as you set it.
-- **Protections.** While headless mode is on, Golem shuts down the built-in devices this Mac has:
-  - `display` turns the built-in screen's backlight off. External displays are not touched.
-  - `input` locks the built-in keyboard and trackpad, so a closed lid pressing on keys does nothing. External keyboards and mice keep working.
+- **Headless mode.** Keeps the Mac from sleeping (on a MacBook, even with the lid closed) and turns on automatic restart after a power failure where the Mac supports it. When you turn it off, Golem puts back only the settings it changed. Anything you changed by hand in the meantime stays the way you set it.
+- **Protections.** While headless mode is on, Golem switches off the built-in devices your Mac has:
+  - `display` turns off the built-in screen's backlight. External displays are left alone.
+  - `input` locks the built-in keyboard and trackpad, so a closed lid pressing on the keys does nothing. External keyboards and mice keep working.
   - `mic` mutes the built-in microphone.
 
-  You can turn each one on or off separately, and Golem puts each device back the way it was when headless mode ends.
-- **Battery guard.** If the Mac is on battery and the charge falls to your threshold (20% by default), Golem lets it sleep instead of letting it drain to zero. It wakes every 30 minutes to check again, and goes back to work as soon as you plug in the charger.
-- **Remote access over Tailscale.** One command controls whether SSH from your tailnet is allowed, and publishes the web console over HTTPS at your Mac's tailnet name.
-- **Web console.** A password-protected page with status, settings, and read-only lists of running processes and listening ports.
-- **Heartbeat.** Sends a request to an uptime-monitor URL (for example [Healthchecks.io](https://healthchecks.io)) every 5 minutes, so you get an alert if the Mac goes dark.
+  You can switch each one on or off by itself, and when headless mode ends, Golem gives every device back the way it found it.
+- **Battery guard.** If the Mac is running on battery and the charge drops to your threshold (20% by default), Golem lets it sleep rather than drain to zero. It wakes every 30 minutes to check, and gets back to work as soon as you plug in the charger.
+- **Remote access over Tailscale.** One command decides whether SSH from your tailnet is allowed, and publishes the web console over HTTPS at your Mac's tailnet name.
+- **Web console.** A password-protected page with the Mac's status, its settings, and read-only lists of running processes and listening ports.
+- **Heartbeat.** Pings an uptime monitor (for example [Healthchecks.io](https://healthchecks.io)) every 5 minutes, so you get an alert if the Mac goes quiet.
 - **Readiness check.** `golem check` lists what Golem still needs on this Mac and how to fix each item.
 
 ## Requirements
 
-- An Apple Silicon Mac (any model) running **macOS 26 or 27**. Golem runs on other versions but is not tested there, and `golem check` reports them as unsupported. Features that need hardware the Mac does not have, such as a battery or a lid, are hidden.
-- A Swift 6 toolchain (Xcode 16 or later, or the Command Line Tools) to build it.
-- An administrator account, because install and uninstall use `sudo`.
-- A logged-in session for the owner account. The protections run in a per-user agent, so for unattended use set up automatic login for that account.
-- [Tailscale](https://tailscale.com/download), installed and signed in, if you want remote access.
+Here is what you need before you install Golem.
+
+- **An Apple Silicon Mac running macOS 26 or 27.** Any model works. Golem also runs on other macOS versions, but nobody has tested them, so `golem check` flags them as unsupported. If your Mac has no battery or no lid, the features that need one simply don't show up.
+- **A Swift 6 toolchain** to build Golem: Xcode 16 or later, or just the Command Line Tools.
+- **An administrator account.** Installing and uninstalling both use `sudo`.
+- **The owner account logged in.** The protections run inside your login session, so a Mac that should run unattended needs automatic login turned on for that account.
+- **[Tailscale](https://tailscale.com/download)**, installed and signed in, if you want to reach the Mac from outside your home.
 
 ## Install
 
-Golem is installed from source for now.
+For now you build Golem from source. It takes four commands:
 
+<!-- golem:install -->
 ```sh
 git clone https://github.com/rizanw/golem.git
 cd golem
 ./scripts/build.sh
 sudo ./dist/golem install
 ```
+<!-- /golem:install -->
 
-`scripts/build.sh` builds a release and puts `golemd`, `golem`, `GolemAgent.app` and the launchd files in `dist/`. Run `sudo ./dist/golem install` from your own account, not a root shell: Golem records whoever ran `sudo` as the **owner**, the one user allowed to control it.
+`scripts/build.sh` builds a release and puts `golemd`, `golem`, `GolemAgent.app` and the launchd files in `dist/`.
+
+Run the last command from your own account with `sudo`, not from a root shell. Golem remembers whoever ran `sudo` as the **owner**: the one person allowed to control it.
 
 ### Code signing
 
-macOS ties the Input Monitoring permission to the app's signature, so `build.sh` never uses ad-hoc signing.
+macOS links the Input Monitoring permission to the app's signature. If the signature changed on every build, you would have to grant the permission again each time, so `build.sh` never signs ad hoc. You have two options:
 
-- **Default:** on the first build it creates a self-signed certificate named `Golem Local Signing` in a separate keychain, `~/Library/Keychains/golem-signing.keychain-db`, and reuses it on every later build. Your Input Monitoring grant then survives rebuilds. This keychain has a known password (`golem-local`, change it with `GOLEM_KEYCHAIN_PASSWORD`) so the build works over SSH; it holds nothing but this certificate.
-- **Your own identity:** set `GOLEM_SIGN_IDENTITY` to a Developer ID name or SHA-1 hash.
+- **Let the build handle it (the default).** On the first build, `build.sh` creates a self-signed certificate called `Golem Local Signing` in its own keychain, `~/Library/Keychains/golem-signing.keychain-db`, and reuses it from then on. Your Input Monitoring grant survives every rebuild. The keychain has a known password (`golem-local`; set `GOLEM_KEYCHAIN_PASSWORD` to change it) so the build also works over SSH. It holds nothing but this one certificate.
+- **Use your own identity.** Set `GOLEM_SIGN_IDENTITY` to a Developer ID name or its SHA-1 hash.
 
-Other build variables: `GOLEM_VERSION` (default `0.1.0`), `GOLEM_DIST` (output folder), `GOLEM_LOCAL_CERT_CN`, `GOLEM_KEYCHAIN`.
+A few other variables tune the build: `GOLEM_VERSION` (default `0.1.0`), `GOLEM_DIST` (the output folder), `GOLEM_LOCAL_CERT_CN` and `GOLEM_KEYCHAIN`.
 
 ## First run
 
-1. **Allow Input Monitoring.** Open System Settings > Privacy & Security > Input Monitoring and turn on **GolemAgent**. You need the screen for this, either directly or through Screen Sharing. Without it, the `input` protection cannot lock the keyboard and trackpad.
-2. **Check readiness.**
+Golem is installed. Three steps get it to work, and you need the screen for only the first one.
+
+1. **Allow Input Monitoring.** Open System Settings > Privacy & Security > Input Monitoring and turn on **GolemAgent**. Sit at the Mac or connect with Screen Sharing for this. Without the permission, the `input` protection can't lock the keyboard and trackpad.
+2. **Ask Golem what it still needs.**
 
    ```sh
    golem check
    ```
 
-   Each item is shown as met or unmet, with the step that fixes it. The command works even when the daemon is down.
+   You get a list of everything Golem needs, each marked met or unmet, with the step that fixes it. The check works even when the daemon isn't running.
 3. **Turn on headless mode.**
 
    ```sh
@@ -117,77 +127,106 @@ Other build variables: `GOLEM_VERSION` (default `0.1.0`), `GOLEM_DIST` (output f
    golem status
    ```
 
-4. Optional: [set a web console password](#web-console), [turn on remote access](#remote-access) and [add a heartbeat](#heartbeat).
+4. If you like, [set a web console password](#web-console), [turn on remote access](#remote-access) and [add a heartbeat](#heartbeat).
 
-For a Mac that should recover by itself after a power cut, turn on automatic login for the owner. FileVault prevents automatic login, so `golem check` warns when FileVault is on. That leaves you choosing between unattended recovery and disk encryption; decide which matters more for your machine.
+### Coming back after a power cut
+
+If the Mac should start up and get back to work with nobody around, turn on automatic login for the owner. There's a catch: FileVault doesn't allow automatic login, so `golem check` warns you when FileVault is on. You have to pick between recovering unattended and encrypting the disk. Choose whichever matters more for this machine.
 
 ## Usage
 
+You control everything with the `golem` command. Here is the full list.
+
 | Command | What it does |
 |---|---|
-| `golem status [--json]` | Show headless mode, protections, power, battery, load, temperature, remote access and heartbeat. |
-| `golem on` | Turn headless mode on. |
-| `golem off [--yes]` | Turn headless mode off. Asks first if the lid is closed, because the Mac will then sleep. |
-| `golem protect <display\|input\|mic> <on\|off>` | Turn one protection on or off. All three are on by default. |
-| `golem threshold <percent>` | Set the battery guard threshold, from 5 to 50. |
-| `golem password` | Set the web console password and start the console. |
-| `golem remote <on\|off> [--yes]` | Allow or block SSH from your tailnet and publish or withdraw the console. |
-| `golem heartbeat show\|set <url>\|clear\|test` | Manage the heartbeat URL. |
-| `golem check [--json]` | List what Golem still needs on this Mac. |
-| `sudo golem install` | Install from the build output. |
-| `sudo golem uninstall [--yes]` | Turn headless mode off and remove Golem. |
+| `golem status [--json]` | Shows how the Mac is doing: headless mode, protections, power, battery, load, temperature, remote access and heartbeat. |
+| `golem on` | Turns headless mode on. |
+| `golem off [--yes]` | Turns headless mode off. If the lid is closed it asks first, because the Mac will go to sleep. |
+| `golem protect <display\|input\|mic> <on\|off>` | Turns one protection on or off. All three start on. |
+| `golem threshold <percent>` | Sets the battery level, from 5 to 50, at which the battery guard puts the Mac to sleep. |
+| `golem password` | Sets the web console password and starts the console. |
+| `golem remote <on\|off> [--yes]` | Allows or blocks SSH from your tailnet, and publishes or withdraws the console. |
+| `golem heartbeat show\|set <url>\|clear\|test` | Manages the heartbeat URL. |
+| `golem check [--json]` | Lists what Golem still needs on this Mac. |
+| `sudo golem install` | Installs Golem from the build output. |
+| `sudo golem uninstall [--yes]` | Turns headless mode off and removes Golem. |
 
-Commands that need confirmation ask `Continue? [y/N]` in a terminal. In scripts, pass `--yes`; without it they exit with code 4.
+### Confirmations and scripts
 
-Exit codes: `0` success, `1` failure, `2` usage error, `3` daemon not running, `4` confirmation needed, `5` web console failed to start, `6` remote access blocked by missing Tailscale setup.
+A few commands could leave you unable to reach the Mac, so in a terminal they stop and ask `Continue? [y/N]`. In a script nobody is there to answer, so pass `--yes`. Without it, the command exits with code 4 and does nothing.
+
+### Exit codes
+
+| Code | Meaning |
+|---|---|
+| `0` | Success |
+| `1` | Failure |
+| `2` | Usage error |
+| `3` | The daemon isn't running |
+| `4` | Confirmation needed |
+| `5` | The web console failed to start |
+| `6` | Remote access is blocked because Tailscale isn't set up |
 
 ## Web console
+
+The web console is a small page for checking on the Mac and changing its settings from your phone or another computer. It stays off until you give it a password:
 
 ```sh
 golem password
 ```
 
-The console stays off until you set a password. The password must be at least 12 characters. You type it twice with echo off, or pipe it in as a single line on stdin; it is never accepted as a command-line argument. The command then prints the console's address, `http://<your-mac>.local:8420/`.
+The password must be at least 12 characters. Type it twice (nothing appears as you type), or pipe it in as a single line on stdin. Golem never accepts it as a command-line argument, which would leave it in your shell history. Once the password is set, the command prints the console's address, `http://<your-mac>.local:8420/`.
 
-The console shows status and lets you change the same settings as the CLI. It also lists running processes and listening ports, read-only: it cannot stop processes.
+### What you can do there
 
-How it is secured:
+The console shows the same status as `golem status` and changes the same settings as the CLI. It also lists running processes and listening ports so you can see what the Mac is up to. Those lists are read-only: the console can't stop anything.
 
-- The password is stored as a PBKDF2-SHA256 hash (600,000 iterations) in a file only root can read.
-- Five wrong passwords in a row lock that client out for 5 minutes.
+### How it keeps others out
+
+- The password is stored only as a PBKDF2-SHA256 hash (600,000 iterations), in a file only root can read.
+- After five wrong passwords in a row, that IP address is locked out for 5 minutes.
 - Sessions use HttpOnly, SameSite=Strict cookies and end after 7 days without use. Restarting the daemon or changing the password signs everyone out.
-- On your local network the console is **plain HTTP**. Use it only on a network you trust, or use the HTTPS address that [remote access](#remote-access) gives you.
+- On your local network the console runs over **plain HTTP**, so use it there only if you trust the network. Otherwise, use the HTTPS address that [remote access](#remote-access) gives you. [Web console security](docs/web-console-security.md) explains the trade-off.
 
 ## Remote access
 
-Golem uses Tailscale for remote access, so Tailscale must be installed, signed in and connected first. If it is not, `golem remote on` stops and tells you what is missing.
+Remote access lets you reach the Mac from anywhere, not only from your home network. Golem does this through Tailscale, so install Tailscale, sign in and connect first. If something is missing, `golem remote on` stops and tells you what.
 
 ```sh
 golem remote on
 ```
 
-- **SSH:** allows new SSH connections from tailnet addresses. Golem does **not** turn on Remote Login itself; enable it in System Settings > General > Sharing.
-- **Web console:** if a password is set, the console is published over HTTPS at `https://<your-mac>.<tailnet>.ts.net/` using `tailscale serve`. Golem never replaces a port 443 serve configuration that something else created.
+That one command does two things:
 
-`golem remote off` blocks **new** SSH connections from the tailnet; sessions already open stay up. It asks for confirmation first, because you could lock yourself out.
+- **SSH:** it lets new SSH connections in from your tailnet. Golem doesn't turn on Remote Login for you; switch it on in System Settings > General > Sharing.
+- **Web console:** if you've set a password, it publishes the console over HTTPS at `https://<your-mac>.<tailnet>.ts.net/` with `tailscale serve`. If something else already serves port 443, Golem leaves it alone.
+
+`golem remote off` blocks **new** SSH connections from your tailnet. Sessions that are already open stay connected.
+
+> [!WARNING]
+> `golem remote off` asks for confirmation first, because you could lock yourself out.
 
 > [!IMPORTANT]
-> Remote access starts **off**. Right after install, new SSH connections from your tailnet are blocked until you run `golem remote on`. SSH over your local network is not affected.
+> Remote access starts **off**. Right after you install Golem, new SSH connections from your tailnet are blocked until you run `golem remote on`. SSH over your local network isn't affected.
 
 ## Heartbeat
+
+A Mac in a drawer can't tell you when it stops working. A heartbeat can: Golem pings an uptime service regularly, and the service alerts you when the pings stop.
 
 ```sh
 golem heartbeat set https://hc-ping.com/<your-uuid>
 golem heartbeat test
 ```
 
-Golem sends a plain GET to the URL every 5 minutes, at startup and after each wake. Only a 2xx response counts as success; redirects are not followed. Any `http://` or `https://` URL works, so use whichever uptime service you like.
+Golem sends a plain GET to your URL every 5 minutes, and also at startup and after each wake. Only a 2xx response counts as success, and redirects aren't followed. Any `http://` or `https://` URL works, so use whichever uptime service you like.
 
-The URL is a secret, since anyone who has it can fake your pings. Status output and the web console show only its host; `golem heartbeat show` is the only command that prints the full URL.
+Keep the URL private: anyone who has it can send pings that pretend everything is fine. That's why `golem status` and the web console show only the host. `golem heartbeat show` is the only command that prints the full URL.
 
 ## What Golem changes on your Mac
 
-Here is everything Golem touches, so you know what you are installing.
+Golem runs as root and changes power and firewall settings, so you deserve to know exactly what it does before you install it. Here is all of it.
+
+### When you install it
 
 **Installing changes no system settings.** It only adds files and registers services:
 
@@ -201,44 +240,52 @@ Here is everything Golem touches, so you know what you are installing.
 | Control socket | `/var/run/golem/golemd.sock` (only root and the owner are accepted) |
 | Application firewall | `golemd` is added to the allow list so the console can accept connections |
 
-**Turning on headless mode:**
+### When you turn on headless mode
 
-- Runs `pmset -a disablesleep 1`, plus `pmset -a autorestart 1` where supported.
-- Holds a power assertion that prevents idle sleep.
-- Records each setting's previous value in `ledger.json`. Turning headless mode off restores a setting only if it still holds the value Golem set.
+- It runs `pmset -a disablesleep 1`, plus `pmset -a autorestart 1` where the Mac supports it.
+- It holds a power assertion that keeps the Mac from sleeping when idle.
+- It writes down each setting's previous value in `ledger.json`. When you turn headless mode off, Golem puts a setting back only if it still holds the value Golem set. If you changed it yourself in the meantime, your change stays.
 
-**While running:**
+### While it runs
 
-- Writes its own rules to the packet filter anchor `com.apple/250.Golem` and makes sure pf is enabled. `/etc/pf.conf` is never edited.
-- Uses the private `DisplayServices` framework to set the built-in screen's brightness.
+- It writes its own rules to the packet filter anchor `com.apple/250.Golem` and makes sure pf is enabled. It never edits `/etc/pf.conf`.
+- It sets the built-in screen's brightness through the private `DisplayServices` framework.
 
-**Uninstalling** removes all of the above and clears the firewall anchor.
+### When you uninstall it
+
+[Uninstalling](#uninstall) removes everything above and clears the firewall anchor.
 
 ## Known limitations
 
-- **Turning headless mode off with the lid closed puts the Mac to sleep,** and you cannot reach it until it wakes. Golem asks before it does this.
-- **The trackpad may not lock on Apple Silicon.** macOS sometimes keeps hold of the built-in trackpad, so only the keyboard is locked. `golem status` says so when this happens.
-- **The battery guard sleeps the Mac** and wakes it every 30 minutes until the charger is back.
-- **Unattended recovery after a restart** needs automatic login, which FileVault blocks.
-- **The display protection uses a private Apple framework,** which a future macOS release could break.
-- **The console over your local network is plain HTTP.**
+Golem works around a few things macOS doesn't make easy. Here is where it falls short, so none of it catches you by surprise.
+
+- **Turning headless mode off with the lid closed puts the Mac to sleep,** and you can't reach it again until it wakes. Golem asks before it does this.
+- **The trackpad sometimes refuses to lock.** macOS can keep hold of the built-in trackpad, so only the keyboard gets locked. `golem status` tells you when this happens.
+- **The battery guard puts the Mac to sleep.** It then wakes every 30 minutes to check, until the charger is back.
+- **Recovering unattended after a restart needs automatic login,** and FileVault doesn't allow automatic login.
+- **The display protection relies on a private Apple framework,** which a future macOS release could break.
+- **On your local network the console is plain HTTP.** [Web console security](docs/web-console-security.md) explains what that means and how to avoid it.
 
 ## Uninstall
+
+Removing Golem takes one command:
 
 ```sh
 sudo golem uninstall
 ```
 
-This turns headless mode off, waits for the protections to give the built-in devices back, stops both services, clears the firewall anchor and deletes every file listed above. In scripts, add `--yes` to skip the confirmation.
+Golem turns headless mode off and waits for the protections to hand the built-in devices back. Then it stops both services, clears its firewall anchor and deletes every file listed in [What Golem changes on your Mac](#what-golem-changes-on-your-mac). Every setting Golem changed goes back to what it was, unless you changed it yourself in the meantime.
+
+In a script, add `--yes` to skip the confirmation.
 
 ## Contributing
 
-Contributions are welcome: bug reports, fixes, documentation and features. See [CONTRIBUTING.md](CONTRIBUTING.md) for building, testing and pull request guidelines. Report security issues privately as described in [SECURITY.md](SECURITY.md).
+Contributions of every size are welcome: bug reports, fixes, documentation and features. [CONTRIBUTING.md](CONTRIBUTING.md) covers building, testing and opening a pull request. If you find a security problem, please report it privately as described in [SECURITY.md](SECURITY.md).
 
 ## Support
 
-- **Questions and ideas:** [GitHub Discussions](https://github.com/rizanw/golem/discussions)
-- **Bugs:** [GitHub Issues](https://github.com/rizanw/golem/issues). Please include the output of `golem check` and `golem status`.
+- **Questions and ideas:** ask in [GitHub Discussions](https://github.com/rizanw/golem/discussions).
+- **Bugs:** open a [GitHub issue](https://github.com/rizanw/golem/issues), and please paste in the output of `golem check` and `golem status`. It makes the problem much faster to track down.
 
 ## License
 
