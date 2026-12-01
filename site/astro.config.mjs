@@ -24,6 +24,7 @@ export default defineConfig({
       // heading links must be told where they are.
       markdown: { headingLinks: true, processedDirs: ['../docs'] },
       sidebar: buildSidebar(/** @type {any} */ (pages)),
+      routeMiddleware: './src/route-data.ts',
       social: [{ icon: 'github', label: 'GitHub', href: 'https://github.com/rizanw/golem' }],
     }),
   ],
