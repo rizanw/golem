@@ -1,0 +1,793 @@
+---
+// The landing page at `/`, rendered inside Starlight's own page shell so the
+// header, footer and light/dark switch are shared with the docs. The page is one
+// place: a meadow where the golem stands, then the ground beneath it, layer by layer.
+import { Picture } from 'astro:assets';
+import StarlightPage from '@astrojs/starlight/components/StarlightPage.astro';
+import { Code } from '@astrojs/starlight/components';
+import { createMarkdownProcessor } from '@astrojs/markdown-remark';
+import { extractRegion } from '../lib/regions.mjs';
+import installSource from '../../../docs/install.md?raw';
+import changesSource from '../../../docs/what-golem-changes.md?raw';
+import mascot from '../assets/mascot.png';
+import markDark from '../assets/golem-mark-dark.svg';
+
+/** A region shared with the README; a missing marker fails the build and names the file. */
+function region(source: string, name: string, file: string): string {
+  const body = extractRegion(source, name);
+  if (body === null) throw new Error(`Landing page: marker "golem:${name}" is missing from ${file}`);
+  return body;
+}
+
+// The install snippet region is one fenced code block; `<Code>` wants its body and language.
+const installRegion = region(installSource, 'install', 'docs/install.md');
+const fence = installRegion.match(/^```(\w*)\n([\s\S]*)\n```$/);
+if (!fence) throw new Error('Landing page: region "golem:install" in docs/install.md is not one fenced code block');
+const [, installLang, installCode] = fence;
+
+// The Mac support table region (table, footnote and Discussions link), through Astro's Markdown renderer.
+const markdown = await createMarkdownProcessor({ gfm: true });
+const supportTable = (await markdown.render(region(changesSource, 'support-table', 'docs/what-golem-changes.md'))).code
+  // The table scrolls inside its own box on narrow screens, so the keyboard must be able to reach that box.
+  .replace('<table>', '<div class="scroll" tabindex="0" role="region" aria-labelledby="macs-title"><table>')
+  .replace('</table>', '</table></div>');
+
+// One hand-cut edge per layer of ground (viewBox 1440×60).
+const edges = {
+  turf: 'M0 60V22l60-6 90 10 110-14 70 8 130-16 90 12 150-6 80 10 120-14 100 10 140-12 90 8 110-6 100 10V60z',
+  clay: 'M0 60V30c120-18 220 14 360 4s240-30 400-18 260 26 400 10 200-20 280-8v42z',
+  sandstone: 'M0 60V18l180 16 140-20 210 22 160-26 220 18 170-12 200 20 160-14V60z',
+  shale: 'M0 60V26c200 20 330-22 520-10s300 30 470 14 300-24 450-6v36z',
+  bedrock: 'M0 60V20l90 14 160-22 120 18 190-20 140 16 210-18 150 22 180-16 200 12V60z',
+};
+
+// From the README's opening line.
+const description = 'Golem turns any Apple Silicon Mac into an always-on home server you never have to look at.';
+const repository = 'https://github.com/rizanw/golem';
+
+// `group` and `order` are required of every docs page by the docs schema, which
+// StarlightPage also applies here. The sidebar is built from docs/ alone, so they place nothing.
+const frontmatter = {
+  title: 'Golem',
+  description,
+  // Starlight would title the tab "Golem | Golem".
+  head: [{ tag: 'title' as const, content: 'Golem: a tireless worker for your Mac' }],
+  template: 'splash' as const,
+  editUrl: false as const,
+  group: 'Landing',
+  order: 0,
+};
+---
+
+<StarlightPage frontmatter={frontmatter}>
+  <div class="world not-content">
+    <nav class="gauge" aria-label="Depth">
+      <ol>
+        <li><a href="#_top">Surface<small>0 m</small></a></li>
+        <li><a href="#install">Install<small>−2 m</small></a></li>
+        <li><a href="#what">What it is<small>−9 m</small></a></li>
+        <li><a href="#changes">What it changes<small>−14 m</small></a></li>
+        <li><a href="#macs">Each Mac<small>−20 m</small></a></li>
+        <li><a href="#next">Bedrock<small>−31 m</small></a></li>
+      </ol>
+    </nav>
+
+    <section class="hero meadow">
+      <div class="sun" aria-hidden="true"></div>
+      <svg class="hills" viewBox="0 0 1440 300" preserveAspectRatio="none" aria-hidden="true">
+        <path class="far" fill="#9cc9d6" d="M0 300V190C160 110 300 90 470 150S760 60 930 110s330 30 510-20v210z"></path>
+        <path class="mid" fill="#a5d581" d="M0 300V230c170-90 330-110 520-50s330 60 480 10 300-60 440-20v130z"></path>
+        <path fill="#8cc95a" d="M0 300v-40c220-50 420-40 640-10s520 20 800-20v70z"></path>
+      </svg>
+      <div class="ground" aria-hidden="true"></div>
+      <div class="wrap hero-scene">
+        <div class="hero-pitch">
+          <!-- The page's h1 (Starlight's title, "Golem") is read once; this is the same name, drawn large. -->
+          <p class="hero-name" aria-hidden="true">Golem</p>
+          <p class="hero-promise">A tireless worker for your Mac.</p>
+          <div class="hero-install" id="install">
+            <Code code={installCode} lang={installLang || 'sh'} title="Install from source" />
+          </div>
+        </div>
+        <div class="golem">
+          <Picture
+            pictureAttributes={{ class: 'hero-mascot' }}
+            src={mascot}
+            formats={['avif', 'webp']}
+            alt=""
+            width={mascot.width / 2}
+            height={Math.round(mascot.height / 2)}
+            densities={[1, 2]}
+            loading="eager"
+          />
+        </div>
+      </div>
+      <div class="front" aria-hidden="true"></div>
+      <svg class="blur-blade l" viewBox="0 0 200 400" aria-hidden="true"><path fill="#3f7f2b" d="M20 400C30 250 60 120 150 10 110 150 90 270 80 400zM90 400c0-120 30-230 100-300-30 110-40 200-40 300z"></path></svg>
+      <svg class="blur-blade r" viewBox="0 0 200 400" aria-hidden="true"><path fill="#4c9233" d="M20 400C30 250 60 120 150 10 110 150 90 270 80 400zM90 400c0-120 30-230 100-300-30 110-40 200-40 300z"></path></svg>
+    </section>
+
+    <div class="stratum turf" aria-hidden="true">
+      <svg class="edge" viewBox="0 0 1440 60" preserveAspectRatio="none"><path fill="currentColor" d={edges.turf}></path></svg>
+    </div>
+
+    <section class="stratum clay" id="what">
+      <svg class="edge" viewBox="0 0 1440 60" preserveAspectRatio="none" aria-hidden="true"><path fill="currentColor" d={edges.clay}></path></svg>
+      <div class="wrap">
+        <p class="lead">{description}</p>
+      </div>
+    </section>
+
+    <aside class="stratum sandstone" id="changes" aria-labelledby="changes-title">
+      <svg class="edge" viewBox="0 0 1440 60" preserveAspectRatio="none" aria-hidden="true"><path fill="currentColor" d={edges.sandstone}></path></svg>
+      <div class="wrap">
+        <h2 id="changes-title">Golem runs a root service and changes power and firewall settings.</h2>
+        <p>Before you install, <a href="/what-golem-changes/">see everything Golem changes on your Mac</a>.</p>
+      </div>
+    </aside>
+
+    <section class="stratum shale" id="macs">
+      <svg class="edge" viewBox="0 0 1440 60" preserveAspectRatio="none" aria-hidden="true"><path fill="currentColor" d={edges.shale}></path></svg>
+      <div class="wrap">
+        <h2 id="macs-title">What Golem does on each Mac</h2>
+        <Fragment set:html={supportTable} />
+      </div>
+    </section>
+
+    <nav class="stratum bedrock" id="next" aria-label="Next steps">
+      <svg class="edge" viewBox="0 0 1440 60" preserveAspectRatio="none" aria-hidden="true"><path fill="currentColor" d={edges.bedrock}></path></svg>
+      <div class="wrap">
+        <div class="next">
+          <a class="dig" href="/requirements/">Read the docs <span aria-hidden="true">→</span></a>
+          <a href={repository}>Repository</a>
+          <a href={`${repository}/discussions`}>Discussions</a>
+        </div>
+        <p class="fossil"><img src={markDark.src} alt="" width="32" height="24" />Golem. Apache-2.0.</p>
+      </div>
+    </nav>
+  </div>
+</StarlightPage>
+
+<style is:global>
+  @font-face {
+    font-family: 'Archivo';
+    font-weight: 100 900;
+    font-stretch: 62% 125%;
+    font-display: swap;
+    src: url('../assets/fonts/archivo-latin.woff2') format('woff2');
+  }
+
+  /*
+   * Starlight's own title panel holds the h1 "Golem". It stays the page heading
+   * and the skip link's target, but the hero draws the name, so it is shown to
+   * assistive technology only.
+   */
+  main > .content-panel:first-of-type {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    padding: 0;
+    margin: -1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+  /* The world runs edge to edge: the content panel gives up its padding and width. */
+  main {
+    padding-bottom: 0;
+  }
+  main > .content-panel + .content-panel {
+    border-top: 0;
+    padding: 0;
+  }
+  main > .content-panel + .content-panel > .sl-container {
+    max-width: none;
+    margin: 0;
+  }
+  /* Starlight's footer has nothing to show here (no edit link, no pagination). */
+  main .sl-container > footer:not(:has(a)) {
+    display: none;
+  }
+
+  /*
+   * The shared header keeps its search and light/dark switch, but on this page
+   * it is the top of the sky: ink on sky blue in both colour schemes.
+   */
+  .page > .header {
+    --sl-color-bg-nav: #a9d6ec;
+    --sl-color-hairline-shade: transparent;
+    --sl-color-white: #17130f;
+    --sl-color-gray-1: #17130f;
+    --sl-color-gray-2: #17130f;
+    --sl-color-gray-3: #24302b;
+    --sl-color-gray-4: #2f3b35;
+    --sl-color-gray-5: #7fa7b9;
+    --sl-color-gray-6: #c3e2f0;
+    --sl-color-black: #bfe0ef;
+    --sl-color-text: #17130f;
+    --sl-color-text-accent: #17130f;
+    --sl-color-hairline: #7fa7b9;
+    background: #a9d6ec;
+  }
+  .page > .header :focus-visible:not(dialog *) {
+    outline-color: #17130f;
+  }
+  /* The search dialog opens over the page, not the sky: it keeps the site's own colours. */
+  .page > .header dialog {
+    --sl-color-white: var(--ink);
+    --sl-color-gray-1: var(--ink);
+    --sl-color-gray-2: var(--ink);
+    --sl-color-gray-3: var(--mute);
+    --sl-color-gray-4: var(--faint);
+    --sl-color-gray-5: var(--face-2);
+    --sl-color-gray-6: var(--face);
+    --sl-color-black: var(--ground);
+    --sl-color-text: var(--ink);
+    --sl-color-text-accent: var(--ink);
+    --sl-color-hairline: var(--edge-strong);
+    --sl-color-hairline-shade: var(--ground);
+  }
+  /* The dark-ink logo reads on the sky in either colour scheme. */
+  .page > .header .site-title img.light\:sl-hidden {
+    display: none;
+  }
+  .page > .header .site-title img.dark\:sl-hidden {
+    display: block;
+  }
+
+  .world {
+    --sky: #cfd6d3;
+    --soil: #2b241f;
+    --clay: #8a4526;
+    --sand: #d6ae68;
+    --sand-deep: #9c7a3f;
+    --shale: #2d3b44;
+    --bed: #121314;
+    --chalk: #f1ece0;
+    --earth: #17130f;
+    --grain: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='240' height='240'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='3' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 0  0 0 0 0 0  0 0 0 0 0  0 0 0 .55 0'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
+    --pebbles: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='420' height='300'%3E%3Cg fill='%23000' fill-opacity='.16'%3E%3Cellipse cx='40' cy='60' rx='14' ry='7' transform='rotate(-12 40 60)'/%3E%3Cellipse cx='190' cy='30' rx='8' ry='4'/%3E%3Cellipse cx='310' cy='120' rx='20' ry='9' transform='rotate(8 310 120)'/%3E%3Cellipse cx='110' cy='200' rx='10' ry='5' transform='rotate(20 110 200)'/%3E%3Cellipse cx='250' cy='250' rx='15' ry='6' transform='rotate(-6 250 250)'/%3E%3Cellipse cx='380' cy='40' rx='6' ry='3'/%3E%3C/g%3E%3C/svg%3E");
+    --blades: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='180' height='90' viewBox='0 0 180 90'%3E%3Cg fill='none' stroke-linecap='round'%3E%3Cpath d='M8 90Q10 50 4 22' stroke='%233f7f2b' stroke-width='5'/%3E%3Cpath d='M22 90Q26 60 36 34' stroke='%2362a83f' stroke-width='4'/%3E%3Cpath d='M41 90Q40 44 48 10' stroke='%234c9233' stroke-width='5'/%3E%3Cpath d='M60 90Q58 62 50 40' stroke='%2377bb4c' stroke-width='4'/%3E%3Cpath d='M74 90Q78 52 72 26' stroke='%233f7f2b' stroke-width='5'/%3E%3Cpath d='M92 90Q96 58 108 30' stroke='%2362a83f' stroke-width='5'/%3E%3Cpath d='M112 90Q110 48 116 16' stroke='%234c9233' stroke-width='4'/%3E%3Cpath d='M128 90Q126 64 118 44' stroke='%2377bb4c' stroke-width='4'/%3E%3Cpath d='M144 90Q150 50 146 20' stroke='%233f7f2b' stroke-width='5'/%3E%3Cpath d='M160 90Q164 62 174 38' stroke='%2362a83f' stroke-width='4'/%3E%3Cpath d='M174 90Q172 56 166 30' stroke='%234c9233' stroke-width='4'/%3E%3C/g%3E%3C/svg%3E");
+    background: var(--bed);
+    color: var(--chalk);
+    font: 500 1.0625rem/1.5 'Archivo', var(--sl-font);
+    font-stretch: 100%;
+    overflow-x: clip;
+  }
+  .world * {
+    box-sizing: border-box;
+  }
+  .world a {
+    color: inherit;
+    text-underline-offset: 0.2em;
+    text-decoration-thickness: 1px;
+  }
+  .world :focus-visible {
+    outline: 3px solid #ffffff;
+    outline-offset: 3px;
+    border-radius: 4px;
+  }
+  .world :is(.meadow, .sandstone) :focus-visible {
+    outline-color: var(--earth);
+  }
+  .world ::selection {
+    background: var(--sand);
+    color: var(--earth);
+  }
+  .world .wrap {
+    width: min(100% - 2rem, 68rem);
+    margin-inline: auto;
+  }
+  @media (min-width: 900px) {
+    .world .wrap {
+      padding-left: 7rem;
+      width: min(100% - 4rem, 75rem);
+    }
+  }
+  .world p {
+    margin: 0;
+  }
+
+  /* The meadow: the surface it stands on before the page digs down. */
+  .meadow {
+    --g: clamp(7.5rem, 17vw, 13rem);
+    position: relative;
+    overflow: hidden;
+    color: var(--earth);
+    background: linear-gradient(180deg, #a9d6ec 0%, #cfe9f1 45%, #eef6e4 78%);
+  }
+  .sun {
+    position: absolute;
+    top: -9rem;
+    left: -6rem;
+    width: 34rem;
+    aspect-ratio: 1;
+    border-radius: 50%;
+    background: radial-gradient(closest-side, rgb(255 251 224 / 0.95), rgb(255 251 224 / 0));
+  }
+  .hills {
+    position: absolute;
+    left: 0;
+    right: 0;
+    bottom: calc(var(--g) - 1.5rem);
+    display: block;
+    width: 100%;
+    height: clamp(9rem, 24vw, 19rem);
+  }
+  .hills .far {
+    filter: blur(7px);
+  }
+  .hills .mid {
+    filter: blur(3px);
+  }
+  .ground {
+    position: absolute;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    height: var(--g);
+    background:
+      radial-gradient(3px 3px at 14% 38%, #ffd84a 60%, transparent 62%),
+      radial-gradient(4px 4px at 33% 62%, #ffd84a 60%, transparent 62%),
+      radial-gradient(3px 3px at 57% 30%, #fff3b0 60%, transparent 62%),
+      radial-gradient(4px 4px at 68% 70%, #ffd84a 60%, transparent 62%),
+      radial-gradient(3px 3px at 86% 44%, #ffd84a 60%, transparent 62%),
+      linear-gradient(180deg, #8cc95a 0, #62a83f 30%, #3f7f2b 100%);
+  }
+  /* Grass in front of everything: it hides the feet, which is what plants the figure. */
+  .front {
+    position: absolute;
+    z-index: 5;
+    left: 0;
+    right: 0;
+    bottom: clamp(0.8rem, 2.6vw, 2.4rem);
+    height: clamp(3.5rem, 7vw, 5.5rem);
+    background: var(--blades) repeat-x bottom / 11rem 100%;
+    pointer-events: none;
+  }
+  .blur-blade {
+    position: absolute;
+    z-index: 6;
+    bottom: -2rem;
+    width: clamp(8rem, 18vw, 17rem);
+    height: clamp(12rem, 30vw, 26rem);
+    filter: blur(9px);
+    opacity: 0.85;
+    pointer-events: none;
+  }
+  .blur-blade.l {
+    left: -3rem;
+  }
+  .blur-blade.r {
+    right: -4rem;
+    transform: scaleX(-1);
+  }
+  .hero-scene {
+    position: relative;
+    z-index: 3;
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: 1.5rem;
+    padding-top: clamp(0.75rem, 2.5vw, 2.5rem);
+  }
+  .hero-pitch {
+    padding-bottom: 2rem;
+  }
+  .world .hero-name {
+    font-weight: 900;
+    font-stretch: 125%;
+    font-size: clamp(3.6rem, 17vw, 12.5rem);
+    line-height: 0.82;
+    letter-spacing: -0.035em;
+    color: var(--earth);
+  }
+  .world .hero-promise {
+    margin-top: 0.9rem;
+    font-size: clamp(1.125rem, 1rem + 1vw, 1.75rem);
+    font-stretch: 88%;
+    font-weight: 600;
+    color: #2c5a1f;
+  }
+
+  /* The install snippet: Expressive Code's own frame and copy button, cut from sandstone. */
+  .hero-install {
+    position: relative;
+    margin-top: 1.4rem;
+    max-width: 34rem;
+    border-radius: 6px 10px 8px 5px;
+    box-shadow: 0 6px 0 var(--sand-deep), 0 18px 30px -12px rgb(0 0 0 / 0.7);
+  }
+  .hero-install::after {
+    content: '';
+    position: absolute;
+    inset: 0;
+    z-index: 2;
+    border-radius: inherit;
+    background-image: var(--grain);
+    mix-blend-mode: multiply;
+    opacity: 0.5;
+    pointer-events: none;
+  }
+  .hero-install .expressive-code .frame {
+    --ec-brdCol: transparent;
+    --ec-codeFontSize: 0.8125rem;
+    --ec-codeLineHt: 1.75;
+    --ec-frm-trmBg: var(--sand);
+    --ec-frm-trmTtbBg: var(--sand);
+    --ec-frm-trmTtbFg: var(--earth);
+    --ec-frm-trmTtbBrdBtmCol: rgb(0 0 0 / 0.18);
+    --ec-frm-inlBtnBg: var(--earth);
+    --ec-frm-inlBtnBgIdleOpa: 1;
+    --ec-frm-inlBtnBgHoverOrFocusOpa: 1;
+    --ec-frm-inlBtnBgActOpa: 1;
+    --ec-frm-inlBtnBrdOpa: 0;
+    --code-background: var(--sand);
+    box-shadow: none;
+  }
+  .hero-install .expressive-code .frame.is-terminal .header {
+    justify-content: flex-start;
+    min-height: 3.15rem;
+    padding-inline-start: 1rem;
+    border-radius: 6px 10px 0 0;
+    font: 800 0.75rem/1 'Archivo', var(--sl-font);
+    font-stretch: 112%;
+    letter-spacing: 0.09em;
+    text-transform: uppercase;
+  }
+  .hero-install .expressive-code .frame.is-terminal .header::after {
+    border-bottom-width: 2px;
+  }
+  .hero-install .expressive-code .frame pre {
+    border-radius: 0 0 8px 5px;
+    background: var(--sand);
+  }
+  .hero-install .expressive-code pre > code {
+    padding-block: 0.8rem 1rem;
+  }
+  .hero-install .expressive-code .ec-line span {
+    color: var(--earth);
+  }
+  /* The copy button shows the word "Copy" rather than only an icon. */
+  .hero-install .expressive-code .frame.is-terminal .copy {
+    inset-block-start: 0.45rem;
+    inset-inline-end: 0.5rem;
+  }
+  .hero-install .expressive-code .copy button {
+    width: auto;
+    height: 2.25rem;
+    padding: 0 0.8rem;
+    border-radius: 4px;
+    opacity: 1;
+    background: transparent;
+  }
+  .hero-install .expressive-code .copy button:hover div {
+    background: #3a2f22;
+  }
+  .hero-install .expressive-code .copy button::after {
+    /* Shown, not announced: the button keeps its name "Copy to clipboard" from its title. */
+    content: 'Copy' / '';
+    position: relative;
+    margin: 0;
+    background: none;
+    -webkit-mask: none;
+    mask: none;
+    color: var(--chalk);
+    font: 800 0.75rem/2.25rem 'Archivo', var(--sl-font);
+    font-stretch: 112%;
+    letter-spacing: 0.09em;
+    text-transform: uppercase;
+  }
+  .hero-install .expressive-code .copy button:focus-visible {
+    outline: 3px solid var(--earth);
+    outline-offset: 2px;
+  }
+
+  /* The golem stands in the grass; the blades over its feet and its shade plant it. */
+  .golem {
+    position: relative;
+    z-index: 2;
+    justify-self: center;
+    width: min(62%, 15rem);
+    margin-bottom: calc(var(--g) * 0.34);
+  }
+  .golem picture,
+  .golem img {
+    display: block;
+    width: 100%;
+    height: auto;
+  }
+  .golem::before {
+    content: '';
+    position: absolute;
+    z-index: 1;
+    left: -8%;
+    right: -8%;
+    bottom: -5%;
+    height: 24%;
+    background: var(--blades) repeat-x bottom / 5.5rem 100%;
+  }
+  .golem::after {
+    content: '';
+    position: absolute;
+    z-index: -1;
+    left: 6%;
+    right: -18%;
+    bottom: -7%;
+    height: 20%;
+    background: radial-gradient(50% 50% at 42% 50%, rgb(20 50 12 / 0.6), transparent 72%);
+  }
+  @media (min-width: 800px) {
+    .hero-scene {
+      grid-template-columns: minmax(0, 1fr) minmax(0, 23rem);
+      gap: 2rem;
+      align-items: end;
+    }
+    .hero-pitch {
+      padding-bottom: calc(var(--g) + 2.5rem);
+    }
+    .golem {
+      width: 100%;
+      justify-self: end;
+      margin-bottom: calc(var(--g) * 0.3);
+    }
+  }
+
+  /* A stratum: one full-width band of rock with a hand-cut upper edge. */
+  .stratum {
+    position: relative;
+    display: block;
+    padding: clamp(3.5rem, 8vw, 7rem) 0 clamp(4rem, 9vw, 8rem);
+    background-color: var(--rock);
+  }
+  .stratum::after {
+    content: '';
+    position: absolute;
+    inset: 0;
+    background-image: var(--grain), var(--pebbles);
+    mix-blend-mode: multiply;
+    opacity: 0.55;
+    pointer-events: none;
+  }
+  .stratum > .edge {
+    position: absolute;
+    left: 0;
+    bottom: calc(100% - 1px);
+    z-index: 1;
+    display: block;
+    width: 100%;
+    height: clamp(1.5rem, 4vw, 3.5rem);
+    color: var(--rock);
+  }
+  .stratum > .wrap {
+    position: relative;
+    z-index: 2;
+  }
+  .world .stratum h2 {
+    margin: 0;
+    font-weight: 900;
+    font-stretch: 112%;
+    font-size: clamp(1.6rem, 1.1rem + 2.4vw, 3rem);
+    line-height: 1.05;
+    letter-spacing: -0.015em;
+    color: inherit;
+    text-wrap: balance;
+  }
+  .turf {
+    --rock: var(--soil);
+    height: clamp(2.5rem, 5vw, 4.5rem);
+    padding: 0;
+  }
+
+  /* Clay: what it is. */
+  .clay {
+    --rock: var(--clay);
+  }
+  .world .clay .lead {
+    max-width: 21ch;
+    font-weight: 900;
+    font-stretch: 108%;
+    font-size: clamp(1.9rem, 1.2rem + 3.6vw, 4.25rem);
+    line-height: 1.02;
+    letter-spacing: -0.02em;
+    color: #fff1e4;
+    text-wrap: balance;
+  }
+
+  /* Sandstone: the warning, in daylight-coloured rock so it cannot be missed. */
+  .sandstone {
+    --rock: var(--sand);
+    color: var(--earth);
+  }
+  .sandstone .wrap {
+    display: grid;
+    gap: 1.5rem;
+  }
+  .world .sandstone h2 {
+    max-width: 22ch;
+  }
+  .world .sandstone p {
+    max-width: 46ch;
+    font-size: 1.125rem;
+  }
+  .sandstone a {
+    font-weight: 800;
+  }
+  @media (min-width: 800px) {
+    .sandstone .wrap {
+      grid-template-columns: 1fr 1fr;
+      align-items: end;
+      gap: 3rem;
+    }
+  }
+
+  /* Shale: what it does on each Mac. Docs table styles do not reach in. */
+  .shale {
+    --rock: var(--shale);
+  }
+  .world .shale h2 {
+    margin-bottom: 1.5rem;
+  }
+  .shale .scroll {
+    overflow-x: auto;
+  }
+  .world .shale table {
+    display: table;
+    width: 100%;
+    min-width: 34rem;
+    max-width: none;
+    margin: 0;
+    border-collapse: collapse;
+    background: none;
+    font-size: 1rem;
+  }
+  .world .shale :is(th, td) {
+    min-width: 0;
+    padding: 0.8rem 0.75rem;
+    border: 0;
+    border-bottom: 2px solid rgb(0 0 0 / 0.32);
+    background: none;
+    text-align: center;
+  }
+  .world .shale thead th {
+    border-bottom-color: var(--chalk);
+    font-size: 0.8125rem;
+    font-weight: 800;
+    font-stretch: 108%;
+    letter-spacing: 0.05em;
+    text-transform: uppercase;
+    vertical-align: bottom;
+  }
+  .world .shale td {
+    font-size: 1.25rem;
+    color: #e3c08a;
+  }
+  .world .shale tbody td:first-child {
+    padding-left: 0;
+    font-size: 1rem;
+    font-weight: 600;
+    text-align: left;
+    color: var(--chalk);
+  }
+  .world .shale .scroll + p {
+    max-width: 60ch;
+    margin-top: 1.25rem;
+    font-size: 0.9375rem;
+    color: #c9d3d8;
+  }
+
+  /* Bedrock: where to go next. */
+  .bedrock {
+    --rock: var(--bed);
+    padding-bottom: 3rem;
+  }
+  .next {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 1rem 2rem;
+  }
+  .world .dig {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.75rem;
+    padding: 1rem 1.5rem;
+    border-radius: 6px 10px 8px 5px;
+    background: var(--sand);
+    box-shadow: 0 6px 0 var(--sand-deep);
+    color: var(--earth);
+    font-weight: 900;
+    font-stretch: 112%;
+    font-size: 1.125rem;
+    text-decoration: none;
+  }
+  .dig:hover {
+    transform: translateY(2px);
+    box-shadow: 0 4px 0 var(--sand-deep);
+  }
+  .dig:active {
+    transform: translateY(6px);
+    box-shadow: none;
+  }
+  .next a:not(.dig) {
+    padding: 0.75rem 0;
+    font-weight: 700;
+  }
+  .world .fossil {
+    display: flex;
+    align-items: center;
+    gap: 0.75rem;
+    margin-top: 4rem;
+    font-size: 0.875rem;
+    color: #8f918f;
+  }
+  .fossil img {
+    width: auto;
+    height: 1.5rem;
+    opacity: 0.35;
+  }
+  @media (prefers-reduced-motion: no-preference) {
+    .dig {
+      transition: transform 0.12s ease-out, box-shadow 0.12s ease-out;
+    }
+  }
+
+  /* Depth gauge: the page's own navigation, as a survey staff. */
+  .gauge {
+    display: none;
+  }
+  @media (min-width: 900px) {
+    .gauge {
+      position: fixed;
+      z-index: 5;
+      left: max(1.25rem, calc(50vw - 37.5rem));
+      top: calc(var(--sl-nav-height) + 2rem);
+      bottom: 2rem;
+      display: block;
+      width: 6rem;
+      color: #fff;
+      mix-blend-mode: difference;
+    }
+    .world .gauge ol {
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      height: 100%;
+      margin: 0;
+      padding: 0;
+      border-left: 2px solid currentColor;
+      list-style: none;
+    }
+    .gauge li {
+      position: relative;
+      padding-left: 0.9rem;
+      font-size: 0.6875rem;
+      font-weight: 800;
+      font-stretch: 112%;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+    }
+    .gauge li::before {
+      content: '';
+      position: absolute;
+      left: 0;
+      top: 50%;
+      width: 0.55rem;
+      border-top: 2px solid currentColor;
+    }
+    .world .gauge a {
+      display: block;
+      padding: 0.35rem 0;
+      text-decoration: none;
+    }
+    .world .gauge a:hover {
+      text-decoration: underline;
+    }
+    .gauge small {
+      display: block;
+      font-weight: 500;
+      letter-spacing: 0.04em;
+      font-variant-numeric: tabular-nums;
+      opacity: 0.8;
+    }
+  }
+</style>
