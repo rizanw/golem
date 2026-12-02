@@ -126,10 +126,10 @@ struct RemoteStatusTests {
         f.serve = .foreign
         #expect(reason(f, web: false) == "port 443 on this Mac's tailnet name already serves something else")
         f.serve = .absent
-        #expect(reason(f, web: false) == "Web_Console is off; set a password with `golem password`")
-        #expect(reason(f) == "Web_Console address is not published yet; retrying")
+        #expect(reason(f, web: false) == "Web console is off; set a password with `golem password`")
+        #expect(reason(f) == "Web console address is not published yet; retrying")
         f.serve = .ours
-        #expect(reason(f, web: false) == "Web_Console is off; set a password with `golem password`")
+        #expect(reason(f, web: false) == "Web console is off; set a password with `golem password`")
     }
 
     @Test func foreignServeKeepsSSHReachable() {

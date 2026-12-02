@@ -2,14 +2,14 @@ import Darwin
 import Foundation
 import GolemCore
 
-/// Raw facts about every Process and open socket. No decisions are made here.
+/// Raw facts about every process and open socket. No decisions are made here.
 ///
-/// `KERN_PROCARGS2` is never called, and `RawProcess` has no field for the options or
-/// values a Process was started with.
+/// A process's command-line arguments and environment are never read: `KERN_PROCARGS2` is never
+/// called, and `RawProcess` has no field for them.
 public protocol ProcessReading: AnyObject, Sendable {
-    /// Every running Process. Throws when the process number list itself cannot be read.
+    /// Every running process. Throws when the process number list itself cannot be read.
     func processes() throws -> [RawProcess]
-    /// The open TCP and UDP sockets of one Process; `nil` when they cannot be read.
+    /// The open TCP and UDP sockets of one process; `nil` when they cannot be read.
     func sockets(of pid: Int32) -> [RawSocket]?
     /// The kernel's listening ports, with no holder. Throws when a kernel table cannot be read.
     func openPorts() throws -> Set<PortKey>
@@ -59,7 +59,7 @@ public final class ProcessReader: ProcessReading {
             }
             let path = pid == 0 ? nil : self.path(pid)
             let usage = rusage(pid)
-            // A figure that failed because the Process is gone means the Process is gone.
+            // A failed read drops the process only when it has really ended; otherwise it stays, with that field nil.
             if (pid != 0 && path == nil) || usage == nil, ended(pid, startedAt: base.startedAt) { continue }
             out.append(RawProcess(
                 pid: pid, parentPid: base.parentPid, uid: base.uid, user: user,
@@ -74,7 +74,7 @@ public final class ProcessReader: ProcessReading {
     private func allPids() throws -> [Int32] {
         let n = proc_listallpids(nil, 0)
         guard n > 0 else { throw ProcessReaderError.pidList(errno: errno) }
-        // Room for Processes started between the two calls.
+        // Room for processes started between the two calls.
         var buf = [Int32](repeating: 0, count: Int(n) + 64)
         let got = buf.withUnsafeMutableBytes { proc_listallpids($0.baseAddress, Int32($0.count)) }
         guard got > 0 else { throw ProcessReaderError.pidList(errno: errno) }
@@ -126,7 +126,7 @@ public final class ProcessReader: ProcessReading {
         return rc == 0 ? info : nil
     }
 
-    /// True when `pid` no longer exists, or is now a different Process.
+    /// True when `pid` no longer exists, or the pid now belongs to a different process.
     private func ended(_ pid: Int32, startedAt: Date) -> Bool {
         if kill(pid, 0) == -1 && errno == ESRCH { return true }
         guard let again = bsdInfo(pid) else { return true }
@@ -146,7 +146,7 @@ public final class ProcessReader: ProcessReading {
     public func sockets(of pid: Int32) -> [RawSocket]? {
         let needed = proc_pidinfo(pid, PROC_PIDLISTFDS, 0, nil, 0)
         if needed <= 0 {
-            // 0 also comes back for a Process that is gone; only a live one has no sockets.
+            // 0 also comes back for a process that is gone; only a live one has no sockets.
             let alive = kill(pid, 0) == 0 || errno == EPERM
             return needed == 0 && alive ? [] : nil
         }

@@ -51,7 +51,7 @@ enum WebServerError: Error, CustomStringConvertible, Equatable {
 }
 
 /// The web console listener and auth gate.
-/// Connections and every piece of state live on `queue`, the Controller's serial queue; only the
+/// Connections and every piece of state live on `queue`, the controller's serial queue; only the
 /// listener's own state callbacks run on a private queue, so `start` can wait for the bind result.
 final class WebServer: @unchecked Sendable {
     static let port: UInt16 = 8420
@@ -60,7 +60,7 @@ final class WebServer: @unchecked Sendable {
     static let sessionCookie = "hm_session"
 
     let controller: Controller
-    /// Gathers the Processes and listening ports lists, on its own queue.
+    /// Gathers the process and listening-port lists, on its own queue.
     let sampler: ActivitySampler
     let queue: DispatchQueue
     let clock: () -> Date
@@ -73,7 +73,7 @@ final class WebServer: @unchecked Sendable {
     private(set) var record: PasswordRecord?
     var sessions = WebSessions()
     var throttle = LoginThrottle()
-    /// Devices with a `/api/login` being verified.
+    /// Devices with a `/api/login` still being verified; a second attempt from one of them gets 429.
     var loginsInFlight: Set<String> = []
     /// Runs off `queue`, on a utility queue; tests replace it to hold a login in flight.
     var verify: @Sendable (String, PasswordRecord) -> Bool = { OwnerPassword.verify($0, $1) }
@@ -247,7 +247,7 @@ final class WebServer: @unchecked Sendable {
     // MARK: Connections
 
     /// Must be called on `queue`. A tailnet peer is closed before a byte is read, whatever the
-    /// Remote access setting: over Tailscale the web console is reached only through `tailscale serve`,
+    /// remote access setting: over Tailscale the web console is reached only through `tailscale serve`,
     /// which connects from loopback.
     func accept(_ conn: NWConnection) {
         guard listener != nil, clients.count < maxConnections, !isTailnetAddress(Client.device(of: conn.endpoint)) else {
@@ -338,7 +338,7 @@ final class WebServer: @unchecked Sendable {
             if let refused = Self.csrfRefusal(req, peerIsLoopback: loopback) { return api(refused) }
             return login(req, device: device, respond: api)
         }
-        // Every other API route needs a valid session; nothing reaches the Controller without one.
+        // Every other API route needs a valid session; nothing reaches the controller without one.
         guard let token = validSession(req) else { return api(.empty(401)) }
         if let refused = Self.csrfRefusal(req, peerIsLoopback: loopback) { return api(refused) }
         if let list = Self.activityList(path) {

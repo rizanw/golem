@@ -1,8 +1,8 @@
 import Foundation
 
-/// Heartbeat URL rules: pure validation and masking, no system calls.
+/// Heartbeat URL validation and masking; pure, no system calls.
 public enum HeartbeatURL {
-    /// The trimmed input when it is a valid http or https address, unchanged otherwise.
+    /// The trimmed input when it is a valid http or https URL.
     /// A refusal never carries the entered text, so a mistyped secret is not echoed back.
     public static func validate(_ raw: String) -> Result<String, CommandError> {
         let s = raw.trimmingCharacters(in: .whitespacesAndNewlines)
@@ -28,7 +28,7 @@ public enum HeartbeatURL {
 }
 
 extension CommandError {
-    /// The fixed text of a Heartbeat refusal, nil for other errors.
+    /// The fixed text of a heartbeat refusal, nil for other errors.
     public var heartbeatReason: String? {
         switch self {
         case .heartbeatNotHTTP: "must start with http:// or https://"
@@ -41,7 +41,7 @@ extension CommandError {
         }
     }
 
-    /// The owner-facing sentence for a Heartbeat refusal: the URL reasons read
+    /// The owner-facing sentence for a heartbeat refusal: the URL reasons read
     /// "Heartbeat URL must …"; `heartbeatOff` stands alone.
     public var heartbeatMessage: String? {
         guard let reason = heartbeatReason else { return nil }
@@ -49,7 +49,7 @@ extension CommandError {
     }
 }
 
-/// The Heartbeat row of the status report. Carries the masked host, never the URL.
+/// The heartbeat row of the status report. Carries the masked host, never the URL.
 /// Wire: `{"on":true,"host":"hc-ping.com","last_success_at":"…"|null}`, every key present.
 public struct HeartbeatStatus: Codable, Equatable, Sendable {
     public var on: Bool
@@ -64,7 +64,7 @@ public struct HeartbeatStatus: Codable, Equatable, Sendable {
         self.lastSuccessAt = lastSuccessAt
     }
 
-    /// Off with no success yet: the value until the Controller fills it.
+    /// Off with no success yet; used until the daemon's controller fills in the real value.
     public static let off = HeartbeatStatus(on: false, host: nil, lastSuccessAt: nil)
 
     enum CodingKeys: String, CodingKey {
@@ -138,7 +138,7 @@ extension HeartbeatTestResult {
         case .redirectRefused(let s): "redirect not followed (HTTP \(s))"
         case .timedOut: "timed out after 30 s"
         case .failed: "could not reach the service"
-        case .abandoned: "the Heartbeat_URL changed or was cleared; test abandoned"
+        case .abandoned: "the heartbeat URL changed or was cleared; test abandoned"
         }
     }
 }

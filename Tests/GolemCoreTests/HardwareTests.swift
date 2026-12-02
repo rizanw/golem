@@ -48,7 +48,7 @@ struct HardwarePropertyTests {
     }
 }
 
-@Suite("Hardware_Profile classification")
+@Suite("Hardware profile classification")
 struct HardwareTests {
     @Test func battery() {
         #expect(batteryPresence(hasInternalBattery: nil) == .unknown)

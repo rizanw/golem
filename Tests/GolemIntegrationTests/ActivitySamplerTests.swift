@@ -91,7 +91,7 @@ struct ActivitySamplerTests {
         #expect(byPid[812]?.ports == [])
         #expect(byPid[900]?.ports == nil)  // sockets cannot be read
 
-        // The catalogue was asked about every user with a Process.
+        // The launchd catalogue was asked about every user that owns a process.
         #expect(cat.asked == [[0, 501]])
     }
 
@@ -265,8 +265,9 @@ struct ActivitySamplerTests {
         #expect(r.processes[0].cpuState == .unknown && r.processes[0].cpuPercent == nil)
     }
 
-    /// Processor use is never invented.
-    @Test func property2ProcessorUseIsNeverInvented() async throws {
+    /// Over random pairs of samples, a figure is shown only for a process the previous sample read
+    /// (same pid and start time), and it always lies between 0 and 100 %.
+    @Test("processor use is never invented") func processorUseIsNeverInvented() async throws {
         var g = SystemRandomNumberGenerator()
         for _ in 0..<200 {
             let clock = SharedClock()

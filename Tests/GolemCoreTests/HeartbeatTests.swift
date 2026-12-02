@@ -165,7 +165,7 @@ struct HeartbeatTestResultTextTests {
         #expect(HeartbeatTestResult.redirectRefused(status: 302).message == "redirect not followed (HTTP 302)")
         #expect(HeartbeatTestResult.timedOut.message == "timed out after 30 s")
         #expect(HeartbeatTestResult.failed.message == "could not reach the service")
-        #expect(HeartbeatTestResult.abandoned.message == "the Heartbeat_URL changed or was cleared; test abandoned")
+        #expect(HeartbeatTestResult.abandoned.message == "the heartbeat URL changed or was cleared; test abandoned")
         #expect(HeartbeatTestResult.success(status: 204).succeeded)
         #expect(!HeartbeatTestResult.httpStatus(500).succeeded)
     }

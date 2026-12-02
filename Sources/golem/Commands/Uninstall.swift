@@ -3,11 +3,11 @@ import Foundation
 import GolemCore
 import GolemSystem
 
-/// `sudo golem uninstall [--yes]`. Turns headless mode off through the daemon, so the
-/// ledger and device snapshots are restored on the one restore path, then boots out both jobs
-/// clears the pf anchor and deletes the files, the link and the state. A daemon that is down is started first.
+/// `sudo golem uninstall [--yes]`. Turns headless mode off through the daemon, so changed settings and
+/// device snapshots are restored on the same path as `golem off`. Then it boots out both jobs, clears the
+/// pf anchor and deletes the files, the link and the state. A daemon that is down is started first.
 struct Uninstall: GolemCommand {
-    static let configuration = CommandConfiguration(abstract: "Turn Headless_Mode off and remove Golem (run with sudo).")
+    static let configuration = CommandConfiguration(abstract: "Turn headless mode off and remove Golem (run with sudo).")
 
     @Flag(name: .long, help: "Confirm the sleep warning without being asked.")
     var yes = false
@@ -67,7 +67,7 @@ struct Uninstaller {
         _ = ins.run(Installer.launchctl, ["bootout", "system/\(InstallPaths.daemonLabel)"])
 
         // 4. The pf anchor, after the daemon is gone so nothing reloads it. pf keeps anchor rules in
-        // memory, so a closed Remote_Access would otherwise refuse tailnet SSH until the next restart.
+        // memory, so with remote access closed, tailnet SSH would stay blocked until the next restart.
         let flush = ins.run(Self.pfctl, ["-a", pfAnchor, "-F", "rules"])
         if flush?.status != 0 {
             env.err("Warning: could not clear the pf anchor \(pfAnchor); it stays loaded until restart.\n"
@@ -127,7 +127,7 @@ struct Uninstaller {
         }
         let names = pendingSnapshots().map(\.rawValue).joined(separator: ", ")
         throw .failed("the agent did not restore: \(names). Nothing was removed.\n"
-                      + "Log in as the Owner (or check `golem status`), then run uninstall again.")
+                      + "Log in as the owner (or check `golem status`), then run uninstall again.")
     }
 
     /// True when a dead daemon has nothing left to put back: no ledger entries, no snapshots, mode off.

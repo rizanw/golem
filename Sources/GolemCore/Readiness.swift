@@ -70,7 +70,7 @@ public func readiness(_ f: Facts) -> (items: [Item], warnings: [String]) {
         needs: .remoteLogin)))
 
     items.append(Item(name: "Agent running", state: f.agent != nil ? .met : .unmet(
-        action: "Log in as the Owner so launchd starts the agent (xyz.rzndwb.golem.agent).",
+        action: "Log in as the owner so launchd starts the agent (xyz.rzndwb.golem.agent).",
         needs: .remoteLogin)))
 
     items.append(Item(name: "Input Monitoring granted", state: f.agent?.inputMonitoringGranted == true ? .met : .unmet(
@@ -82,8 +82,8 @@ public func readiness(_ f: Facts) -> (items: [Item], warnings: [String]) {
         reason: "Golem supports Apple Silicon on macOS \(Readiness.supportedMacOSMajors.lowerBound) or \(Readiness.currentMacOSMajor); it runs here with behaviour not guaranteed.")))
 
     let autoLoginOK = f.autoLoginUID == nil || f.autoLoginUID == f.ownerUID
-    items.append(Item(name: "Automatic login user is the Owner", state: autoLoginOK ? .met : .unmet(
-        action: "Set automatic login to the Owner: `sudo sysadminctl -autologin set -userName <owner>`.",
+    items.append(Item(name: "Automatic login user is the owner", state: autoLoginOK ? .met : .unmet(
+        action: "Set automatic login to the owner: `sudo sysadminctl -autologin set -userName <owner>`.",
         needs: .remoteLogin)))
 
     var warnings: [String] = []

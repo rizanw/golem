@@ -81,7 +81,7 @@ extension WebServer {
     // MARK: Signed-in routes
 
     /// Routes that passed the session check. Only `.status`, `.command`, `.setHeartbeatURL` and the
-    /// Heartbeat test ever reach the Controller; `heartbeat_settings` has no route here.
+    /// Heartbeat test ever reach the controller; `heartbeat_settings` has no route here.
     func authorised(_ req: HTTPRequest, token: String) -> HTTPResponse {
         switch req.path {
         case "/api/logout":
@@ -129,8 +129,8 @@ extension WebServer {
     }
 
     /// `POST /api/command` with the IPC wire shape. Only `.command` is accepted;
-    /// anything else is 400 and never reaches the Controller. `set_remote_access` goes to the
-    /// Controller's async `handleRemoteAccess`; every other command through the synchronous `run`.
+    /// anything else is 400 and never reaches the controller. `set_remote_access` goes to the
+    /// controller's async `handleRemoteAccess`; every other command through the synchronous `run`.
     /// `respond` is called once, on `queue`.
     func command(_ body: Data, respond: @escaping (HTTPResponse) -> Void) {
         let request: Request
@@ -155,7 +155,7 @@ extension WebServer {
 
     // MARK: /api/heartbeat, /api/heartbeat/test
 
-    /// `POST /api/heartbeat {"url":"…"|null}` → 200 with the StatusReport (only the masked host), or 422 with the
+    /// `POST /api/heartbeat {"url":"…"|null}` → 200 with the status report (only the masked host), or 422 with the
     /// refusal or save-failure text next to the unchanged status. The URL is never echoed back.
     func heartbeatURL(_ body: Data) -> HTTPResponse {
         guard let obj = (try? JSONSerialization.jsonObject(with: body)) as? [String: Any], let value = obj["url"],
@@ -165,7 +165,7 @@ extension WebServer {
         return commandResponse(controller.handle(.setHeartbeatURL(value as? String), peer: .root))
     }
 
-    /// `POST /api/heartbeat/test` → 200 with a `HeartbeatTestResult` for every send that ran, or 422 when Heartbeat
+    /// `POST /api/heartbeat/test` → 200 with a `HeartbeatTestResult` for every send that ran, or 422 when the heartbeat
     /// is off. The send runs off `queue`, so the session is checked again before the reply.
     func heartbeatTest(token: String, respond: @escaping (HTTPResponse) -> Void) {
         nonisolated(unsafe) let respond = respond
@@ -175,7 +175,6 @@ extension WebServer {
         }
     }
 
-    /// The HTTP reply for a command's `Response`.
     private func commandResponse(_ reply: Response) -> HTTPResponse {
         switch reply {
         case .ok(let report):
@@ -199,7 +198,7 @@ extension WebServer {
         }
     }
 
-    /// The Owner-facing message for a refused command.
+    /// The message the owner sees for a refused command.
     private func webMessage(_ e: IPCError) -> String {
         switch e {
         case .command(.thresholdOutOfRange):

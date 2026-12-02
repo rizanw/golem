@@ -37,8 +37,6 @@ public struct Probes {
         )
     }
 
-    // MARK: Individual probes
-
     /// Hardware, not the running slice: true under Rosetta too.
     public static func appleSilicon() -> Bool {
         var value: Int32 = 0

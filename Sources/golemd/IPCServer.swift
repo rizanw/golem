@@ -12,7 +12,7 @@ func peerIdentity(_ fd: Int32) -> PeerIdentity? {
 }
 
 /// The daemon's Unix socket: JSON lines, one reply per request, or pushed `Desired` after `subscribe`.
-/// Every callback runs on `queue`, which is also the Controller's serial queue.
+/// Every callback runs on `queue`, which is also the controller's serial queue.
 final class IPCServer: AgentPushing, @unchecked Sendable {
     static let defaultPath = IPCClient.defaultPath
     /// Longest accepted request line; longer input closes the connection.
@@ -48,7 +48,7 @@ final class IPCServer: AgentPushing, @unchecked Sendable {
 
     var agentConnected: Bool { connections.values.contains(where: \.subscribed) }
 
-    /// Binds and listens. The socket is mode 0666: any local user may connect; the Controller authorises
+    /// Binds and listens. The socket is mode 0666: any local user may connect; the controller authorises
     /// each request by the peer's user id. The directory is created if needed.
     func start() throws {
         let dir = (path as NSString).deletingLastPathComponent
@@ -90,7 +90,7 @@ final class IPCServer: AgentPushing, @unchecked Sendable {
             guard fd >= 0 else { return }
             var one: Int32 = 1
             setsockopt(fd, SOL_SOCKET, SO_NOSIGPIPE, &one, socklen_t(MemoryLayout<Int32>.size))
-            // Non-blocking, so a peer that stops reading can never stall the Controller's queue.
+            // Non-blocking, so a peer that stops reading can never stall the controller's queue.
             _ = fcntl(fd, F_SETFL, fcntl(fd, F_GETFL) | O_NONBLOCK)
             guard let peer = peerIdentity(fd) else { close(fd); continue }
             let c = Connection(fd: fd, peer: peer)
@@ -168,7 +168,7 @@ final class IPCServer: AgentPushing, @unchecked Sendable {
         send(reply, to: c)
     }
 
-    /// AgentPushing: every subscriber gets the new `Desired`.
+    /// Sends the new `Desired` to every subscribed agent connection.
     func push(_ d: Desired) {
         for c in connections.values where c.subscribed {
             send(.desired(d), to: c)

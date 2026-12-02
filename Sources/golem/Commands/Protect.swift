@@ -1,11 +1,10 @@
 import ArgumentParser
 import GolemCore
 
-/// `golem protect <display|input|mic> <on|off>`.
 struct Protect: GolemCommand {
-    static let configuration = CommandConfiguration(abstract: "Enable or disable one Protection.")
+    static let configuration = CommandConfiguration(abstract: "Enable or disable one protection.")
 
-    @Argument(help: "The Protection: display, input or mic.")
+    @Argument(help: "The protection: display, input or mic.")
     var protection: Protection
 
     @Argument(help: "on or off.")

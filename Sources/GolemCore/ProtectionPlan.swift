@@ -3,7 +3,7 @@ public enum Step: Equatable, Sendable {
 }
 
 /// Steps that make the engaged set equal to `desired.active`.
-/// Restores only Protections that left the set; captures only when no snapshot is stored.
+/// Restores only protections that left the set; captures only when no snapshot is stored.
 public func plan(desired: Desired, engaged: Set<Protection>) -> [Step] {
     var steps: [Step] = []
     for p in Protection.allCases where engaged.contains(p) && !desired.active.contains(p) {
@@ -17,7 +17,7 @@ public func plan(desired: Desired, engaged: Set<Protection>) -> [Step] {
 }
 
 extension State {
-    /// A Protection is active while it is enabled and headless mode is on.
+    /// A protection is active while it is enabled and headless mode is on.
     public var activeProtections: Set<Protection> {
         headlessMode ? Set(Protection.allCases.filter { protections[$0] == true }) : []
     }

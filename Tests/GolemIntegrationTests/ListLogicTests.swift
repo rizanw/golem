@@ -77,7 +77,7 @@ private func sorted(_ js: ListLogic, _ rows: [WireProcess], _ sort: String) thro
     try js.eval("sortEntries(\(ListLogic.json(rows)).map(processEntry), \(ListLogic.json(sort))).map(e => e.pid)")
 }
 
-// MARK: - Examples
+// MARK: - Worked examples
 
 @Suite("List logic: sorting, search and held order")
 struct ListLogicExampleTests {
@@ -180,7 +180,7 @@ struct ListLogicExampleTests {
     }
 }
 
-// MARK: - Properties
+// MARK: - Randomised checks over seeded inputs
 
 private let seeds: [UInt64] = [1, 42, 0xDEAD_BEEF]
 private let iterations = 150
@@ -517,7 +517,7 @@ struct ListLogicGroupTests {
     }
 }
 
-@Suite("Filtering and totals account for every Process")
+@Suite("Filtering and totals account for every process")
 struct ListLogicAccountingPropertyTests {
     @Test(arguments: seeds)
     func shownPlusHiddenIsTheWholeListOnce(seed: UInt64) throws {
@@ -610,7 +610,7 @@ struct ListLogicTextTests {
 }
 
 /// The heartbeat row's words and times, from the bundled page.
-@Suite("Web_Console Heartbeat logic")
+@Suite("Web console heartbeat logic")
 struct HeartbeatPageLogicTests {
     @Test func stateMatchesTheCLI() throws {
         let js = try ListLogic()

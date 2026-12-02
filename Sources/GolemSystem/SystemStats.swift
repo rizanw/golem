@@ -71,7 +71,7 @@ public enum SystemStatsMath {
 /// The real adapter: `AppleSmartBattery`, `host_statistics`, `host_statistics64`, `IOHIDEventSystemClient`.
 public final class SystemStats: SystemStatsProviding {
     /// A fresh sample costs a sensor sweep, so `status` callers polling faster than this share one;
-    /// it also keeps the CPU window long enough to mean something (a sub-tick window read as 100 % or null).
+    /// it also keeps the CPU window long enough to mean something (a window shorter than one tick reads as 100 % or nothing).
     public static let reuseInterval: TimeInterval = 5
     private var lastTicks: [UInt64]?
     private var cached: (at: Date, sample: SystemSample)?

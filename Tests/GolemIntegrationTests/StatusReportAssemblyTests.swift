@@ -4,7 +4,7 @@ import GolemCore
 import GolemSystem
 @testable import golemd
 
-@Suite("Status_Report assembly and SystemStats")
+@Suite("Status report assembly and SystemStats")
 struct StatusReportAssemblyTests {
     private func controller(power ps: PowerState = .battery(percent: 64), agent: FakeAgent? = FakeAgent(),
                             stats: SystemStatsProviding? = nil, store: FakeStore = FakeStore()) -> Controller {

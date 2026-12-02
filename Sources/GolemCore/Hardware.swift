@@ -136,7 +136,7 @@ extension HardwareProfile: Codable {
 
 /// Refuses a command that targets missing hardware, before anything is stored.
 /// Only `setProtection(p, on)` with `p`'s device absent and `setThreshold` with no battery are refused;
-/// switching a Protection off always passes, and present or unknown hardware never refuses.
+/// switching a protection off always passes, and present or unknown hardware never refuses.
 public func hardwareRefusal(_ c: Command, _ hw: HardwareProfile) -> CommandError? {
     switch c {
     case .setProtection(.display, true): hw.builtInDisplay == .absent ? .noBuiltInDisplay : nil

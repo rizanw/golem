@@ -11,7 +11,6 @@ public struct WebSessions: Sendable {
         var lastActive: Date
     }
 
-    /// Keyed by SHA-256 of the raw token bytes.
     private(set) var table: [Data: Session] = [:]
 
     public init() {}

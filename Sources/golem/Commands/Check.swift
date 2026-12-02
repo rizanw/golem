@@ -14,7 +14,7 @@ struct Check: GolemCommand {
         let (items, warnings) = readiness(env.facts(env.socketPath))
         if json {
             guard let data = try? WireJSON.encoder().encode(CheckReport(items: items, warnings: warnings)) else {
-                throw .failed("could not encode the Readiness_Check")
+                throw .failed("could not encode the readiness check")
             }
             env.out(String(decoding: data, as: UTF8.self))
         } else {

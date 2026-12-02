@@ -1,22 +1,20 @@
 import Foundation
 
-// Raw facts from the Process and socket reader, and the two list replies of the web console
+// Raw facts from the process and socket reader, and the two list replies of the web console
 // (`GET /api/processes`, `GET /api/ports`). Replies use snake_case keys and write unknown values
 // as explicit `null`; encode them with `WireJSON.encoder()`.
 //
-// Nothing here carries the options or values a Process was started with. `RawProcess` has
-// no field for them, so no reply can send them.
+// Nothing here carries a process's arguments or environment: `RawProcess` has no field for
+// them, so no reply can leak them.
 
 // MARK: - Raw facts
 
-/// One running Process as the reader saw it. Optional fields are reads that failed.
+/// One running process as the reader saw it. Optional fields are reads that failed.
 public struct RawProcess: Equatable, Sendable {
     public var pid: Int32
     public var parentPid: Int32
     public var uid: UInt32
-    /// The user name for `uid`, `nil` when it cannot be resolved.
     public var user: String?
-    /// Whether the Process has a controlling terminal.
     public var hasTerminal: Bool
     public var startedAt: Date
     /// Program location; `nil` for `kernel_task` or a failed read.
@@ -53,17 +51,17 @@ public struct RawProcess: Equatable, Sendable {
 
 public enum PortProtocol: String, Codable, Hashable, Sendable, CaseIterable { case tcp, udp }
 
-/// One open socket of a Process.
+/// One open socket of a process.
 public struct RawSocket: Equatable, Sendable {
-    /// The kernel socket address (`soi_so`); equal when two Processes share one socket.
+    /// The kernel socket address (`soi_so`); equal when two processes share one socket.
     public var soiSo: UInt64
     public var proto: PortProtocol
     public var localPort: UInt16
     /// 0 when the socket has no remote end.
     public var remotePort: UInt16
-    /// TCP only: the socket is in the listen state.
+    /// TCP only.
     public var listening: Bool
-    /// The local address is loopback (`127.0.0.0/8` or `::1`).
+    /// The local address is `127.0.0.0/8` or `::1`.
     public var loopback: Bool
 
     public init(soiSo: UInt64, proto: PortProtocol, localPort: UInt16, remotePort: UInt16, listening: Bool, loopback: Bool) {
@@ -85,8 +83,6 @@ public struct PortKey: Hashable, Sendable {
         self.port = port
     }
 }
-
-// MARK: - Shared
 
 /// `{"port": 8080, "protocol": "tcp"}`
 public struct PortRef: Codable, Equatable, Sendable {
@@ -127,7 +123,7 @@ public struct ProcessRow: Codable, Equatable, Sendable {
     public var cpuPercent: Double?
     public var cpuState: CPUState
     public var memoryBytes: UInt64?
-    /// `nil` when the Process's sockets cannot be read.
+    /// `nil` when the process's sockets cannot be read.
     public var ports: [PortRef]?
     public var group: ProcessGroupRef?
     public var system: Bool
@@ -208,10 +204,10 @@ public struct PortRow: Codable, Equatable, Sendable {
     public var proto: PortProtocol
     /// `nil` for a port only the kernel table has, whose address was not seen.
     public var reach: PortReach?
-    /// The app group or Process name; `nil` when the holder is unknown.
+    /// The app group or process name; `nil` when the holder is unknown.
     public var holderName: String?
     public var holderKind: PortHolderKind
-    /// The longest-running Process holding the port; `nil` when there is nothing to link to.
+    /// The longest-running process holding the port; `nil` when there is nothing to link to.
     public var pid: Int32?
     public var startedAt: Date?
 

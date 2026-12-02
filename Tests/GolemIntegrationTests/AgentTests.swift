@@ -271,7 +271,7 @@ private final class Counter: @unchecked Sendable {
     var count: Int { lock.withLock { n } }
 }
 
-@Suite("Display Protection")
+@Suite("Display protection")
 struct DisplayProtectionTests {
     @Test func capturesEngagesAndRestores() throws {
         let b = FakeBacklight()
@@ -381,7 +381,7 @@ private final class FakeSeizer: InputSeizing {
     func release() { held = 0 }
 }
 
-@Suite("Input Protection")
+@Suite("Input protection")
 struct InputProtectionTests {
     @Test func onlyBuiltInKeyboardsAndPointersMatch() {
         let gd = kHIDPage_GenericDesktop
@@ -472,7 +472,7 @@ private final class FakeMic: MicControl, @unchecked Sendable {
     func observe(_ handler: @escaping @Sendable () -> Void) { self.handler = handler }
 }
 
-@Suite("Mic Protection")
+@Suite("Mic protection")
 struct MicProtectionTests {
     @Test func mutesWhereSettableAndRestoresOnlyMute() throws {
         let m = FakeMic()
@@ -481,7 +481,7 @@ struct MicProtectionTests {
         try p.engage()
         #expect(m.r?.muted == true)
         #expect(m.r?.volume == 0.5)
-        m.r?.volume = 0.8  // the Owner's volume change while muted is kept
+        m.r?.volume = 0.8  // the owner's volume change while muted is kept
         p.restore(.mic(muted: false, volume: 0.5))
         #expect(m.r == MicReading(muteSettable: true, volumeSettable: true, muted: false, volume: 0.8))
     }
@@ -611,7 +611,7 @@ struct HardwareReaderTests {
 
 /// Input protection's scope: only built-in keyboards, keypads, mice, pointers and
 /// touchpads are ever seized, and the presence read never seizes.
-@Suite("Property: Input_Protection acts only on built-in input")
+@Suite("input protection acts only on built-in input")
 struct InputScopeProperty {
     private static let allowed: Set<[Int]> = [
         [kHIDPage_GenericDesktop, kHIDUsage_GD_Keyboard], [kHIDPage_GenericDesktop, kHIDUsage_GD_Keypad],

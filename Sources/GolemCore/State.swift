@@ -5,7 +5,7 @@ public enum Protection: String, CaseIterable, Codable, CodingKeyRepresentable, S
     case display, input, mic
 }
 
-/// A device setting captured before a Protection engages, restored when it disengages.
+/// A device setting captured before a protection engages, restored when it disengages.
 public enum Snapshot: Codable, Equatable, Sendable {
     case display(brightness: Float)
     case mic(muted: Bool, volume: Float)
@@ -23,7 +23,7 @@ public struct GuardRecord: Codable, Equatable, Sendable {
     }
 }
 
-/// Whether the agent managed to apply a Protection.
+/// Whether the agent managed to apply a protection.
 public enum AppliedState: Codable, Equatable, Sendable {
     case applied(reason: String?)
     case notApplied(reason: String)
@@ -99,14 +99,14 @@ public struct State: Codable, Equatable, Sendable {
         self.remoteAccess = remoteAccess
     }
 
-    /// The synthesised camelCase keys.
+    /// `state.json` uses the synthesised camelCase keys, unlike the snake_case wire format.
     enum CodingKeys: String, CodingKey {
         case schemaVersion, headlessMode, protections, lowBatteryThreshold, guardRecord, guardEpisodeActive
         case deviceSnapshots, remoteAccess
     }
 
     /// Decodes like the synthesised init, except that a `state.json` written before remote access
-    /// existed has no `remoteAccess` key and decodes as off; `schema_version` stays 1.
+    /// existed has no `remoteAccess` key and decodes as off, so the schema version stays 1.
     public init(from decoder: Decoder) throws {
         let c = try decoder.container(keyedBy: CodingKeys.self)
         schemaVersion = try c.decode(Int.self, forKey: .schemaVersion)
@@ -119,7 +119,7 @@ public struct State: Codable, Equatable, Sendable {
         remoteAccess = try c.decodeIfPresent(Bool.self, forKey: .remoteAccess) ?? false
     }
 
-    /// Mode off, all Protections enabled, threshold 20.
+    /// Headless mode off, all protections enabled, threshold 20.
     public static let initial = State(
         headlessMode: false,
         protections: Dictionary(uniqueKeysWithValues: Protection.allCases.map { ($0, true) }),

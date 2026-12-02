@@ -5,7 +5,7 @@ import GolemCore
 /// because arguments are visible in `ps`.
 struct Password: GolemCommand {
     static let configuration = CommandConfiguration(
-        abstract: "Set the Owner_Password and turn the Web_Console on.",
+        abstract: "Set the web console password and turn the console on.",
         discussion: "Asks twice on a terminal with echo off; with no terminal, reads one line from stdin."
     )
 

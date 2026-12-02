@@ -23,7 +23,7 @@ let sampleReport = StatusReport(
     stateReset: false
 )
 
-@Suite("Wire protocol and Status_Report JSON")
+@Suite("Wire protocol and status report JSON")
 struct ProtocolTests {
     @Test func statusReportGolden() throws {
         let json = String(decoding: try WireJSON.encoder().encode(sampleReport), as: UTF8.self)
@@ -35,7 +35,7 @@ struct ProtocolTests {
     @Test func remoteAccessGolden() throws {
         var r = sampleReport
         r.remoteAccess = RemoteAccessStatus(on: true, sshReachable: true, webReachable: false,
-                                            reason: "Web_Console is off; set a password with `golem password`",
+                                            reason: "Web console is off; set a password with `golem password`",
                                             webConsoleURL: nil, sshHost: "mac.tailnet.ts.net")
         let data = try WireJSON.encoder().encode(r)
         let obj = try #require(try JSONSerialization.jsonObject(with: data) as? [String: Any])
@@ -43,7 +43,7 @@ struct ProtocolTests {
         let remote = try JSONSerialization.data(withJSONObject: try #require(obj["remote_access"]),
                                                 options: [.sortedKeys, .withoutEscapingSlashes])
         #expect(String(decoding: remote, as: UTF8.self)
-            == #"{"on":true,"reason":"Web_Console is off; set a password with `golem password`","ssh_host":"mac.tailnet.ts.net","ssh_reachable":true,"web_console_url":null,"web_reachable":false}"#)
+            == #"{"on":true,"reason":"Web console is off; set a password with `golem password`","ssh_host":"mac.tailnet.ts.net","ssh_reachable":true,"web_console_url":null,"web_reachable":false}"#)
         #expect(try WireJSON.decode(StatusReport.self, from: data) == r)
 
         r.remoteAccess = RemoteAccessStatus(on: true, sshReachable: true, webReachable: true, reason: nil,

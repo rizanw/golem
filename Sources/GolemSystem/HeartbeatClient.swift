@@ -5,7 +5,7 @@ public protocol HeartbeatCancel: Sendable { func cancel() }
 
 extension URLSessionTask: HeartbeatCancel {}
 
-/// The outcome of one Heartbeat GET.
+/// The outcome of one heartbeat GET.
 public enum HeartbeatOutcome: Equatable, Sendable {
     /// A 2xx reply: the only success.
     case success(Int)
@@ -21,7 +21,7 @@ public enum HeartbeatOutcome: Equatable, Sendable {
     case cancelled
 }
 
-/// Sends one Heartbeat: a GET to the stored URL, nothing else.
+/// Sends one heartbeat: a GET to the stored URL, nothing else.
 public protocol HeartbeatSending: Sendable {
     /// Calls `done` exactly once, on an arbitrary queue.
     func send(_ url: String, timeout: TimeInterval,

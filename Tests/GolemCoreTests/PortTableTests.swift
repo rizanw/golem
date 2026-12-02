@@ -17,8 +17,6 @@ private func udp(_ port: UInt16, so: UInt64 = 0, remote: UInt16 = 0, loopback: B
     RawSocket(soiSo: so, proto: .udp, localPort: port, remotePort: remote, listening: false, loopback: loopback)
 }
 
-// MARK: - Property tests
-
 @Suite("No open port disappears")
 struct PortTablePropertyTests {
     @Test(arguments: propertySeeds)
@@ -61,8 +59,6 @@ struct PortTablePropertyTests {
         }
     }
 }
-
-// MARK: - Examples
 
 @Suite("Port table examples")
 struct PortTableExampleTests {

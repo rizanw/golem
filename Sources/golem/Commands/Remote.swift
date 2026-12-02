@@ -1,9 +1,8 @@
 import ArgumentParser
 import GolemCore
 
-/// `golem remote on|off [--yes]`.
 struct Remote: GolemCommand {
-    static let configuration = CommandConfiguration(abstract: "Turn Remote_Access on or off.")
+    static let configuration = CommandConfiguration(abstract: "Turn remote access on or off.")
 
     @Argument(help: "on or off.")
     var state: Switch

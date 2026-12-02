@@ -8,7 +8,7 @@ public protocol PowerControlling: AnyObject {
     func sleepDisabled() -> Bool
     /// `pmset -a disablesleep`
     func setSleepDisabled(_ on: Bool) throws
-    /// PreventUserIdleSystemSleep
+    /// Takes or releases a `PreventUserIdleSystemSleep` assertion.
     func holdIdleAssertion(_ on: Bool)
     /// `.open`, `.closed`, or `.none` for a Mac with no lid.
     func lidState() -> LidState
@@ -20,10 +20,10 @@ public protocol PowerControlling: AnyObject {
     func setAutorestart(_ on: Bool) throws
     /// `pmset sleepnow`
     func sleepNow() throws
-    /// IOPMSchedulePowerEvent
+    /// `IOPMSchedulePowerEvent`; replaces any wake this adapter scheduled before.
     func scheduleWake(at: Date) throws
     func cancelScheduledWake()
-    /// IOPMAssertionDeclareUserActivity
+    /// `IOPMAssertionDeclareUserActivity`, which wakes the display as if the user had touched the Mac.
     func declareUserActivity()
 }
 
@@ -81,7 +81,7 @@ public final class PowerControl: PowerControlling {
             let r = IOPMAssertionCreateWithName(
                 kIOPMAssertPreventUserIdleSystemSleep as CFString,
                 IOPMAssertionLevel(kIOPMAssertionLevelOn),
-                "Headless_Mode is on" as CFString,
+                "Golem headless mode is on" as CFString,
                 &id)
             if r == kIOReturnSuccess { assertion = id }
         } else if !on, held {

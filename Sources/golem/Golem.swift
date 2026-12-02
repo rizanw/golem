@@ -1,4 +1,4 @@
-// golem: the Owner's terminal command.
+// golem: the owner's terminal command.
 import ArgumentParser
 import Foundation
 import GolemCore
@@ -26,7 +26,7 @@ struct CLIEnv {
     var timeZone: TimeZone
     /// The clock, so the status report's "today" rule can be tested.
     var now: () -> Date = Date.init
-    /// Whether stdin is a terminal the Owner can answer a prompt on.
+    /// Whether stdin is a terminal the owner can answer a prompt on.
     var stdinIsTerminal: Bool = false
     /// Shows `prompt` without a newline and reads one answer line; nil at end of input.
     var ask: (String) -> String? = { _ in nil }
@@ -180,11 +180,11 @@ enum CLI {
         case .error(.command(.passwordTooShort)):
             throw .usage(passwordTooShort)
         case .error(.command(let e)):
-            // Heartbeat off and the URL refusals exit 1; the reason never quotes the entered text.
+            // "Heartbeat off" and the URL refusals exit 1; the reason never quotes the entered text.
             // Missing hardware prints its sentence, never the raw value.
             throw .failed(e.heartbeatMessage ?? e.hardwareMessage ?? e.rawValue)
         case .error(.notAuthorised):
-            throw .failed("not authorised: only the Owner may control Golem")
+            throw .failed("not authorised: only the owner may control Golem")
         case .error(.confirmationRequired(let warning)):
             throw .confirmationNeeded(warning)
         case .error(.system(let m)):
@@ -197,7 +197,7 @@ enum CLI {
     }
 
     /// Runs a command and prints `summary` plus anything the daemon left unchanged.
-    /// `yes` confirms a sleep warning up front; without it the Owner is asked when they can be.
+    /// `yes` confirms a sleep warning up front; without it the owner is asked when they can be.
     static func command(_ c: Command, summary: String, yes: Bool = false, env: CLIEnv) throws(CLIFailure) {
         let report = try Confirm.send(c, yes: yes, env: env)
         env.out(summary)

@@ -14,8 +14,6 @@ private let pythonInFramework =
     "/Library/Frameworks/Python.framework/Versions/3.12/Resources/Python.app/Contents/MacOS/Python"
 private let preBootSafari = "/System/Volumes/Preboot/Cryptexes/App/System/Applications/Safari.app"
 
-// MARK: - Property tests
-
 private let pathPool: [String?] = [
     nil,
     "/Applications/Safari.app/Contents/MacOS/Safari",
@@ -63,7 +61,7 @@ private func chainLabels(_ p: RawProcess, _ byPid: [Int32: RawProcess], _ labels
     return out
 }
 
-@Suite("Only a shared app or service joins Processes")
+@Suite("Only a shared app or service joins processes")
 struct ProcessGroupingPropertyTests {
     @Test(arguments: propertySeeds)
     func onlySharedAppOrServiceJoins(seed: UInt64) {
@@ -108,8 +106,6 @@ struct ProcessGroupingPropertyTests {
         }
     }
 }
-
-// MARK: - Examples
 
 @Suite("Grouping and system rule examples")
 struct ProcessGroupingExampleTests {

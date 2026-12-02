@@ -39,7 +39,7 @@ public enum LaunchdText {
 /// The real catalogue: runs `/bin/launchctl print` per domain, at most every `rereadAfter`.
 public final class LaunchdCatalog: LaunchdCataloging, @unchecked Sendable {
     public static let rereadAfter: TimeInterval = 5
-    /// For the whole read, every domain together.
+    /// Seconds allowed for one whole read, all domains together.
     public static let timeLimit: TimeInterval = 0.5
     /// Login users; `_role` accounts and `nobody` (uid -2) are covered by the system domain.
     public static let loginUsers: ClosedRange<UInt32> = 501...UInt32(Int32.max)
@@ -79,7 +79,8 @@ public final class LaunchdCatalog: LaunchdCataloging, @unchecked Sendable {
                 byDomain[d] = LaunchdText.runningServices(text)
             }
         }
-        // Domains of users with no Processes left are dropped; system wins over user domains.
+        // Domains of users with no processes left are dropped. Merging in reverse order lets the
+        // system domain win when a pid appears in more than one domain.
         merged = [:]
         for d in domains.reversed() {
             for (pid, label) in byDomain[d] ?? [:] { merged[pid] = label }

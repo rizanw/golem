@@ -410,8 +410,8 @@ struct WebServerTests {
         #expect(band.contains(#"id="state-line""#) && band.contains(#"id="led""#) && band.contains(#"id="glance""#))
         let settings = try Self.element(html, #"<section id="settings-view""#, tag: "section")
         for id in Self.settingIds {
-            #expect(!band.contains(#"id="\#(id)""#), "\(id) is in the Status_Band")
-            #expect(settings.contains(#"id="\#(id)""#), "\(id) is not in the Settings_View")
+            #expect(!band.contains(#"id="\#(id)""#), "\(id) is in the status band")
+            #expect(settings.contains(#"id="\#(id)""#), "\(id) is not in the settings view")
             #expect(html.components(separatedBy: #"id="\#(id)""#).count == 2, "\(id) is not unique")
         }
         #expect(!band.contains("<input") && !band.contains("<button") && !band.contains("<form"))
@@ -467,7 +467,7 @@ struct WebServerTests {
         let html = String(decoding: try RawHTTP.request(rig.port, "GET", "/").body, as: UTF8.self)
         let settings = try Self.element(html, #"<section id="settings-view""#, tag: "section")
         for id in Self.settingIds + ["mode-error", "remote-error", "heartbeat-error", "threshold-error"] {
-            #expect(settings.contains(#"id="\#(id)""#), "\(id) is not in the Settings_View")
+            #expect(settings.contains(#"id="\#(id)""#), "\(id) is not in the settings view")
         }
         let dialog = try #require(html.range(of: #"<dialog class="slab dialog" id="confirm-dialog""#))
         #expect(html.components(separatedBy: #"id="confirm-dialog""#).count == 2)
@@ -488,7 +488,7 @@ struct WebServerTests {
         // Each dot-separated part of an address moves whole and wraps inside only when wider than the line.
         #expect(html.contains(".addr-part { display: inline-block; max-width: 100%; overflow-wrap: anywhere; }"))
         #expect(html.contains(#"code.append(el("span", "addr-part", part));"#))
-        // On a phone the hidden Heartbeat actions leave no empty line.
+        // On a phone the hidden heartbeat actions leave no empty line.
         #expect(html.contains("@media (max-width: 30rem) { .hb-actions.is-off { display: none; } }"))
     }
 

@@ -25,7 +25,7 @@ public struct TailscaleFacts: Equatable, Sendable {
     /// nil when the serve status could not be read.
     public var serve: Serve?
     /// The first `status` or `serve status` read that failed or timed out; nil when both answered.
-    /// It does not change `missingItems`; the Controller and the service check it first.
+    /// It does not change `missingItems`; the daemon's controller and remote access service check it first.
     public var readFailure: String?
 
     public init(installed: Bool, backend: Backend?, dnsName: String?, serve: Serve?, readFailure: String? = nil) {
@@ -43,7 +43,7 @@ public enum RemoteGap: String, Codable, CaseIterable, Equatable, Sendable {
     case notSignedIn = "not_signed_in"
     case notConnected = "not_connected"
 
-    /// The one copy of each hint; every step works over SSH.
+    /// The owner's next step for this gap. Every step can be done over SSH.
     public var nextStep: String {
         switch self {
         case .tailscaleNotInstalled:
@@ -80,8 +80,8 @@ public struct RemoteAccessStatus: Equatable, Sendable {
 public enum RemoteReason {
     public static let serveUnreadable = "could not read Tailscale serve status"
     public static let serveForeign = "port 443 on this Mac's tailnet name already serves something else"
-    public static let noOwnerPassword = "Web_Console is off; set a password with `golem password`"
-    public static let serveNotPublished = "Web_Console address is not published yet; retrying"
+    public static let noOwnerPassword = "Web console is off; set a password with `golem password`"
+    public static let serveNotPublished = "Web console address is not published yet; retrying"
 }
 
 /// The items that keep remote access from working, in `RemoteGap` case order.
@@ -124,7 +124,7 @@ public func remoteStatus(on: Bool, facts: TailscaleFacts, webConsoleEnabled: Boo
                               reason: reason, webConsoleURL: url, sshHost: host)
 }
 
-/// One step the daemon takes to bring the Tunnel in line with the setting.
+/// One step the daemon takes to bring the pf anchor and Tailscale serve in line with the remote access setting.
 public enum TunnelStep: Equatable, Sendable {
     /// Load `pfRules(open:)` into the Golem pf anchor.
     case loadRules(open: Bool)
@@ -134,7 +134,7 @@ public enum TunnelStep: Equatable, Sendable {
     case closeServe
 }
 
-/// The steps that make the Tunnel match `desired`. Rules are always loaded,
+/// The steps that make the pf anchor and Tailscale serve match `desired`. Rules are always loaded,
 /// whatever the missing items, so a later Tailscale install starts closed. A `.foreign` or nil serve is
 /// never touched.
 public func remotePlan(desired: Bool, facts: TailscaleFacts, webConsoleEnabled: Bool) -> [TunnelStep] {

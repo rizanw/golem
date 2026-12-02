@@ -1,9 +1,8 @@
 import ArgumentParser
 import GolemCore
 
-/// `golem off [--yes]`.
 struct Off: GolemCommand {
-    static let configuration = CommandConfiguration(abstract: "Turn Headless_Mode off.")
+    static let configuration = CommandConfiguration(abstract: "Turn headless mode off.")
 
     @Flag(name: .long, help: "Confirm the sleep warning without being asked.")
     var yes = false

@@ -50,7 +50,7 @@ final class Agent: @unchecked Sendable {
     let info: () -> AgentInfo
     let log: (String) -> Void
 
-    // Owned by `queue`.
+    // Read and written only on `queue`.
     private var request: IPCClient?
     private var subscription: IPCClient?
     private var stopped = false

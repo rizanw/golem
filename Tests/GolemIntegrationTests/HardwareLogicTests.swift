@@ -60,14 +60,14 @@ private func report(hardware: String, applied: [String: Bool], mode: Bool = true
 
 private let allApplied = ["display": true, "input": true, "mic": true]
 
-@Suite("Web_Console hardware logic")
+@Suite("Web console hardware logic")
 struct HardwareLogicTests {
     @Test("battery shows unless absent", arguments: [(present, true), (absent, false), (unknown, true), (missing, true)])
     func battery(_ h: String, _ shown: Bool) throws {
         #expect(try HardwareLogic().eval("hasBattery(\(h))", as: Bool.self) == shown)
     }
 
-    @Test("Mode_Note drops the lid only when the lid is absent",
+    @Test("the mode note leaves out the lid only when the Mac has none",
           arguments: [(present, "Keeps the Mac awake with the lid closed."), (absent, "Keeps the Mac awake."),
                       (unknown, "Keeps the Mac awake with the lid closed."),
                       (missing, "Keeps the Mac awake with the lid closed.")])
@@ -75,14 +75,14 @@ struct HardwareLogicTests {
         #expect(try HardwareLogic().eval("modeNote(\(h))", as: String.self) == note)
     }
 
-    @Test("Protections hide only for an absent device",
+    @Test("a protection hides only when its device is absent",
           arguments: [(present, ["display", "input", "mic"]), (absent, []), (unknown, ["display", "input", "mic"]),
                       (missing, ["display", "input", "mic"])])
     func protections(_ h: String, _ keys: [String]) throws {
         #expect(try HardwareLogic().eval("shownProtections(\(h)).map(p => p.key)", as: [String].self) == keys)
     }
 
-    @Test("each Protection follows its own device")
+    @Test("each protection follows its own device")
     func perDevice() throws {
         let js = try HardwareLogic()
         let mixed = "{battery:true,lid:true,built_in_display:false,built_in_input:null,built_in_mic:true}"
@@ -91,7 +91,7 @@ struct HardwareLogicTests {
         #expect(try js.eval("shownProtections(\(noMic)).map(p => p.key)", as: [String].self) == ["display", "input"])
     }
 
-    @Test("state line reads as today with present, unknown or missing hardware", arguments: [present, unknown, missing])
+    @Test("the state line is unchanged when hardware is present, unknown or missing", arguments: [present, unknown, missing])
     func stateToday(_ h: String) throws {
         let js = try HardwareLogic()
         #expect(try js.eval("stateLine(\(report(hardware: h, applied: allApplied)))", as: String.self)
@@ -106,14 +106,14 @@ struct HardwareLogicTests {
                 == "<strong>Sleeps normally</strong> · Headless Mode is off")
     }
 
-    @Test("state line counts only the shown Protections")
+    @Test("the state line counts only the protections shown")
     func stateCountsShown() throws {
         let js = try HardwareLogic()
         // A desktop with no built-in display or input: the mic alone applied reads "all".
         let desktop = "{battery:false,lid:false,built_in_display:false,built_in_input:false,built_in_mic:true}"
         #expect(try js.eval("stateLine(\(report(hardware: desktop, applied: ["mic": true])))", as: String.self)
                 == "<strong>Held awake</strong> · all Protections applied")
-        // A stale applied flag on a hidden Protection is not counted.
+        // A stale applied flag on a hidden protection is not counted.
         #expect(try js.eval("stateLine(\(report(hardware: desktop, applied: ["display": true, "mic": false])))",
                             as: String.self) == "<strong>Held awake</strong> · 0 of 1 Protections applied")
         let twoShown = "{battery:true,lid:true,built_in_display:false,built_in_input:true,built_in_mic:true}"
@@ -123,7 +123,7 @@ struct HardwareLogicTests {
                 == "<strong>Held awake</strong> · 1 Protections applied")
     }
 
-    @Test("state line leaves the Protections clause out when none is shown")
+    @Test("the state line leaves out the protections clause when none is shown")
     func stateNoneShown() throws {
         let js = try HardwareLogic()
         #expect(try js.eval("stateLine(\(report(hardware: absent, applied: allApplied)))", as: String.self)

@@ -20,7 +20,7 @@ public struct LedgerRelease: Equatable, Sendable {
     public let ledger: [LedgerEntry]
 }
 
-/// Off→on (and restart with mode on): record each setting about to be changed, only when no entry exists,
+/// When headless mode turns on, or the daemon restarts with it on: record each setting about to be changed, only when no entry exists,
 /// so a restart never overwrites the original value.
 public func ledgerEngage(
     _ ledger: [LedgerEntry],
@@ -35,7 +35,7 @@ public func ledgerEngage(
     return result
 }
 
-/// On→off and uninstall: restore each entry only when the current value still equals `applied`,
+/// When headless mode turns off or Golem is uninstalled: restore each entry only when the current value still equals `applied`,
 /// report the others, and delete every entry either way.
 public func ledgerRelease(_ ledger: [LedgerEntry], current: [String: String]) -> LedgerRelease {
     var restore: [String: String] = [:]

@@ -5,9 +5,9 @@ import GolemSystem
 @testable import golemd
 @testable import golem
 
-/// The Owner's whole path through a real Daemon (fake power settings): set the password
+/// The owner's whole path through a real daemon (fake power settings): set the password
 /// with the CLI, sign in and control over HTTP, then lose the session.
-@Suite("Daemon, CLI and Web_Console end to end", .serialized)
+@Suite("Daemon, CLI and web console end to end", .serialized)
 struct EndToEndTests {
     private final class Rig {
         let dir = FileManager.default.temporaryDirectory.appendingPathComponent("e2e-\(UUID().uuidString)")

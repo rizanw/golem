@@ -28,7 +28,7 @@ private func tempFile(_ contents: Data) throws -> String {
     return path
 }
 
-@Suite("Readiness_Check command and probes", .serialized)
+@Suite("Readiness check command and probes", .serialized)
 struct CheckTests {
     // MARK: golem check
 
@@ -41,7 +41,7 @@ struct CheckTests {
         [met]    Agent running
         [met]    Input Monitoring granted
         [met]    Supported platform
-        [met]    Automatic login user is the Owner
+        [met]    Automatic login user is the owner
 
         Warnings:
           ! \(Readiness.cannotRecoverWarning)
@@ -61,15 +61,15 @@ struct CheckTests {
                  Run `sudo golem install` to load the daemon (xyz.rzndwb.golem.daemon).
                  Needs: Remote Login (SSH) only
         [unmet]  Agent running
-                 Log in as the Owner so launchd starts the agent (xyz.rzndwb.golem.agent).
+                 Log in as the owner so launchd starts the agent (xyz.rzndwb.golem.agent).
                  Needs: Remote Login (SSH) only
         [unmet]  Input Monitoring granted
                  Allow GolemAgent in System Settings > Privacy & Security > Input Monitoring.
                  Needs: Screen Sharing or an external display
         [cannot] Supported platform
                  Cannot be met on this Mac: \(reason)
-        [unmet]  Automatic login user is the Owner
-                 Set automatic login to the Owner: `sudo sysadminctl -autologin set -userName <owner>`.
+        [unmet]  Automatic login user is the owner
+                 Set automatic login to the owner: `sudo sysadminctl -autologin set -userName <owner>`.
                  Needs: Remote Login (SSH) only
 
         Warnings:

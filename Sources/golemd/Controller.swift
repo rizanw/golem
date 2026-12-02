@@ -14,7 +14,7 @@ enum SystemEvent: Equatable, Sendable {
     case powerSourceChanged, didWake, tick, agentConnected
 }
 
-/// Where the Controller pushes the desired Protections; the IPC server's subscribe connections.
+/// Where the controller pushes the desired protections: the IPC server's subscribe connections.
 protocol AgentPushing: AnyObject {
     func push(_ d: Desired)
     /// True while at least one agent subscribe connection is open.
@@ -28,7 +28,7 @@ enum Setting {
 }
 
 /// The daemon's single serial path: every command and system event passes through here.
-/// Not thread-safe by design; the caller runs it on one queue.
+/// Not thread-safe; the caller runs it on one serial queue.
 final class Controller: @unchecked Sendable {
     let store: StateStoring
     let power: PowerControlling
@@ -41,13 +41,13 @@ final class Controller: @unchecked Sendable {
     /// Battery health, CPU, memory and temperature for `status`; nil leaves those fields null.
     let stats: SystemStatsProviding?
     let log: (String) -> Void
-    /// The Controller's serial queue; PBKDF2 work hops back here before touching state.
+    /// The controller's serial queue; PBKDF2 work hops back here before touching state.
     let queue: DispatchQueue
     /// PBKDF2 rounds for a new owner password record; tests lower it.
     var passwordRounds = OwnerPassword.defaultRounds
     /// The Bonjour host name for the web console address; nil when the system has none.
     var localHostName: () -> String? = Controller.systemLocalHostName
-    /// Called on `queue` after a new owner password record is saved; the WebServer clears its sessions
+    /// Called on `queue` after a new owner password record is saved; the web server clears its sessions
     /// and starts if stopped. A throw (e.g. port in use) is reported in the reply's `error`.
     var onPasswordChanged: ((PasswordRecord) throws -> Void)?
 
@@ -59,7 +59,7 @@ final class Controller: @unchecked Sendable {
     private(set) var agentStates: [Protection: AppliedState] = [:]
     /// The closing status of the last remote access run, shown by `statusReport()`.
     var remoteStatus: RemoteAccessStatus = .off
-    /// Set by the Daemon: the reconcile service, and whether the web console listens (read on `queue`).
+    /// Set by `Daemon`: the reconcile service, and whether the web console listens (read on `queue`).
     var remote: RemoteAccessService?
     var webConsoleEnabled: () -> Bool = { false }
     /// The saved heartbeat URL; nil when off, or when `heartbeat.json` was unreadable at start.
@@ -70,12 +70,12 @@ final class Controller: @unchecked Sendable {
     private(set) var heartbeatGeneration = 0
     /// The last 2xx to a scheduled or test send of the current generation.
     private(set) var heartbeatLastSuccess: Date?
-    /// Called on `queue` after each accepted set or clear, identical re-sets included; the Daemon wires it to
-    /// `HeartbeatService.configure` so a Heartbeat goes out at once.
+    /// Called on `queue` after each accepted set or clear, identical re-sets included; `Daemon` wires it to
+    /// `HeartbeatService.configure` so a heartbeat goes out at once.
     var onHeartbeatChanged: ((String?, Int) -> Void)?
-    /// Set by the Daemon: the heartbeat sender that runs test sends.
+    /// Set by `Daemon`: the heartbeat sender that runs test sends.
     var heartbeat: HeartbeatService?
-    /// Settings left alone on the last on→off because they were changed by hand.
+    /// Settings left alone when headless mode last turned off, because they had been changed by hand.
     private(set) var lastChangedByHand: [String] = []
 
     init(store: StateStoring, power: PowerControlling, source: PowerSourcing, agent: AgentPushing? = nil,
@@ -99,14 +99,14 @@ final class Controller: @unchecked Sendable {
         } catch {
             // Never log the content or the error text, which may quote it.
             self.heartbeatUnreadable = true
-            log("Heartbeat setting unreadable; Heartbeat is off")
+            log("heartbeat setting unreadable; heartbeat is off")
         }
     }
 
     // MARK: Requests
 
     func handle(_ request: Request, peer: PeerIdentity) -> Response {
-        // Every request, the agent's included, comes from root or the Owner.
+        // Every request, the agent's included, comes from root or the owner.
         guard isAuthorised(peer) else { return .error(.notAuthorised) }
         switch request {
         case .status:
@@ -128,7 +128,7 @@ final class Controller: @unchecked Sendable {
             // The new `Desired` is pushed in the same pass, before the reply.
             var next = state
             next.deviceSnapshots[p] = s
-            // Nothing new (e.g. Input's nil snapshot re-sent while its engage keeps failing): no save, no push.
+            // Nothing new (e.g. the input protection's nil snapshot re-sent while its engage keeps failing): no save, no push.
             // Pushing an unchanged `Desired` would make the agent capture and send it again, in a loop.
             guard next != state else { return .ok(statusReport()) }
             do {
@@ -174,7 +174,7 @@ final class Controller: @unchecked Sendable {
             do {
                 try store.saveHeartbeat(next)
             } catch {
-                return .error(.system("could not save the Heartbeat setting"))
+                return .error(.system("could not save the heartbeat setting"))
             }
             heartbeatURL = next
             heartbeatUnreadable = false
@@ -185,13 +185,13 @@ final class Controller: @unchecked Sendable {
         return .ok(statusReport())
     }
 
-    /// Sends one test Heartbeat outside the schedule. With no URL it refuses at once with `heartbeatOff`.
+    /// Sends one test heartbeat outside the schedule. With no URL it refuses at once with `heartbeatOff`.
     /// `reply` is called once, on `queue`, with `.heartbeatTest`; a 2xx also reaches `heartbeatSucceeded`
     /// through the service's `onSuccess`, like a scheduled send.
     func handleHeartbeatTest(peer: PeerIdentity, reply: @escaping (Response) -> Void) {
         guard isAuthorised(peer) else { return reply(.error(.notAuthorised)) }
         guard heartbeatURL != nil else { return reply(.error(.command(.heartbeatOff))) }
-        guard let heartbeat else { return reply(.error(.system("Heartbeat is not ready"))) }
+        guard let heartbeat else { return reply(.error(.system("heartbeat is not ready"))) }
         // Called only on `queue`, like everything else the Controller touches.
         nonisolated(unsafe) let reply = reply
         heartbeat.test { [queue] result in
@@ -205,14 +205,14 @@ final class Controller: @unchecked Sendable {
         return .heartbeatSettings(url: heartbeatURL)
     }
 
-    /// A 2xx from HeartbeatService, hopped onto `queue`. Only the current generation counts, so a late reply
+    /// A 2xx from `HeartbeatService`, hopped onto `queue`. Only the current generation counts, so a late reply
     /// for an older URL is dropped here as well as in the service.
     func heartbeatSucceeded(at: Date, generation: Int) {
         guard generation == heartbeatGeneration, heartbeatURL != nil else { return }
         heartbeatLastSuccess = at
     }
 
-    /// The status report's Heartbeat row: the masked host, never the URL.
+    /// The status report's heartbeat row: the masked host, never the URL.
     var heartbeatStatus: HeartbeatStatus {
         guard let url = heartbeatURL else { return .off }
         return HeartbeatStatus(on: true, host: HeartbeatURL.mask(url), lastSuccessAt: heartbeatLastSuccess)
@@ -258,8 +258,8 @@ final class Controller: @unchecked Sendable {
     /// - off → on: probes off-queue. A failed read turns it on with the failure as the reason (the tick
     ///   retries); missing items refuse it and leave it off; otherwise it turns on and replies once the
     ///   service's run has finished.
-    /// - on → off: needs `confirm`; replies off before the run that closes the Tunnel, so a reply sent
-    ///   through the Tunnel gets out first.
+    /// - on → off: needs `confirm`; replies before the run that closes remote access, so a reply sent
+    ///   over Tailscale gets out first.
     /// - off → off and on → on: the current status, no probe and no run.
     func handleRemoteAccess(on: Bool, confirm: Bool, peer: PeerIdentity, reply: @escaping (Response) -> Void) {
         guard isAuthorised(peer) else { return reply(.error(.notAuthorised)) }
@@ -274,7 +274,7 @@ final class Controller: @unchecked Sendable {
             return
         }
 
-        guard let remote else { return reply(.error(.system("Remote_Access is not available"))) }
+        guard let remote else { return reply(.error(.system("remote access is not available"))) }
         // Called only on `queue`, like everything else the Controller touches.
         nonisolated(unsafe) let reply = reply
         remote.probe { facts in
@@ -338,7 +338,7 @@ final class Controller: @unchecked Sendable {
 
     // MARK: Command path
 
-    /// transition → ledger → persist → power policy → push → reply.
+    /// Runs a state-changing command in order: transition, ledger, persist, power policy, push, reply.
     private func run(_ c: Command, confirm: Bool) -> Response {
         let prevState = state
         let prevLedger = ledger
@@ -392,7 +392,7 @@ final class Controller: @unchecked Sendable {
         do {
             try applyPowerPolicy(from: prevState, to: next, restore: restore)
         } catch {
-            // Roll back: previous state and ledger saved again, previous power policy and Protections back.
+            // Roll back: previous state and ledger saved again, previous power policy and protections back.
             try? persist(prevState, prevLedger)
             state = prevState
             ledger = prevLedger
@@ -405,7 +405,7 @@ final class Controller: @unchecked Sendable {
         }
 
         if !changedByHand.isEmpty {
-            log("left unchanged (changed by hand while Headless_Mode was on): \(changedByHand.joined(separator: ", "))")
+            log("left unchanged (changed by hand while headless mode was on): \(changedByHand.joined(separator: ", "))")
         }
         lastChangedByHand = changedByHand
         stateReset = false
@@ -440,7 +440,7 @@ final class Controller: @unchecked Sendable {
     }
 
     /// Mode on: `SleepDisabled` set and the idle assertion held (lid state is not consulted).
-    /// On→off: ledger values written back and the assertion released.
+    /// Turning off: ledger values written back and the assertion released.
     /// Mode off and staying off: nothing is touched. No sleep timer is ever written.
     private func applyPowerPolicy(from prev: State, to next: State, restore: [String: String]) throws {
         switch (prev.headlessMode, next.headlessMode) {
@@ -487,7 +487,7 @@ final class Controller: @unchecked Sendable {
 
     // MARK: Start-up
 
-    /// Headless mode, the Protections, the threshold and the record are taken as stored.
+    /// Headless mode, the protections, the threshold and the record are taken as stored.
     /// With mode on the policy is applied again; a missing ledger entry is added, an existing one is kept.
     /// With mode off nothing is touched.
     func start() {
@@ -528,7 +528,7 @@ final class Controller: @unchecked Sendable {
 
     // MARK: Status
 
-    /// The status report. An active Protection is `applied: false` with a reason
+    /// The status report. An active protection is `applied: false` with a reason
     /// while no agent is connected; `state_reset` is an in-memory flag.
     func statusReport() -> StatusReport {
         let sys = stats?.sample() ?? SystemSample(

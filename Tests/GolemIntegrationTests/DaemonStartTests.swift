@@ -46,7 +46,7 @@ private final class DaemonRig {
         try queue.sync { try daemon.start() }
     }
 
-    /// Lets every hop between the Controller and Heartbeat queues land.
+    /// Lets every hop between the controller and heartbeat queues land.
     func settle() {
         for _ in 0..<3 {
             hbQueue.sync {}

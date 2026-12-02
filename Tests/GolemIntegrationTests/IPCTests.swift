@@ -165,7 +165,7 @@ struct IPCResponsivenessTests {
     }
 }
 
-@Suite("IPC Remote_Access replies", .serialized)
+@Suite("IPC remote access replies", .serialized)
 struct IPCRemoteAccessTests {
     /// A blocked turn-on answers over the socket with `remote_access_blocked`.
     @Test func blockedTurnOnRepliesOverTheSocket() throws {

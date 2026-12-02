@@ -62,7 +62,7 @@ public enum AtomicFile {
                 }
             }
             guard fchmod(fd, mode) == 0 else { throw posixError("fchmod", tmp) }
-            // F FULLFSYNC flushes the drive cache on macOS; fall back to fsync where unsupported.
+            // On macOS plain fsync does not flush the drive's write cache; `F_FULLFSYNC` does. Fall back to fsync where it is unsupported.
             if fcntl(fd, F_FULLFSYNC) != 0, fsync(fd) != 0 { throw posixError("fsync", tmp) }
         }
         guard rename(tmp.path, url.path) == 0 else { throw posixError("rename", url) }

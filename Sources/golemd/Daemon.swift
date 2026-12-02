@@ -2,8 +2,8 @@ import Foundation
 import GolemCore
 import GolemSystem
 
-/// Wires the Controller to the socket server, power-source and wake notifications and the 30-second tick.
-/// Everything runs on `queue`, the Controller's serial queue.
+/// Wires the controller to the socket server, power-source and wake notifications and the 30-second tick.
+/// Everything runs on `queue`, the controller's serial queue.
 final class Daemon: @unchecked Sendable {
     static let tickInterval: TimeInterval = 30
 
@@ -40,7 +40,7 @@ final class Daemon: @unchecked Sendable {
         controller = Controller(store: store, power: power, source: source, agent: server, queue: queue,
                                 now: now, externalDisplay: externalDisplay, stats: stats, log: log)
         server.controller = controller
-        // The lists are read on the sampler's own queue, never the Controller's.
+        // The lists are read on the sampler's own queue, never the controller's.
         let sampler = sampler ?? ActivitySampler(reader: ProcessReader(), catalog: LaunchdCatalog())
         self.sampler = sampler
         web = WebServer(controller: controller, sampler: sampler, queue: queue, clock: now, port: webPort, log: log)
@@ -94,7 +94,7 @@ final class Daemon: @unchecked Sendable {
         source.observe { [unowned self] in
             q.async { self.controller.systemEvent(.powerSourceChanged) }
         }
-        // A Heartbeat goes out at once at start when a URL is saved.
+        // When a URL is saved, a heartbeat goes out at once at start.
         heartbeat.configure(url: controller.heartbeatURL, generation: controller.heartbeatGeneration)
         wake.observeWake(on: queue) { [weak self] in
             self?.controller.systemEvent(.didWake)

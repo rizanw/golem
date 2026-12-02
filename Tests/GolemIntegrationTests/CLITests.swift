@@ -88,7 +88,7 @@ private func runPassword(path: String, secrets: [String]? = nil, stdin: String? 
 private let notRunning = "Golem is not running.\nRun `golem check` to see what is missing."
 private let missingSocket = "/tmp/hm-cli-missing-\(UUID().uuidString.prefix(8)).sock"
 
-@Suite("Command_Line_Tool", .serialized)
+@Suite("CLI", .serialized)
 struct CLITests {
     // MARK: status
 
@@ -194,10 +194,10 @@ struct CLITests {
          "off — pfctl timed out"),
         (RemoteAccessStatus(on: true, sshReachable: true, webReachable: true, reason: nil,
                             webConsoleURL: "https://mac.example.ts.net/", sshHost: "mac.example.ts.net"),
-         "on — SSH mac.example.ts.net, Web_Console https://mac.example.ts.net/"),
+         "on — SSH mac.example.ts.net, web console https://mac.example.ts.net/"),
         (RemoteAccessStatus(on: true, sshReachable: true, webReachable: false, reason: RemoteReason.noOwnerPassword,
                             webConsoleURL: nil, sshHost: "mac.example.ts.net"),
-         "on — SSH mac.example.ts.net; Web_Console not reachable: \(RemoteReason.noOwnerPassword)"),
+         "on — SSH mac.example.ts.net; web console not reachable: \(RemoteReason.noOwnerPassword)"),
         (RemoteAccessStatus(on: true, sshReachable: false, webReachable: false, reason: RemoteGap.notConnected.nextStep,
                             webConsoleURL: nil, sshHost: nil),
          "on — not reachable: \(RemoteGap.notConnected.nextStep)"),
@@ -216,7 +216,7 @@ struct CLITests {
         let rig = try CLIRig()
         try #require(rig.run("remote", "on").code == 0)
         let lines = rig.run("status").out.split(separator: "\n").map(String.init)
-        #expect(lines.first { $0.hasPrefix("Remote access:") } == "Remote access:         on — SSH mac.example.ts.net, Web_Console https://mac.example.ts.net/")
+        #expect(lines.first { $0.hasPrefix("Remote access:") } == "Remote access:         on — SSH mac.example.ts.net, web console https://mac.example.ts.net/")
     }
 
     // MARK: commands
@@ -376,7 +376,7 @@ struct CLITests {
         let r = rig.run("on")
         #expect(r.code == 1)
         #expect(r.out == "")
-        #expect(r.err == "not authorised: only the Owner may control Golem")
+        #expect(r.err == "not authorised: only the owner may control Golem")
         #expect(rig.run("status").code == 1)
     }
 
@@ -491,7 +491,7 @@ struct CLITests {
 
     // MARK: sleep warning
 
-    /// Headless Mode turned on through the CLI with the lid closed, so `off` would put the Mac to sleep.
+    /// Headless mode turned on through the CLI with the lid closed, so `off` would put the Mac to sleep.
     private func riskyRig() throws -> CLIRig {
         let rig = try CLIRig(lid: .closed)
         try #require(rig.run("on").code == 0)
@@ -621,7 +621,7 @@ struct CLITests {
         let other = try CLIRig(owner: me + 1)
         let u = runPassword(path: other.path, stdin: goodPassword).result
         #expect(u.code == 1)
-        #expect(u.err == "not authorised: only the Owner may control Golem")
+        #expect(u.err == "not authorised: only the owner may control Golem")
     }
 
     @Test func daemonPasswordTooShortPrintsTheSameLine() throws {
@@ -649,7 +649,7 @@ struct CLITests {
     }
 }
 
-@Suite("Status text for Protections")
+@Suite("Status text for protections")
 struct StatusProtectionTextTests {
     /// An applied protection keeps its reason visible, so a partial lock is not shown as a full one.
     @Test func appliedReasonIsShown() {
@@ -664,7 +664,7 @@ struct StatusProtectionTextTests {
 }
 
 /// `golem heartbeat …` and the status report's Heartbeat line.
-@Suite("Command_Line_Tool: heartbeat", .serialized)
+@Suite("CLI: heartbeat", .serialized)
 struct HeartbeatCLITests {
     /// A URL with user info, a secret path and a query: none of it may reach `golem status`.
     static let secretURL = "https://user:pw@hc-ping.com/0f3c-secret-uuid?token=abc"
@@ -726,7 +726,7 @@ struct HeartbeatCLITests {
         let set = run(rig, "heartbeat", "set", Self.secretURL)
         #expect(set.code == 1)
         #expect(set.out == "")
-        #expect(set.err == "could not save the Heartbeat setting")
+        #expect(set.err == "could not save the heartbeat setting")
     }
 
     @Test func clearSaveFailureExitsOne() throws {
@@ -735,7 +735,7 @@ struct HeartbeatCLITests {
         rig.store.failSaveHeartbeat = NSError(domain: "disk", code: 28)
         let clear = run(rig, "heartbeat", "clear")
         #expect(clear.code == 1)
-        #expect(clear.err == "could not save the Heartbeat setting")
+        #expect(clear.err == "could not save the heartbeat setting")
     }
 
     @Test(arguments: [
@@ -775,7 +775,7 @@ struct HeartbeatCLITests {
         }
         let r = run(rig, "heartbeat", "test")
         #expect(r.code == 1)
-        #expect(r.err == "the Heartbeat_URL changed or was cleared; test abandoned")
+        #expect(r.err == "the heartbeat URL changed or was cleared; test abandoned")
     }
 
     @Test func testWhenOffExitsOne() throws {

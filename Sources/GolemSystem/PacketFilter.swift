@@ -6,7 +6,7 @@ import GolemCore
 public protocol PacketFiltering: Sendable {
     /// `pfctl -a com.apple/250.Golem -f -`, the rules on stdin; replaces the anchor's rules.
     func load(_ rules: String) throws
-    /// `pfctl -E`: enables pf and adds a reference, which is not kept.
+    /// `pfctl -E`: enables pf. The reference token it hands back is not kept, so pf stays enabled.
     func enable() throws
     /// `pfctl -s info`: true when its first line reads `Status: Enabled`.
     func isEnabled() throws -> Bool

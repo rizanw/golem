@@ -40,7 +40,7 @@ struct ReadinessTests {
             }
             // FileVault on/off changes only warnings.
             #expect(readiness(with(f, fileVault: !f.fileVault)).items == r.items)
-            // Automatic login off vs on for the Owner changes only warnings.
+            // Automatic login off vs on for the owner changes only warnings.
             if f.ownerUID != nil && (f.autoLoginUID == nil || f.autoLoginUID == f.ownerUID) {
                 let toggled: UInt32? = f.autoLoginUID == nil ? f.ownerUID : nil
                 #expect(readiness(with(f, autoLoginUID: .some(toggled))).items == r.items)
@@ -52,7 +52,7 @@ struct ReadinessTests {
         let r = readiness(ready)
         #expect(r.items.allSatisfy { $0.state == .met })
         #expect(r.items.map(\.name) == ["Daemon running", "Agent running", "Input Monitoring granted",
-                                        "Supported platform", "Automatic login user is the Owner"])
+                                        "Supported platform", "Automatic login user is the owner"])
         #expect(r.warnings == [Readiness.diskReadableWarning])
         #expect(readinessExitCode(r.items) == 0)
     }

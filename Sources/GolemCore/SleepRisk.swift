@@ -25,7 +25,7 @@ public func wouldSleep(_ i: SleepRiskInput) -> Bool {
 }
 
 public let sleepWarning =
-    "Turning Headless Mode off with the lid closed will put this Mac to sleep, and you will not be able to reach it until it wakes."
+    "Turning headless mode off with the lid closed will put this Mac to sleep, and you will not be able to reach it until it wakes."
 
 /// A command that turns headless mode off must be confirmed when the Mac would sleep.
 public func needsConfirmation(_ c: Command, risk: SleepRiskInput, confirm: Bool) -> Bool {

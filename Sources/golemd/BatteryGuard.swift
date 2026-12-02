@@ -2,8 +2,8 @@ import Foundation
 import GolemCore
 import GolemSystem
 
-/// Battery guard in the daemon: decides with the pure `guardDecision`,
-/// records the episode, and carries out the sleep sequence.
+/// The daemon side of the battery guard: `guardDecision` decides, this records the episode
+/// and carries out the sleep sequence.
 extension Controller {
     /// The fixed fallback-wake interval, chosen to keep battery use low during an outage.
     static let fallbackWakeInterval: TimeInterval = 30 * 60
@@ -18,8 +18,8 @@ extension Controller {
         case .sleep:
             guard case .battery(let pct) = ps else { return }
             if !state.guardEpisodeActive { startEpisode(batteryPercent: pct) }
-            // Each evaluation in an episode that still finds low battery (re)issues the sequence,
-            // so a sleep macOS refused is retried on the next tick.
+            // Every evaluation that still finds low battery issues the sequence again, so a sleep
+            // macOS refused is retried on the next tick.
             sleepSequence()
 
         case .stayAwake:
@@ -27,7 +27,7 @@ extension Controller {
             case .mains, .noBattery:
                 if state.guardEpisodeActive { endEpisode() }
                 keepAwake()
-                // Turn the brief wake on charger attach into a full one.
+                // Plugging in the charger wakes the Mac only briefly; turn that into a full wake.
                 if didWake { power.declareUserActivity() }
             case .battery:
                 // Above the threshold: keep awake, unless an episode is still open (it ends only on mains).
@@ -44,7 +44,7 @@ extension Controller {
         do {
             try store.save(next)
         } catch {
-            log("could not save Battery_Guard record: \(error); sleeping anyway")
+            log("could not save battery guard record: \(error); sleeping anyway")
         }
         state = next
     }
@@ -52,13 +52,13 @@ extension Controller {
     private func endEpisode() {
         var next = state
         next.guardEpisodeActive = false
-        do { try store.save(next) } catch { log("could not save end of Battery_Guard episode: \(error)") }
+        do { try store.save(next) } catch { log("could not save end of battery guard episode: \(error)") }
         state = next
         power.cancelScheduledWake()
     }
 
-    /// Clear `SleepDisabled` → release assertion → schedule the fallback wake → `pmset sleepnow`.
-    /// Failures are logged and retried next tick.
+    /// Clears `SleepDisabled`, releases the assertion, schedules the fallback wake, then runs
+    /// `pmset sleepnow`. A failed step is logged and the whole sequence is retried on the next tick.
     private func sleepSequence() {
         do {
             if power.sleepDisabled() { try power.setSleepDisabled(false) }
@@ -70,7 +70,7 @@ extension Controller {
             }
             try power.sleepNow()
         } catch {
-            log("Battery_Guard sleep refused: \(error); retrying on the next tick")
+            log("battery guard sleep refused: \(error); retrying on the next tick")
         }
     }
 

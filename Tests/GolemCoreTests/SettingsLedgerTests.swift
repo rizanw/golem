@@ -47,7 +47,7 @@ struct SettingsLedgerTests {
                         #expect(r.restore.isEmpty && r.changedByHand.isEmpty)
                     }
                     on = false
-                default: // Owner edits a setting by hand
+                default: // the owner edits a setting by hand
                     world[settings.randomElement(using: &g)!] = values.randomElement(using: &g)!
                 }
             }

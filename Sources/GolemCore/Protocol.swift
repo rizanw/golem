@@ -13,7 +13,7 @@ public struct Desired: Codable, Equatable, Sendable {
 
     public func encode(to encoder: Encoder) throws {
         var c = encoder.container(keyedBy: CodingKeys.self)
-        // Stable order: Protection.allCases.
+        // `Protection.allCases` order, so the encoded array is stable.
         try c.encode(Protection.allCases.filter(active.contains), forKey: .active)
         try c.encode(snapshots, forKey: .snapshots)
     }
@@ -38,7 +38,7 @@ public enum Request: Codable, Equatable, Sendable {
     case setHeartbeatURL(String?)
     /// The full heartbeat URL, for the CLI only. Wire: `{"type":"heartbeat_settings"}`.
     case heartbeatSettings
-    /// Sends one test Heartbeat now and answers with its outcome. Wire: `{"type":"test_heartbeat"}`.
+    /// Sends one test heartbeat now and answers with its outcome. Wire: `{"type":"test_heartbeat"}`.
     case testHeartbeat
 
     enum CodingKeys: String, CodingKey {

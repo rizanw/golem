@@ -88,7 +88,7 @@ final class InputProtection: ProtectionDriver {
 final class HIDSeizer: InputSeizing, @unchecked Sendable {
     private let manager: IOHIDManager
     private let queue = DispatchQueue(label: "golem-agent.input")
-    // Owned by `queue`.
+    // Read and written only on `queue`.
     private var seized: Set<IOHIDDevice> = []
     private var engaged = false
     private let seizeOption = IOOptionBits(kIOHIDOptionsTypeSeizeDevice)

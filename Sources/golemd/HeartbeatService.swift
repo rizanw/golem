@@ -34,7 +34,7 @@ final class DispatchHeartbeatTimer: HeartbeatTimer {
 }
 
 /// The heartbeat sender: one timer and the sends in flight, all on its own serial queue.
-/// It never calls into the Controller synchronously; `onSuccess` is hopped by the Daemon.
+/// It never calls into the controller synchronously; `Daemon` hops `onSuccess` onto the controller's queue.
 final class HeartbeatService: @unchecked Sendable {
     let queue: DispatchQueue
     private let client: HeartbeatSending
@@ -47,12 +47,11 @@ final class HeartbeatService: @unchecked Sendable {
     /// A 2xx reply to a scheduled or test send of the current generation: (when, generation). Runs on `queue`.
     var onSuccess: ((Date, Int) -> Void)?
 
-    // Queue-confined state.
+    // Read and written only on `queue`.
     private var url: String?
     private var generation = 0
     /// The scheduled (start, wake, set or tick) send in flight, if any, with its id.
     private var scheduled: (id: Int, cancel: HeartbeatCancel)?
-    /// Test sends in flight, by id.
     private var tests: [Int: HeartbeatCancel] = [:]
     private var nextID = 0
 

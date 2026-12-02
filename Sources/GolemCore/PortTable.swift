@@ -32,7 +32,7 @@ extension GroupKey {
     }
 }
 
-/// The listening ports of one Process, for its row; IPv4 and IPv6 merged, sorted.
+/// The listening ports of one process, for its row; IPv4 and IPv6 merged, sorted.
 public func listeningPorts(_ sockets: [RawSocket]) -> [PortRef] {
     Set(sockets.filter(\.isListening).map(\.portKey))
         .sorted { ($0.port, $0.proto.rawValue) < ($1.port, $1.proto.rawValue) }
@@ -47,9 +47,9 @@ private enum Holder: Hashable {
 
 /// Turns sockets into listening port rows, one per protocol, port and holder.
 ///
-/// - `sockets`: what the reader saw per process number; a Process whose sockets could not be read is absent.
-/// - `kernelPorts`: the kernel table; a port no Process was seen holding gets an unknown holder.
-/// - `groups`: from `groupKeys`. The holder is the app group, else the Process.
+/// - `sockets`: what the reader saw per process number; a process whose sockets could not be read is absent.
+/// - `kernelPorts`: the kernel table; a port no process was seen holding gets an unknown holder.
+/// - `groups`: from `groupKeys`. The holder is the app group, else the process.
 ///
 /// The system rule is never consulted. When launchd and a service hold the same socket
 /// (same `soi_so`), only the service is shown; a port only launchd holds gets no link.
@@ -94,7 +94,7 @@ public func portRows(
                                     holderName: serviceManagerHolderName, holderKind: .serviceManager,
                                     pid: nil, startedAt: nil))
             case .group, .process:
-                // Link to the longest-running Process holding the port; ties go to the lower number.
+                // Link to the longest-running process holding the port; ties go to the lower number.
                 let oldest = b.pids.compactMap { byPid[$0] }
                     .min { ($0.startedAt, $0.pid) < ($1.startedAt, $1.pid) }
                 let name: String? = switch holder {

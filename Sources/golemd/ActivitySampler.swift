@@ -2,12 +2,11 @@ import Foundation
 import GolemCore
 import GolemSystem
 
-/// The two lists of the web console.
 enum ActivityList: Sendable { case processes, ports }
 
-/// One shared, recent sample of Processes and listening ports, gathered on request.
+/// One shared, recent sample of processes and listening ports, gathered on request.
 ///
-/// Runs on its own serial queue, never the Controller's. There is no timer: with no request
+/// Runs on its own serial queue, never the controller's. There is no timer: with no request
 /// there is no gathering. One sample feeds both lists.
 final class ActivitySampler: @unchecked Sendable {
     let queue = DispatchQueue(label: "golemd.activity-sampler", qos: .utility)
@@ -32,10 +31,10 @@ final class ActivitySampler: @unchecked Sendable {
 
     /// The last sample, encoded once; only `age_ms` changes per reply.
     private var cached: Encoded?
-    /// Processor time per Process at the last sample, keyed by number and start time.
+    /// Processor time per process at the last sample, keyed by number and start time.
     private var counters: [CounterKey: UInt64] = [:]
     private var countersAt: Date?
-    /// How many times a sample was gathered; for tests.
+    /// How many samples were gathered; tests read it.
     private(set) var reads = 0
 
     /// Answers one list request on the sampler's queue; `done` is called there.

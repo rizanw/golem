@@ -314,7 +314,7 @@ private final class RemoteControllerRig: @unchecked Sendable {
 
 private func report(_ r: Response) -> StatusReport? { if case .ok(let s) = r { return s } else { return nil } }
 
-@Suite("Controller Remote_Access command", .serialized)
+@Suite("Controller remote access command", .serialized)
 struct ControllerRemoteAccessTests {
     @Test func offToOnOpensAndRepliesWithTheRunStatus() {
         let r = RemoteControllerRig()
@@ -415,7 +415,7 @@ struct ControllerRemoteAccessTests {
 
 private struct StoreFailure: Error {}
 
-@Suite("Controller Heartbeat settings")
+@Suite("Controller heartbeat settings")
 struct ControllerHeartbeatTests {
     let url = "https://hc-ping.com/abc-123"
     let url2 = "http://kuma.lan:3001/api/push/XYZ?status=up"
@@ -457,7 +457,7 @@ struct ControllerHeartbeatTests {
         let (c, _, _) = rig(saved: url, unreadable: true, logs: logs)
         #expect(c.heartbeatURL == nil)
         #expect(c.statusReport().heartbeat == .off)
-        #expect(logs.lines == ["Heartbeat setting unreadable; Heartbeat is off"])
+        #expect(logs.lines == ["heartbeat setting unreadable; heartbeat is off"])
     }
 
     @Test func setSavesBumpsTheGenerationAndReportsTheMaskedHost() throws {
@@ -516,8 +516,8 @@ struct ControllerHeartbeatTests {
     @Test func failedSaveKeepsTheOldSetting() {
         let (c, store, calls) = rig(saved: url)
         store.failSaveHeartbeat = StoreFailure()
-        #expect(c.handle(.setHeartbeatURL(url2), peer: owner) == .error(.system("could not save the Heartbeat setting")))
-        #expect(c.handle(.setHeartbeatURL(nil), peer: owner) == .error(.system("could not save the Heartbeat setting")))
+        #expect(c.handle(.setHeartbeatURL(url2), peer: owner) == .error(.system("could not save the heartbeat setting")))
+        #expect(c.handle(.setHeartbeatURL(nil), peer: owner) == .error(.system("could not save the heartbeat setting")))
         #expect(c.heartbeatURL == url)
         #expect(c.heartbeatGeneration == 0)
         #expect(calls().isEmpty)
@@ -585,7 +585,7 @@ struct ControllerHeartbeatTests {
 
     /// Stale replies reaching `heartbeatSucceeded` never count.
     @Test(arguments: 0..<100)
-    func property5StaleRepliesNeverCountInTheController(seed: Int) {
+    func staleRepliesNeverCountInTheController(seed: Int) {
         var rng = SplitMix(UInt64(seed) &+ 7)
         let (c, _, _) = rig()
         var expected: Date?

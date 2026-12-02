@@ -9,7 +9,7 @@ private func snapshot(for p: Protection) -> Snapshot {
     p == .mic ? .mic(muted: false, volume: 0.5) : .display(brightness: 0.7)
 }
 
-@Suite("The Protection plan engages exactly the active set")
+@Suite("The protection plan engages exactly the active set")
 struct ProtectionPlanTests {
     @Test(arguments: propertySeeds)
     func engagesExactlyActiveSet(seed: UInt64) {

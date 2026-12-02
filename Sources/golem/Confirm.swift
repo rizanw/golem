@@ -2,12 +2,12 @@ import Foundation
 import GolemCore
 
 /// The CLI half of the sleep warning. The daemon decides whether a command is risky;
-/// this decides how the Owner confirms it.
+/// this decides how the owner confirms it.
 enum Confirm {
     static let prompt = "Continue? [y/N] "
 
     /// Sends `c`. `yes` sends `confirm: true` at once, whatever stdin is. Otherwise a `confirmationRequired`
-    /// reply is put to the Owner on a terminal, and fails with exit 4 when stdin is not a terminal.
+    /// reply is put to the owner on a terminal, and fails with exit 4 when stdin is not a terminal.
     static func send(_ c: Command, yes: Bool, env: CLIEnv) throws(CLIFailure) -> StatusReport {
         do {
             return try CLI.send(.command(c, confirm: yes), env: env)

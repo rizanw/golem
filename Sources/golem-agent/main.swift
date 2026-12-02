@@ -6,7 +6,7 @@ import GolemSystem
 setvbuf(stdout, nil, _IOLBF, 0)
 signal(SIGPIPE, SIG_IGN)
 
-// Puts the agent in System Settings › Input Monitoring so the Owner can grant it.
+// Puts the agent in System Settings › Input Monitoring so the owner can grant it.
 HIDSeizer.requestAccess()
 
 let agent = Agent(drivers: [

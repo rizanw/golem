@@ -3,7 +3,7 @@ import GolemCore
 import GolemSystem
 
 /// Brings Tailscale and pf in line with the desired remote access setting and works out the status.
-/// Every call runs on `queue`, never the Controller's; `done` is called there too.
+/// Every call runs on `queue`, never the controller's; `done` is called there too.
 final class RemoteAccessService: @unchecked Sendable {
     /// Shown when the closed rules could not be loaded.
     static let notBlocked = "remote login over Tailscale may not be blocked"
@@ -13,7 +13,7 @@ final class RemoteAccessService: @unchecked Sendable {
     private let filter: PacketFiltering
     private let webPort: UInt16
     private let log: (String) -> Void
-    /// Called on `queue` with every run's closing status; the Daemon writes it to the Controller cache.
+    /// Called on `queue` with every run's closing status; `Daemon` copies it into the controller's cached status.
     var onStatus: ((RemoteAccessStatus) -> Void)?
 
     // Guarded by `lock`: the latest request, the replies waiting for the next run, and whether a run is
@@ -37,7 +37,8 @@ final class RemoteAccessService: @unchecked Sendable {
         queue.async { [self] in done(tailscale.facts()) }
     }
 
-    /// probe → `remotePlan` → steps → closing probe → `remoteStatus`, on the service queue.
+    /// Probes, plans with `remotePlan`, runs the steps, probes again and reports `remoteStatus`, all on
+    /// the service queue.
     ///
     /// Runs are serial. A request made while a run is going queues one follow-up run; later
     /// requests join it, and it uses the latest values asked for. So no request is dropped, a tick

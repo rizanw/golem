@@ -1,6 +1,6 @@
 import Foundation
 
-/// The app group a Process belongs to: its outermost app, or a registered background service.
+/// The app group a process belongs to: its outermost app, or a registered background service.
 public enum GroupKey: Hashable, Sendable {
     case app(path: String)
     case service(label: String)
@@ -31,13 +31,13 @@ public func outermostApp(_ path: String?) -> String? {
     return nil
 }
 
-/// Names of the SSH server Processes; a walk up to one of them means "started by hand over SSH".
+/// Names of the SSH server processes; a walk up to one of them means "started by hand over SSH".
 private let sshServerNames: Set<String> = ["sshd", "sshd-session"]
 
-/// Assigns each Process an app group key, or leaves it out.
+/// Assigns each process an app group key, or leaves it out.
 ///
-/// App first: the outermost `.app` of the program location. Then service: the Process's own launchd
-/// label, or its nearest labelled ancestor's. The walk up stops, giving no group, at a Process with a
+/// App first: the outermost `.app` of the program location. Then service: the process's own launchd
+/// label, or its nearest labelled ancestor's. The walk up stops, giving no group, at a process with a
 /// terminal, at one inside an app (terminal emulators included), or at `sshd`. Names never join.
 public func groupKeys(_ p: [RawProcess], labels: [Int32: String]) -> [Int32: GroupKey] {
     let byPid = Dictionary(p.map { ($0.pid, $0) }, uniquingKeysWith: { a, _ in a })
@@ -67,7 +67,7 @@ private func labelWalk(from start: RawProcess, byPid: [Int32: RawProcess], label
     return nil
 }
 
-/// Whether a Process is a system process, hidden while the system switch is off.
+/// Whether a process is a system process, hidden while the system switch is off.
 ///
 /// System: under `/System`, `/usr`, `/bin`, `/sbin` or `/Library/Apple`, and `kernel_task`.
 /// Not system: `/usr/local`, `/System/Volumes/Data`, any app in an `Applications` folder under

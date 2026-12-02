@@ -158,7 +158,7 @@ main {
   min-height: 3.25rem;
 }
 .row + .row { border-top: 1px solid var(--edge); }
-/* A hidden Protection row (its device is absent) takes no hairline with it. */
+/* A hidden protection row (its device is absent) takes no hairline with it. */
 #protections > .row { border-top: 0; }
 #protections > .row:not([hidden]) ~ .row { border-top: 1px solid var(--edge); }
 .row-label { margin: 0; font-weight: 500; }
@@ -329,7 +329,7 @@ main {
 .proc-loc .proc-path { overflow-wrap: anywhere; }
 /* On the open row's second face the quiet ink steps up to keep its contrast. */
 .proc.is-open > .proc-head .fig.is-quiet { color: var(--mute); }
-/* An open group's own Processes: an inset list on the second face. */
+/* An open group's own processes: an inset list on the second face. */
 .proc-detail > .proc-list { border: 1px solid var(--edge-strong); border-radius: 10px; background: var(--face); overflow: hidden; }
 .proc-detail > .proc-list > .proc:first-child { border-top: 0; }
 .proc-detail .proc-head { padding: 0.5rem 0.75rem; }
@@ -379,7 +379,7 @@ main {
   #processes-view .proc-meta .part::after { content: none; }
   /* The column head names it on screen; a screen reader still hears "PID" and "running". */
   #processes-view .proc-meta .lbl { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
-  /* An open group's Processes run edge to edge with the same padding, so their cells sit under the heads;
+  /* An open group's processes run edge to edge with the same padding, so their cells sit under the heads;
      only the name steps in. */
   #processes-view .proc-detail:has(> .proc-list) { padding-left: 0; padding-right: 0; }
   #processes-view .proc-detail > .proc-list { border-radius: 0; border-left: 0; border-right: 0; }
@@ -452,7 +452,7 @@ main {
 .hb-set .field { flex: 1 1 16.5rem; min-width: min(16.5rem, 100%); min-height: 2.25rem; }
 .hb-set .btn, .hb-actions .btn { flex: none; white-space: nowrap; }
 .hb-actions { flex: none; display: flex; gap: 0.625rem; margin-left: auto; }
-.hb-actions.is-off { visibility: hidden; }  /* keeps its place, so turning the Heartbeat on moves nothing */
+.hb-actions.is-off { visibility: hidden; }  /* keeps its place, so turning the heartbeat on moves nothing */
 /* On a phone the actions take a line of their own, so while off that reserved line would show as an empty gap. */
 @media (max-width: 30rem) { .hb-actions.is-off { display: none; } }
 #heartbeat-state { min-width: 0; }
@@ -631,7 +631,7 @@ button, input, select { font: inherit; color: inherit; }
       </div>
     </section>
 
-    <!-- Remote access: the Tunnel through the Owner's Tailscale network. -->
+    <!-- Remote access: reaching this Mac through the owner's Tailscale network. -->
     <section class="group" aria-labelledby="remote-title">
       <h2 class="group-title" id="remote-title">Remote access</h2>
       <div class="row remote">
@@ -748,7 +748,7 @@ button, input, select { font: inherit; color: inherit; }
   <!-- A 409 asks before a change the daemon flagged; the title and text come from the command (see CONFIRM). -->
   <dialog class="slab dialog" id="confirm-dialog" aria-labelledby="confirm-title" aria-describedby="confirm-text">
     <form method="dialog">
-      <h2 class="dialog-title" id="confirm-title">Turn off Headless Mode?</h2>
+      <h2 class="dialog-title" id="confirm-title">Turn off headless mode?</h2>
       <p class="dialog-text" id="confirm-text"></p>
       <div class="dialog-actions">
         <button class="btn btn-quiet" value="cancel" id="confirm-cancel" autofocus>Cancel</button>
@@ -779,7 +779,7 @@ const SORTS = {
   user: { label: "User", desc: false },
 };
 
-/** A Process is known by its number and start time together, since numbers are reused. */
+/** A process is known by its number and start time together, since numbers are reused. */
 function processKey(p) {
   return `${p.pid}@${p.started_at}`;
 }
@@ -880,7 +880,7 @@ function holdOrder(shown, current, sort) {
 }
 
 /**
- * Sums one figure over Processes. A member that is measuring or unknown makes the sum a floor
+ * Sums one figure over processes. A member that is measuring or unknown makes the sum a floor
  * ("at least N"); with no known member the total is measuring (any member measuring) or unknown.
  */
 function sumFigure(entries, field) {
@@ -926,9 +926,9 @@ function groupEntry(group, members) {
 /**
  * The Processes view's entries for one reply, before ordering.
  * - `showSystem` off hides every system process; they are counted in `hidden`, never in a group.
- * - `grouped` on joins Processes of one app group; a Process with no group stays on its own.
+ * - `grouped` on joins processes of one app group; a process with no group stays on its own.
  * - Search keeps a group when its name or any member matches, with its whole (visible) totals.
- * `hidden.matches` counts the hidden Processes the search would match.
+ * `hidden.matches` counts the hidden processes the search would match.
  */
 function buildProcessList(rows, opts) {
   const o = Object.assign({ search: "", grouped: true, showSystem: false }, opts);
@@ -1063,7 +1063,7 @@ function heartbeatTestText(r) {
     case "redirect_refused": return { ok: false, text: `redirect not followed (HTTP ${r.status})` };
     case "timed_out": return { ok: false, text: "timed out after 30 s" };
     case "failed": return { ok: false, text: "could not reach the service" };
-    case "abandoned": return { ok: false, text: "the Heartbeat_URL changed or was cleared; test abandoned" };
+    case "abandoned": return { ok: false, text: "the heartbeat URL changed or was cleared; test abandoned" };
     default: return { ok: false, text: "The Mac gave an answer this page does not understand." };
   }
 }
@@ -1091,12 +1091,12 @@ function modeNote(hw) {
   return (hw || {}).lid === false ? "Keeps the Mac awake." : "Keeps the Mac awake with the lid closed.";
 }
 
-/** The Protections whose built-in device is not absent. */
+/** The protections whose built-in device is not absent. */
 function shownProtections(hw) {
   return PROTECTIONS.filter((p) => (hw || {})[p.device] !== false);
 }
 
-/** The status band's state line; counts only the shown Protections, and leaves the clause out when none is. */
+/** The status band's state line; counts only the shown protections, and leaves the clause out when none is. */
 function stateLine(s) {
   if (!s.headless_mode) return "<strong>Sleeps normally</strong> · Headless Mode is off";
   const shown = shownProtections(s.hardware);
@@ -1168,7 +1168,7 @@ function signedOut(message, tone) {
   $("stale").hidden = true;
   pending.clear();
   thresholdDirty = false;
-  // Nothing typed into the Heartbeat field outlives the session.
+  // Nothing typed into the heartbeat field outlives the session.
   heartbeatAction = null;
   $("heartbeat-url").value = "";
   showHeartbeatResult("", true);
@@ -1295,7 +1295,7 @@ function tickAge() {
   $("age").hidden = false;
 }
 
-/** While out of date, the state line says it is the last known state (truth over reassurance). */
+/** While out of date, the state line says it is the last known state rather than implying it is current. */
 function markStateLine() {
   if (!report) return;
   $("state-line").innerHTML = (stale ? "Last known: " : "") + stateLine(report);
@@ -1338,7 +1338,7 @@ const fmt = {
   },
 };
 
-/** The note under a Protection's switch: what it does, or why it is not doing it. */
+/** The note under a protection's switch: what it does, or why it is not doing it. */
 function protectionNote(p, what) {
   if (p.enabled && p.active && !p.applied) return { text: `Not applied: ${p.reason || "macOS did not allow it."}`, warn: true };
   if (p.enabled && !p.active) return { text: `${what}. Engages when Headless Mode is on.`, warn: false };
@@ -1438,7 +1438,7 @@ function render(s, at) {
 const pending = new Set();    // control groups waiting for their reply
 const wanted = new Map();     // group → the on/enabled value its command asked for
 const asking = new Set();     // groups held while the 409 dialog asks; their notes show the current state
-let thresholdDirty = false;   // the Owner is typing a threshold that is not saved yet
+let thresholdDirty = false;   // the owner is typing a threshold that is not saved yet
 let session = 0;              // bumped on sign-out, so a late reply cannot redraw a closed console
 
 const groupOf = (el) => el.dataset.control || el.id;
@@ -1450,7 +1450,7 @@ function syncDisabled() {
     el.disabled = !report || stale || busy;
     el.setAttribute("aria-busy", String(busy));
   }
-  // Nothing to test or clear while the Heartbeat is off: both leave the row, so pasting the URL is the one step shown.
+  // Nothing to test or clear while the heartbeat is off: both leave the row, so pasting the URL is the one step shown.
   const hbOff = !(report && report.heartbeat && report.heartbeat.on);
   if (hbOff) $("heartbeat-test").disabled = $("heartbeat-clear").disabled = true;
   $("heartbeat-actions").classList.toggle("is-off", hbOff);
@@ -1516,7 +1516,7 @@ const busyNow = (group) => pending.has(group) && !asking.has(group);
 /** While a switch waits for its reply, its note says so instead of describing the old state. */
 function syncPendingNotes() {
   $("mode-note").textContent = busyNow("mode-switch")
-    ? (wanted.get("mode-switch") ? "Turning Headless Mode on…" : "Turning Headless Mode off…") : modeNote(report && report.hardware);
+    ? (wanted.get("mode-switch") ? "Turning headless mode on…" : "Turning headless mode off…") : modeNote(report && report.hardware);
   drawRemoteNote();
   if (busyNow("heartbeat")) $("heartbeat-note").textContent = HEARTBEAT_BUSY[heartbeatAction] || "Working…";
   else if (report) drawHeartbeat(report.heartbeat);
@@ -1586,7 +1586,7 @@ function showError(id, text, missing) {
 
 /** What the 409 dialog says for each command; anything else asks with the lid wording. */
 const CONFIRM = {
-  set_mode: { title: "Turn off Headless Mode?", text: "Turning Headless Mode off with the lid closed will put this Mac to sleep, and you will not be able to reach it until it wakes." },
+  set_mode: { title: "Turn off headless mode?", text: "Turning headless mode off with the lid closed will put this Mac to sleep, and you will not be able to reach it until it wakes." },
   clear_heartbeat: { title: "Remove the Heartbeat URL?", text: "Heartbeats stop. This page never shows the saved URL, so turning them back on means pasting the whole URL again.", ok: "Remove" },
   set_remote_access: { title: "Turn off remote access?", text: "New connections over Tailscale will be refused, and the web console's Tailscale address will stop working. SSH sessions already open stay connected until they end." },
 };
@@ -1615,7 +1615,7 @@ async function send(group, body, errorId) {
   const now = document.activeElement;
   if (focused && focused !== document.body && focused.isConnected && !focused.disabled
       && !$("confirm-dialog").open && (!now || now === document.body)) focused.focus();
-  // The Owner left Settings while the dialog asked: the control is out of sight, so focus lands on the open view's link.
+  // The owner left Settings while the dialog asked: the control is out of sight, so focus lands on the open view's link.
   if (!$("confirm-dialog").open && (!document.activeElement || document.activeElement === document.body)) {
     const link = document.querySelector('.view-link[aria-current="page"]');
     if (link && !view.console.hidden) link.focus();
@@ -1711,7 +1711,7 @@ const HEARTBEAT_BUSY = {
 };
 let heartbeatAction = null;   // "save" | "clear" | "test" while one is pending
 
-/** The Heartbeat row from a report: the masked host, never the URL, and the last success. */
+/** The heartbeat row from a report: the masked host, never the URL, and the last success. */
 function drawHeartbeat(h) {
   h = h || { on: false, host: null, last_success_at: null };
   const state = $("heartbeat-state");
@@ -1746,7 +1746,7 @@ function showHeartbeatResult(text, ok, fieldInvalid) {
 }
 
 /**
- * Save, clear or test. All four Heartbeat controls stay disabled until the reply; a save or clear
+ * Save, clear or test. All four heartbeat controls stay disabled until the reply; a save or clear
  * redraws from the status it carries, a test shows its outcome next to the row.
  */
 async function sendHeartbeat(action, path, body) {
@@ -1816,7 +1816,7 @@ $("heartbeat-test").addEventListener("click", () => sendHeartbeat("test", "/api/
 
 const LIST_TIMEOUT_MS = 1500;
 const LIST_GAP_MS = 500;
-const LIST_MAX_AGE_MS = 5000;   // Older than this, the list is out of date
+const LIST_MAX_AGE_MS = 5000;   // older than this, the list is out of date
 const LIST_PATHS = { processes: "/api/processes", ports: "/api/ports" };
 
 /** Per-view state, made at sign-in and dropped at sign-out; nothing goes to browser storage. */
@@ -2020,7 +2020,7 @@ const plural = (n, one, many) => `${n} ${n === 1 ? one : many}`;
 
 /**
  * One entry's row: a button with the name and figures, then process number or count, user, running
- * time and ports; under it, once opened, the full program location or the group's own Processes.
+ * time and ports; under it, once opened, the full program location or the group's own processes.
  */
 function newProcRow() {
   const li = el("li", "proc");
@@ -2061,7 +2061,7 @@ function fillProcRow(li, e, atMs, open) {
   // Cut while closed, in full (breaking after dots) once opened.
   setBreakable(p.name, e.name == null ? "Name unknown" : String(e.name), open ? "." : null);
   li.classList.toggle("is-ended", !!e.ended);
-  // A Process that is gone stays in its place while the order is held, marked "Ended".
+  // A process that is gone stays in its place while the order is held, marked "Ended".
   setNodeText(p.cpuValue, e.ended ? "Ended" : cpuText(e.cpu, e.cpuState, e.cpuAtLeast));
   p.cpu.classList.toggle("is-quiet", e.ended || e.cpu == null);
   setNodeText(p.memValue, e.ended ? "" : memText(e.mem, e.memAtLeast));
@@ -2069,7 +2069,7 @@ function fillProcRow(li, e, atMs, open) {
   setShown(p.mem.firstChild, !e.ended);
   const group = e.kind === "group";
   const running = durationText(atMs, e.start);
-  // A group with one Process shown (the others hidden) reads like that Process: its number, not "1 process".
+  // A group with one process shown (the others hidden) reads like that process: its number, not "1 process".
   // Each slot is [label, value]; the label ("PID ", "running ") is dropped where a column head names it.
   const ports = e.ended ? "" : portsText(group ? e.members.map((m) => m.row) : [e.row]);
   const portsSplit = ports.indexOf(" ");
@@ -2092,7 +2092,7 @@ function fillProcRow(li, e, atMs, open) {
   if (!open && p.detail.firstChild) { p.detail.replaceChildren(); p.detailKey = null; }
   if (open && (!group || e.count === 1)) {
     // The full name wraps in the open row; the program location is read here in full.
-    // A group showing one Process opens straight to that Process's location, not to a copy of itself.
+    // A group showing one process opens straight to that process's location, not to a copy of itself.
     const row = group ? e.members[0].row : e.row;
     const where = row && row.path != null ? String(row.path) : null;
     const dkey = `${where}|${!!e.ended}`;
@@ -2183,7 +2183,7 @@ function drawProcesses(list, st) {
     const open = !!openEntry && e.key === openEntry.key;
     fillProcRow(li, e, atMs, open);
     if (!open || e.kind !== "group" || e.count === 1) return;
-    // An open group lists its own Processes with their own figures; one of them can be open too.
+    // An open group lists its own processes with their own figures; one of them can be open too.
     const p = li._parts;
     let sub = p.detail.querySelector(":scope > .proc-list");
     if (!sub) {
@@ -2262,7 +2262,7 @@ procParts.showSystem.addEventListener("click", () => {
   $("live").textContent = "macOS’s own processes are shown.";
 });
 
-// Opening and closing: one entry open at a time, and inside an open group one of its Processes.
+// Opening and closing: one entry open at a time, and inside an open group one of its processes.
 procParts.list.addEventListener("click", (ev) => {
   const head = ev.target.closest(".proc-head");
   if (!head || !viewState) return;
@@ -2275,7 +2275,6 @@ procParts.list.addEventListener("click", (ev) => {
   renderList("processes");
 });
 
-/** Puts the view state into the Ports view's controls. */
 function syncPortControls(st) {
   if ($("port-search").value !== st.search) $("port-search").value = st.search;
   for (const r of document.querySelectorAll('input[name="port-filter"]')) r.checked = r.value === st.filter;
@@ -2330,7 +2329,7 @@ function fillPortRow(li, r) {
   setNodeText(p.num, String(r.port));
   setNodeText(p.proto, String(r.protocol).toUpperCase());
   const h = holderText(r);
-  // A Process holder is a link to that Process; the service manager and an unknown holder stay text.
+  // A process holder is a link to that process; the service manager and an unknown holder stay text.
   const link = !h.quiet && r.pid != null && r.started_at != null;
   const hkey = `${h.text}|${link ? `${r.pid}@${r.started_at}` : ""}`;
   if (p.holderText !== hkey) {
@@ -2416,7 +2415,7 @@ function portStateChanged(change) {
 }
 
 let countTimer = null;
-/** After a search, filter or switch change, says how many entries are shown, once the Owner pauses. */
+/** After a search, filter or switch change, says how many entries are shown, once the owner pauses. */
 function announceCount(name) {
   clearTimeout(countTimer);
   countTimer = setTimeout(() => {
@@ -2435,13 +2434,13 @@ portParts.clear.addEventListener("click", () => {
   $("port-search").focus();
 });
 
-let procFollow = null;     // { key, pid, name, at }: a holder the Owner followed, waiting for a fresh process list
+let procFollow = null;     // { key, pid, name, at }: a holder the owner followed, waiting for a fresh process list
 let procFollowNote = "";   // "… has ended", shown at the top of the Processes view until the next change
 let procFollowSaid = "";    // what the follow changed, for the announcement
 let procFollowFocus = false; // the note takes focus once, since the link that was followed is now hidden
 
 procParts.followNote = el("p", "list-note is-ink");
-procParts.followNote.tabIndex = -1;   // focus lands here when the followed Process has ended
+procParts.followNote.tabIndex = -1;   // focus lands here when the followed process has ended
 let portFollowFrom = null;            // the port row a holder link was followed from, for Back
 
 portParts.list.addEventListener("click", (ev) => {
@@ -2457,7 +2456,7 @@ portParts.list.addEventListener("click", (ev) => {
 });
 
 /**
- * Once a process list newer than the click has arrived: clear a search that hides the Process, show
+ * Once a process list newer than the click has arrived: clear a search that hides the process, show
  * macOS's own processes if it is one, open its group, then scroll to it and focus it, or say it has ended.
  */
 function resolveFollow(list) {
@@ -2476,7 +2475,7 @@ function resolveFollow(list) {
   const groupHit = st.grouped && row.group && searchNeedle(st.search) && String(row.group.name).toLowerCase().includes(searchNeedle(st.search));
   if (!processMatches(row, st.search) && !groupHit && st.search) { st.search = ""; changed.push("Search cleared"); }
   if (row.system && !st.showSystem) { st.showSystem = true; changed.push("macOS’s own processes shown"); }
-  // The followed entry always lands open: its group with it open inside, or the Process itself.
+  // The followed entry always lands open: its group with it open inside, or the process itself.
   const groupKey = st.grouped && row.group ? `group:${row.group.key}` : null;
   const shared = groupKey && buildProcessList(list.reply.processes || [], st).entries.find((e) => e.key === groupKey);
   st.open = groupKey ? { key: groupKey, child: shared && shared.count > 1 ? f.key : null } : { key: f.key, child: null };
@@ -2495,7 +2494,7 @@ function followFailed(list) {
   procFollow = null;
 }
 
-/** After the draw: the followed Process's row, scrolled into view and focused. */
+/** After the draw: the followed process's row, scrolled into view and focused. */
 function landOnFollowed(key) {
   const li = [...$("processes-body").querySelectorAll(".proc")].find((n) => n.dataset.key === key);
   if (!li) return;
@@ -2588,7 +2587,7 @@ $("login-form").addEventListener("submit", async (e) => {
   const btn = $("login-btn");
   const msg = $("login-msg");
   const password = $("password").value;
-  if (!password) { msg.textContent = "Enter the Owner password."; msg.classList.remove("is-warn", "is-info"); return; }
+  if (!password) { msg.textContent = "Enter the owner password."; msg.classList.remove("is-warn", "is-info"); return; }
   btn.disabled = true;
   btn.textContent = "Signing in…";
   try {

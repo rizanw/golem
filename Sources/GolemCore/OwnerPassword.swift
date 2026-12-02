@@ -23,7 +23,7 @@ public struct PasswordRecord: Codable, Equatable, Sendable {
 /// Checks, hashes and verifies the owner password.
 /// Every entry point NFC-normalises its input, so the same password typed on a phone or in a terminal matches.
 public enum OwnerPassword {
-    /// Minimum length in Swift Characters.
+    /// Minimum length, counted in Swift `Character`s (grapheme clusters), not bytes.
     public static let minLength = 12
     public static let defaultRounds = 600_000
     public static let saltLength = 16
@@ -50,7 +50,6 @@ public enum OwnerPassword {
         return constantTimeEqual(key, r.derivedKey)
     }
 
-    /// A new random 16-byte salt.
     public static func newSalt() -> Data { randomBytes(saltLength) }
 
     static func normalise(_ p: String) -> String { p.precomposedStringWithCanonicalMapping }

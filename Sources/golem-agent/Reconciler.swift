@@ -24,7 +24,7 @@ final class Reconciler {
     let drivers: [Protection: ProtectionDriver]
     let log: (String) -> Void
 
-    /// Protections whose driver engaged successfully.
+    /// Protections whose driver engaged.
     private(set) var engaged: Set<Protection> = []
     /// What was last reported to the daemon in `agentState`.
     private(set) var states: [Protection: AppliedState] = [:]
@@ -38,7 +38,7 @@ final class Reconciler {
         self.log = log
     }
 
-    /// Runs the steps from `plan`. A stored snapshot of an inactive Protection this agent has not engaged
+    /// Runs the steps from `plan`. A stored snapshot of an inactive protection this agent has not engaged
     /// (left by an earlier agent, or by a mode change while no agent was connected) is restored too,
     /// so the device is never left protected. Throws when the daemon cannot be reached; the caller reconnects.
     func apply(_ d: Desired, link: DaemonLink) throws {
@@ -74,7 +74,7 @@ final class Reconciler {
         }
     }
 
-    /// Wake, lid change or a driver's change report: engage active Protections again (all, or `only`),
+    /// Wake, lid change or a driver's change report: engage active protections again (all, or `only`),
     /// since the system or another program may have reset the device.
     func reapply(only: Set<Protection>? = nil, link: DaemonLink) throws {
         guard let d = last else { return }
@@ -83,7 +83,7 @@ final class Reconciler {
             engage(p)
         }
         try sendState(link)
-        // Retries any Protection whose engage failed earlier.
+        // Retries any protection whose engage failed earlier.
         try apply(d, link: link)
     }
 

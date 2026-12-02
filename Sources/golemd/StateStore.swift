@@ -2,15 +2,15 @@ import Foundation
 import GolemCore
 import GolemSystem
 
-/// Persistence of the daemon's state, ledger and Owner id.
+/// Persistence of the daemon's state, ledger, owner id, owner password and heartbeat URL.
 protocol StateStoring: AnyObject {
     /// `State.initial` when the file is missing or unreadable.
     func load() -> State
-    /// Temp file, fsync, rename.
+    /// Atomic: writes a temp file, fsyncs it, then renames it over the old one.
     func save(_ s: State) throws
     func loadLedger() -> [LedgerEntry]
     func saveLedger(_ l: [LedgerEntry]) throws
-    /// Read-only for the daemon; written by install.
+    /// Read-only for the daemon; `golem install` writes it.
     func ownerUID() -> UInt32?
     /// The owner password record; nil when `web-password.json` is absent or unreadable.
     func loadPassword() -> PasswordRecord?

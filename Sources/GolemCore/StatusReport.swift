@@ -59,7 +59,8 @@ public struct StatusReport: Codable, Equatable, Sendable {
     public var lastGuardSleep: GuardSleep?
     public var lowBatteryThreshold: Int
     public var stateReset: Bool
-    /// Settings left alone on this command's on→off because they were changed by hand; empty for `status`.
+    /// Settings this command left alone when it turned headless mode off, because they were changed by hand;
+    /// empty for `status`.
     public var leftUnchanged: [String]
     /// Remote access state and reachability. An additive key, so `schema_version` stays 1.
     public var remoteAccess: RemoteAccessStatus
@@ -141,7 +142,7 @@ public struct StatusReport: Codable, Equatable, Sendable {
         case hardware
     }
 
-    /// Decodes every key as before; a report from an older daemon has no `hardware` and decodes as all unknown.
+    /// A report from an older daemon has no `hardware` key and decodes as all unknown.
     public init(from decoder: Decoder) throws {
         let c = try decoder.container(keyedBy: CodingKeys.self)
         schemaVersion = try c.decode(Int.self, forKey: .schemaVersion)

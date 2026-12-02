@@ -2,11 +2,10 @@ import ArgumentParser
 import Foundation
 import GolemCore
 
-/// `golem status [--json]`.
 struct Status: GolemCommand {
-    static let configuration = CommandConfiguration(abstract: "Print the Status_Report.")
+    static let configuration = CommandConfiguration(abstract: "Show how the Mac is doing.")
 
-    @Flag(name: .long, help: "Print the Status_Report as one JSON object.")
+    @Flag(name: .long, help: "Print the status as one JSON object.")
     var json = false
 
     func execute(_ env: CLIEnv) throws(CLIFailure) {
@@ -14,7 +13,7 @@ struct Status: GolemCommand {
         if json {
             // The wire encoding: sorted snake_case keys, schema_version, explicit nulls.
             guard let data = try? WireJSON.encoder().encode(report) else {
-                throw .failed("could not encode the Status_Report")
+                throw .failed("could not encode the status")
             }
             env.out(String(decoding: data, as: UTF8.self))
         } else {
@@ -25,8 +24,8 @@ struct Status: GolemCommand {
 
 /// The human status report: one labelled line per field.
 enum StatusText {
-    /// Leaves out the lines of absent hardware: a Protection whose device is
-    /// absent, and with no battery the four battery lines. Present or unknown hardware is always shown.
+    /// Leaves out the lines for hardware the Mac does not have: a protection whose device is
+    /// absent, and the four battery lines when there is no battery. Present or unknown hardware is always shown.
     static func render(_ r: StatusReport, timeZone: TimeZone, now: Date = Date()) -> String {
         let hw = r.hardware
         let battery = hw.battery != .absent
@@ -57,7 +56,7 @@ enum StatusText {
         return lines.joined(separator: "\n")
     }
 
-    /// The built-in device a Protection acts on.
+    /// The built-in device a protection acts on.
     static func device(_ p: Protection, _ hw: HardwareProfile) -> Presence {
         switch p {
         case .display: hw.builtInDisplay
@@ -77,7 +76,7 @@ enum StatusText {
     static func protection(_ s: StatusReport.ProtectionStatus?) -> String {
         guard let s, s.enabled else { return "disabled" }
         guard s.active else { return "enabled, inactive" }
-        // An applied Protection can still carry a reason (lid closed; trackpad held by macOS): show it.
+        // An applied protection can still carry a reason (lid closed; trackpad held by macOS): show it.
         if s.applied { return "enabled, active" + (s.reason.map { " (\($0))" } ?? "") }
         return "enabled, active, not applied" + (s.reason.map { " (\($0))" } ?? "")
     }
@@ -88,11 +87,11 @@ enum StatusText {
         guard s.on else { return s.reason.map { "off — \($0)" } ?? "off" }
         guard s.sshReachable else { return "on — not reachable: \(reason)" }
         let ssh = "SSH \(s.sshHost ?? "unknown")"
-        guard s.webReachable else { return "on — \(ssh); Web_Console not reachable: \(reason)" }
-        return "on — \(ssh), Web_Console \(s.webConsoleURL ?? "unknown")"
+        guard s.webReachable else { return "on — \(ssh); web console not reachable: \(reason)" }
+        return "on — \(ssh), web console \(s.webConsoleURL ?? "unknown")"
     }
 
-    /// The Heartbeat line: the masked host only, never the path, query or user info.
+    /// The heartbeat line: the masked host only, never the path, query or user info.
     static func heartbeat(_ h: HeartbeatStatus, timeZone: TimeZone, now: Date) -> String {
         guard h.on else { return "off" }
         let last = h.lastSuccessAt.map { "last success \(localTime($0, timeZone: timeZone, now: now))" } ?? "no success yet"

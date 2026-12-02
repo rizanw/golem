@@ -195,7 +195,7 @@ struct HeartbeatServiceSchedulingTests {
     /// For any sequence of start, wake, tick and configure events that ends with the URL nil,
     /// no send follows the last `configure(nil)`.
     @Test(arguments: 0..<200)
-    func property4OffNeverSends(seed: Int) {
+    func offNeverSends(seed: Int) {
         var rng = SplitMix(UInt64(seed))
         let rig = HeartbeatRig()
         var gen = 0
@@ -333,7 +333,7 @@ struct HeartbeatServiceGenerationTests {
         rig.configure(url, 1)
         let hung = rig.client.sends[0]
         rig.tick()
-        #expect(rig.client.sends.count == 2)   // the next Heartbeat goes out on schedule
+        #expect(rig.client.sends.count == 2)   // the next heartbeat goes out on schedule
         #expect(hung.cancelled)
         rig.client.sends[1].finish(.success(200))
         rig.flush()
@@ -363,7 +363,7 @@ struct HeartbeatServiceGenerationTests {
     /// For any interleaving of scheduled and test sends, URL changes and replies, `onSuccess`
     /// fires only for a reply whose generation is the current one when it lands.
     @Test(arguments: 0..<200)
-    func property5StaleRepliesNeverCount(seed: Int) {
+    func staleRepliesNeverCount(seed: Int) {
         var rng = SplitMix(UInt64(seed) &+ 1_000)
         let rig = HeartbeatRig()
         rig.client.cancelFinishes = Bool.random(using: &rng)

@@ -1,7 +1,7 @@
 import Testing
 @testable import GolemCore
 
-@Suite("Battery_Guard sleeps exactly on battery at or below threshold with mode on")
+@Suite("The battery guard sleeps the Mac exactly when on battery at or below the threshold with mode on")
 struct BatteryGuardPolicyTests {
     @Test(arguments: propertySeeds)
     func sleepsExactlyWhen(seed: UInt64) {

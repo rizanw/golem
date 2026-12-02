@@ -74,7 +74,7 @@ struct InstallTests {
     @Test func rootShellWithoutSudoUIDIsRefused() throws {
         var rig = try Rig()
         #expect(rig.run(sudoUID: nil) == 1)
-        #expect(rig.err.first?.hasPrefix("run with sudo from the Owner's account") == true)
+        #expect(rig.err.first?.hasPrefix("run with sudo from the owner's account") == true)
         #expect(rig.run(sudoUID: "0") == 1)
         #expect(rig.calls.items.isEmpty)
     }
@@ -169,7 +169,7 @@ struct InstallTests {
         rig.status["launchctl bootstrap gui/501"] = 5
         #expect(rig.run() == 0)
         #expect(rig.err.count == 1)
-        #expect(rig.err[0].hasPrefix("Note: xyz.rzndwb.golem.agent starts at the Owner's next login"))
+        #expect(rig.err[0].hasPrefix("Note: xyz.rzndwb.golem.agent starts at the owner's next login"))
         #expect(rig.out.contains("Loaded xyz.rzndwb.golem.daemon"))
     }
 

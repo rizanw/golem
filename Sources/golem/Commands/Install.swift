@@ -75,9 +75,9 @@ struct Installer {
 
     func run() throws(CLIFailure) {
         guard env.euid == 0 else { throw .failed(Self.notRoot) }
-        // Under sudo the real user is in SUDO_UID; getuid() is 0 and must not become the Owner.
+        // Under sudo the real user is in SUDO_UID; getuid() is 0 and must not become the owner.
         guard let raw = env.environment["SUDO_UID"], let owner = UInt32(raw), owner != 0 else {
-            throw .failed("\(Self.notRoot) from the Owner's account: SUDO_UID is not set, so the Owner is unknown")
+            throw .failed("\(Self.notRoot) from the owner's account: SUDO_UID is not set, so the owner is unknown")
         }
 
         let dir = at(InstallPaths.directory)
@@ -107,7 +107,7 @@ struct Installer {
             }
             out("Installed to \(InstallPaths.directory)")
 
-            // 2. Owner.
+            // 2. Owner record.
             let ownerURL = at(InstallPaths.ownerFile)
             try OwnerFile.write(uid: owner, to: ownerURL)
             try ownRoot(ownerURL)
@@ -149,7 +149,7 @@ struct Installer {
             out("Loaded \(InstallPaths.agentLabel)")
         } else {
             // Over SSH with nobody logged in there is no GUI session yet; launchd starts the agent at login.
-            err("Note: \(InstallPaths.agentLabel) starts at the Owner's next login (\(agent.detail))")
+            err("Note: \(InstallPaths.agentLabel) starts at the owner's next login (\(agent.detail))")
         }
         out("Next: run `golem check`.")
     }

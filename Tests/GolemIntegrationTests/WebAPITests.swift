@@ -498,7 +498,7 @@ extension WebCommandTests {
         #expect(html.contains(#"id="remote-error""#))
         #expect(html.contains(#"command: "set_remote_access""#))
         #expect(html.contains("reply && reply.missing"))
-        // In the settings view, below the Headless Mode row, not in the status band.
+        // In the settings view, below the headless mode row, not in the status band.
         let mode = try #require(html.range(of: #"id="mode-switch""#))
         let remote = try #require(html.range(of: #"id="remote-switch""#))
         let settings = try #require(html.range(of: #"id="settings-view""#))
@@ -510,7 +510,7 @@ extension WebCommandTests {
         let rig = try WebRig()
         let html = String(decoding: try RawHTTP.request(rig.port, "GET", "/").body, as: UTF8.self)
         #expect(html.contains(#"set_remote_access: { title: "Turn off remote access?""#))
-        #expect(html.contains(#"set_mode: { title: "Turn off Headless Mode?""#))
+        #expect(html.contains(#"set_mode: { title: "Turn off headless mode?""#))
         #expect(html.contains("ask(body.command, reply.warning)"))
         #expect(html.contains("$(\"confirm-text\").textContent = warning || words.text"))
         #expect(html.contains("sendOnce(group, { ...body, confirm: true }, errorId)"))
@@ -529,7 +529,7 @@ extension WebCommandTests {
 // Nested in the serialized commands suite rather than a suite of its own: one more Web suite running in
 // parallel stalls the blocking RawHTTP reads past their 5 s timeout in a full `swift test` run.
 extension WebCommandTests {
-@Suite("Web API: Heartbeat")
+@Suite("Web API: heartbeat")
 struct WebHeartbeatTests {
     /// User info, path and query must never come back from the page's API.
     static let secretURL = "https://user:pw@hc-ping.com/0f3c-secret-uuid?token=abc"
@@ -595,7 +595,7 @@ struct WebHeartbeatTests {
         rig.store.failSaveHeartbeat = NSError(domain: "disk", code: 28)
         let r = try setURL(rig, token, Self.secretURL)
         #expect(r.status == 422)
-        #expect((jsonObject(r.body)["error"] as? String)?.contains("could not save the Heartbeat setting") == true)
+        #expect((jsonObject(r.body)["error"] as? String)?.contains("could not save the heartbeat setting") == true)
         #expect(heartbeat(r)["on"] as? Bool == false)
         expectNoSecrets(r.body, "save failure")
     }
@@ -626,7 +626,7 @@ struct WebHeartbeatTests {
         #expect(rig.store.heartbeat == Self.secretURL)
     }
 
-    /// The page's Heartbeat row: under Remote access in the settings view, an
+    /// The page's heartbeat row: under remote access in the settings view, an
     /// empty URL field, Add, Remove and Send test in one control group, and no way to ask for the full URL.
     @Test func servedPageHasTheHeartbeatRow() throws {
         let rig = try WebRig()

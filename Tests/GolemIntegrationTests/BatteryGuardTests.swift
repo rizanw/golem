@@ -35,7 +35,7 @@ private struct GuardRig {
     var sleeps: Int { power.calls.filter { $0 == .sleepNow }.count }
 }
 
-@Suite("Battery_Guard in the daemon")
+@Suite("Battery guard in the daemon")
 struct BatteryGuardTests {
     @Test func lowBatterySleepsAndRecordsBeforeSleeping() {
         let r = GuardRig(power: .battery(percent: 50))
