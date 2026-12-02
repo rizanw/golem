@@ -6,6 +6,7 @@ import { fileURLToPath } from 'node:url';
 import { readPages, buildSidebar } from './src/lib/sidebar.mjs';
 import remarkGfmAlerts from './src/lib/remark-gfm-alerts.mjs';
 import remarkDocLinks from './src/lib/remark-doc-links.mjs';
+import { golemDark, golemLight } from './src/lib/code-themes.mjs';
 
 const pages = readPages(fileURLToPath(new URL('../docs', import.meta.url)));
 
@@ -24,6 +25,20 @@ export default defineConfig({
       // heading links must be told where they are.
       markdown: { headingLinks: true, processedDirs: ['../docs'] },
       sidebar: buildSidebar(/** @type {any} */ (pages)),
+      expressiveCode: {
+        themes: [golemDark, golemLight],
+        useStarlightUiThemeColors: true,
+        styleOverrides: {
+          borderRadius: '10px',
+          // No accent hue: the "Copied!" confirmation is ink on ground, not green.
+          frames: {
+            terminalTitlebarDotsOpacity: '0',
+            tooltipSuccessBackground: 'var(--sl-color-text)',
+            tooltipSuccessForeground: 'var(--sl-color-black)',
+          },
+        },
+      },
+      customCss: ['./src/styles/golem.css'],
       routeMiddleware: './src/route-data.ts',
       social: [{ icon: 'github', label: 'GitHub', href: 'https://github.com/rizanw/golem' }],
     }),

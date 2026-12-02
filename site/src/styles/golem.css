@@ -1,0 +1,327 @@
+/*
+ * Golem's brand colours, defined once per colour scheme, then mapped onto
+ * Starlight's custom properties. These rules sit outside any cascade layer, so
+ * they win over Starlight's `starlight.base` layer in both its dark `:root` and
+ * its `:root[data-theme='light']` blocks.
+ */
+
+/* Dark, the default scheme. */
+:root {
+  --ground: #161719;
+  --face: #222326;
+  --face-2: #2a2b2f;
+  --edge: rgb(255 255 255 / 0.07);
+  --edge-strong: rgb(255 255 255 / 0.14);
+  --ink: #f2f2f0;
+  --mute: #9b9da2;
+  --faint: #8d8f94;
+  --warn: #ffb340;
+  --err: #ff7a6e;
+  --focus: #9ec5ff;
+  --on-focus: #161719;
+  --led: #ffffff;
+  --led-glow: rgb(255 255 255 / 0.55);
+  --led-off: #3a3b3f;
+  --well-lit: #0e0f10;
+}
+
+/* Light: the same names, so everything below works in both schemes. */
+:root[data-theme='light'] {
+  --ground: #dfe0e3;
+  --face: #f1f1f3;
+  --face-2: #e8e9eb;
+  --edge: rgb(0 0 0 / 0.07);
+  --edge-strong: rgb(0 0 0 / 0.14);
+  --ink: #1b1c1e;
+  --mute: #5c5e63;
+  --faint: #5e6065;
+  --warn: #a85a00;
+  --err: #c4291c;
+  --focus: #0a64d8;
+  --on-focus: #f2f2f0;
+  --led: #ffffff;
+  --led-glow: rgb(255 255 255 / 1);
+  --led-off: #55575c;
+  --well-lit: #7d7f84;
+}
+
+/*
+ * Starlight mapping, shared by both schemes. Every gray is solid so text
+ * contrast is always measurable; only the hairlines use the translucent edges.
+ * Starlight swaps the ends of its gray scale in light mode (`white` is the
+ * strongest text, `black` the page), so the tokens keep that meaning.
+ */
+:root,
+:root[data-theme='light'] {
+  --sl-color-white: var(--ink);
+  --sl-color-gray-1: var(--ink);
+  --sl-color-gray-2: var(--ink);
+  --sl-color-gray-3: var(--mute);
+  --sl-color-gray-4: var(--faint);
+  --sl-color-gray-5: var(--face-2);
+  --sl-color-gray-6: var(--face);
+  --sl-color-gray-7: var(--face);
+  --sl-color-black: var(--ground);
+
+  /* No accent hue: the accent is ink, so colour stays reserved for warnings. */
+  --sl-color-accent-low: var(--face-2);
+  --sl-color-accent: var(--ink);
+  --sl-color-accent-high: var(--ink);
+  --sl-color-text: var(--ink);
+  --sl-color-text-accent: var(--ink);
+  --sl-color-text-invert: var(--ground);
+  --sl-color-bg-accent: var(--ink);
+
+  /* The reading column sits on the lighter `face`; header and sidebar recede onto `ground`. */
+  --sl-color-bg: var(--face);
+  --sl-color-bg-nav: var(--ground);
+  --sl-color-bg-sidebar: var(--ground);
+  --sl-color-bg-inline-code: var(--face-2);
+  --sl-color-hairline: var(--edge-strong);
+  --sl-color-hairline-light: var(--edge);
+  --sl-color-hairline-shade: var(--ground);
+
+  /* System type only; no web fonts. */
+  --sl-font: -apple-system, BlinkMacSystemFont, 'SF Pro Text', system-ui, 'Helvetica Neue', sans-serif;
+  --sl-font-mono: ui-monospace, 'SF Mono', Menlo, monospace;
+}
+
+/*
+ * Asides are outlined boxes on the page background, never filled. Note and tip
+ * stay neutral; amber and red appear only on caution and danger, and only on the
+ * border and title, so colour always means something is wrong.
+ */
+.starlight-aside {
+  background-color: transparent;
+  border: 1px solid var(--sl-color-asides-border);
+  color: var(--ink);
+}
+/* Links inside an aside stay ink, so amber and red never spread into the sentence. */
+.starlight-aside .starlight-aside__content a {
+  color: var(--ink);
+}
+.starlight-aside--note,
+.starlight-aside--tip {
+  --sl-color-asides-border: var(--edge-strong);
+  --sl-color-asides-text-accent: var(--ink);
+}
+.starlight-aside--caution {
+  --sl-color-asides-border: var(--warn);
+  --sl-color-asides-text-accent: var(--warn);
+}
+.starlight-aside--danger {
+  --sl-color-asides-border: var(--err);
+  --sl-color-asides-text-accent: var(--err);
+}
+
+/* Asides and Previous/Next links stay flat: outlined, 14px radius, no shadow. */
+.starlight-aside {
+  border-radius: 14px;
+}
+.pagination-links a {
+  background-color: transparent;
+  border: 1px solid var(--edge-strong);
+  border-radius: 14px;
+  box-shadow: none;
+}
+.pagination-links a:hover {
+  border-color: var(--mute);
+}
+
+/* Inline code is an outlined chip rather than a fill, so it shows on any background. */
+.sl-markdown-content :not(pre) > code {
+  background-color: transparent;
+  box-shadow: inset 0 0 0 1px var(--edge-strong);
+  border-radius: 6px;
+}
+
+/* Sidebar: links in mute, ink on hover; the open page is ink on face-2, not an inverted block. */
+.sidebar-content a:not([aria-current='page']) {
+  color: var(--mute);
+}
+.sidebar-content a:not([aria-current='page']):hover {
+  color: var(--ink);
+}
+.sidebar-content a[aria-current='page'],
+.sidebar-content a[aria-current='page']:hover {
+  color: var(--ink);
+  background-color: var(--face-2);
+  border-radius: 10px;
+  font-weight: 600;
+}
+/* Group names are small uppercase labels, quieter than the links under them. */
+.sidebar-content summary .large {
+  color: var(--mute);
+  font-size: 0.6875rem;
+  font-weight: 600;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+/* Mobile menu toggle: a quiet control, not Starlight's bright disc. */
+.sl-menu-button,
+starlight-menu-button button {
+  background-color: transparent;
+  color: var(--ink);
+  box-shadow: none;
+}
+starlight-menu-button button:has(~ :popover-open) {
+  background-color: var(--face-2);
+}
+
+/* A restrained heading scale; headings balance and prose avoids stragglers. */
+:root {
+  --sl-text-h1: 2.25rem;
+  --sl-text-h2: 1.5rem;
+  --sl-text-h3: 1.1875rem;
+}
+h1#_top,
+.sl-markdown-content :is(h1, h2, h3, h4) {
+  letter-spacing: -0.01em;
+  text-wrap: balance;
+}
+.sl-markdown-content p {
+  text-wrap: pretty;
+}
+
+/* One visible focus ring on every link and control, Starlight's included. */
+:focus-visible {
+  outline: 2px solid var(--focus);
+  outline-offset: 2px;
+}
+/* Full-width targets draw the ring inside, so no edge or sticky bar clips it. */
+.sidebar-content a:focus-visible,
+.expressive-code :is(pre, button):focus-visible,
+#starlight__on-this-page--mobile:focus-visible {
+  outline-offset: -2px;
+}
+/* One ring shape: the 10px field radius. */
+.sidebar-content :is(a, summary),
+starlight-theme-select select,
+#starlight__on-this-page--mobile {
+  border-radius: 10px;
+}
+/* Search: the blue ring is the only focus signal (no ink border or ink frame). */
+#starlight__search input:focus {
+  --pagefind-ui-border: var(--edge-strong);
+}
+#starlight__search .pagefind-ui__search-clear:focus:not(:focus-visible) {
+  outline: none;
+}
+#starlight__search .pagefind-ui__result-link:focus-visible {
+  outline: none;
+}
+#starlight__search :is(.pagefind-ui__result-title, .pagefind-ui__result-nested):has(:focus-visible) {
+  outline: 2px solid var(--focus);
+  outline-offset: -2px;
+}
+/* The focus blue also marks selected text, as in the web console. */
+::selection {
+  background-color: var(--focus);
+  color: var(--on-focus);
+}
+
+/* Long words, paths and addresses wrap rather than widen the page on a phone. */
+.sl-markdown-content :is(p, li, dd, blockquote),
+.starlight-aside__content {
+  overflow-wrap: anywhere;
+}
+/*
+ * Table cells only break a word that cannot fit: `anywhere` would shrink each
+ * column's minimum to one letter and split headers mid-word ("MacBo/ok").
+ */
+.sl-markdown-content :is(td, th) {
+  overflow-wrap: break-word;
+}
+/*
+ * Tables scroll inside their own box (Starlight makes each table a block with
+ * `overflow: auto`). The first column keeps a readable width at 360 px, so a
+ * wide table scrolls instead of squeezing its labels to one word per line.
+ */
+.sl-markdown-content table {
+  max-width: 100%;
+}
+.sl-markdown-content :is(th, td) {
+  border-bottom-color: var(--edge);
+}
+.sl-markdown-content thead th {
+  border-bottom-color: var(--edge-strong);
+}
+.sl-markdown-content :is(th, td):first-child {
+  min-width: 9rem;
+}
+.sl-markdown-content thead th {
+  min-width: 6rem;
+}
+/* A table that scrolls shows a soft edge on the side that has more (scroll shadows). */
+.sl-markdown-content table {
+  background:
+    linear-gradient(to right, var(--face) 30%, transparent) left / 1.5rem 100% no-repeat local,
+    linear-gradient(to left, var(--face) 30%, transparent) right / 1.5rem 100% no-repeat local,
+    linear-gradient(to right, var(--edge-strong), transparent) left / 0.5rem 100% no-repeat scroll,
+    linear-gradient(to left, var(--edge-strong), transparent) right / 0.5rem 100% no-repeat scroll;
+}
+
+/*
+ * The status light: a white pinhole in a recessed well, the only element on the
+ * site that glows or animates. It breathes over 4.2s; under
+ * reduced motion it holds a smaller steady glow. Decorative: use aria-hidden.
+ */
+.led {
+  display: inline-block;
+  margin: 5px;
+  margin-inline-end: 0.75rem;
+  vertical-align: -0.05em;
+  width: 0.625rem;
+  height: 0.625rem;
+  border-radius: 50%;
+  background: var(--led);
+  box-shadow: 0 0 5px 2px var(--led-glow), 0 0 0 4px var(--well-lit), 0 0 0 5px var(--edge-strong), 0 0 12px 3px var(--led-glow);
+  animation: led-breathe 4.2s ease-in-out infinite;
+}
+@keyframes led-breathe {
+  0%, 100% {
+    box-shadow: 0 0 5px 2px var(--led-glow), 0 0 0 4px var(--well-lit), 0 0 0 5px var(--edge-strong), 0 0 12px 3px var(--led-glow);
+  }
+  50% {
+    background: var(--led-off);
+    box-shadow: 0 0 0 0 transparent, 0 0 0 4px var(--well-lit), 0 0 0 5px var(--edge-strong), 0 0 0 0 transparent;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .led {
+    animation: none;
+    box-shadow: 0 0 3px 1px var(--led-glow), 0 0 0 4px var(--well-lit), 0 0 0 5px var(--edge-strong);
+  }
+}
+
+/*
+ * Header logo and name. The logo files are cropped to the art (32×24) and shown
+ * 1:1 on wide screens so the edges stay crisp, at about 1.3× the name's cap
+ * height so the name still leads. The tighter gap makes logo and name read as
+ * one unit, and the focus ring clears both.
+ */
+.site-title {
+  gap: 0.5em;
+}
+.site-title img {
+  width: auto;
+  height: 1.25rem;
+}
+@media (min-width: 50rem) {
+  .site-title img {
+    height: 1.5rem;
+  }
+}
+.site-title:focus-visible {
+  outline-offset: 4px;
+  border-radius: 6px;
+}
+
+/*
+ * Terminal frames carry no window dots. Starlight's UI theme colours set the dots' opacity per theme, which beats the
+ * `terminalTitlebarDotsOpacity` override in astro.config.mjs.
+ */
+.expressive-code .frame.is-terminal .header::before {
+  opacity: 0;
+}
