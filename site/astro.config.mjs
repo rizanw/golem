@@ -21,6 +21,13 @@ export default defineConfig({
   integrations: [
     starlight({
       title: 'Golem',
+      // One logo file per colour scheme, since Starlight renders the logo as an image.
+      // Empty alt: the visible "Golem" title in the same link is its text alternative.
+      logo: { dark: './src/assets/golem-mark-dark.svg', light: './src/assets/golem-mark-light.svg', alt: '' },
+      favicon: '/favicon.svg',
+      // iOS home screen icon. public/favicon.ico is not linked: browsers that cannot take
+      // the SVG tab icon ask for /favicon.ico by themselves, and the SVG stays the first icon.
+      head: [{ tag: 'link', attrs: { rel: 'apple-touch-icon', href: '/apple-touch-icon.png' } }],
       // The Markdown pages live in ../docs, outside src/content/docs, so Starlight's asides and
       // heading links must be told where they are.
       markdown: { headingLinks: true, processedDirs: ['../docs'] },
