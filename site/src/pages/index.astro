@@ -2,7 +2,7 @@
 // The landing page at `/`, rendered inside Starlight's own page shell so the
 // header, footer and light/dark switch are shared with the docs. The page is one
 // place: a meadow where the golem stands, then the ground beneath it, layer by layer.
-import { Picture } from 'astro:assets';
+import { Picture, getImage } from 'astro:assets';
 import StarlightPage from '@astrojs/starlight/components/StarlightPage.astro';
 import { Code } from '@astrojs/starlight/components';
 import { createMarkdownProcessor } from '@astrojs/markdown-remark';
@@ -10,6 +10,8 @@ import { extractRegion } from '../lib/regions.mjs';
 import installSource from '../../../docs/install.md?raw';
 import changesSource from '../../../docs/what-golem-changes.md?raw';
 import mascot from '../assets/mascot.png';
+// The golem's eyes, mouth and chest light, as a mask: they light up at night.
+import mascotFace from '../assets/mascot-face.png';
 import markDark from '../assets/golem-mark-dark.svg';
 
 /** A region shared with the README; a missing marker fails the build and names the file. */
@@ -42,7 +44,10 @@ const edges = {
 };
 
 // From the README's opening line.
-const description = 'Golem turns any Apple Silicon Mac into an always-on home server you never have to look at.';
+// At night the golem is shaded by a veil cut to its own outline; the picture itself is untouched.
+const mascotMask = await getImage({ src: mascot, format: 'webp', width: mascot.width / 2 });
+
+const description = 'Golem turns any Mac into an always-on home server you never have to look at.';
 const repository = 'https://github.com/rizanw/golem';
 
 // `group` and `order` are required of every docs page by the docs schema, which
@@ -74,10 +79,11 @@ const frontmatter = {
 
     <section class="hero meadow">
       <div class="sun" aria-hidden="true"></div>
+      <div class="moon" aria-hidden="true"></div>
       <svg class="hills" viewBox="0 0 1440 300" preserveAspectRatio="none" aria-hidden="true">
         <path class="far" fill="#9cc9d6" d="M0 300V190C160 110 300 90 470 150S760 60 930 110s330 30 510-20v210z"></path>
         <path class="mid" fill="#a5d581" d="M0 300V230c170-90 330-110 520-50s330 60 480 10 300-60 440-20v130z"></path>
-        <path fill="#8cc95a" d="M0 300v-40c220-50 420-40 640-10s520 20 800-20v70z"></path>
+        <path class="near" fill="#8cc95a" d="M0 300v-40c220-50 420-40 640-10s520 20 800-20v70z"></path>
       </svg>
       <div class="ground" aria-hidden="true"></div>
       <div class="wrap hero-scene">
@@ -100,6 +106,8 @@ const frontmatter = {
             densities={[1, 2]}
             loading="eager"
           />
+          <span class="moonlight" aria-hidden="true" style={`--mascot: url(${mascotMask.src})`}></span>
+          <span class="facelight" aria-hidden="true" style={`--face: url(${mascotFace.src})`}><span class="glow"></span><span class="core"></span></span>
         </div>
       </div>
       <div class="front" aria-hidden="true"></div>
@@ -227,11 +235,11 @@ const frontmatter = {
     --sl-color-hairline: var(--edge-strong);
     --sl-color-hairline-shade: var(--ground);
   }
-  /* The dark-ink logo reads on the sky in either colour scheme. */
-  .page > .header .site-title img.light\:sl-hidden {
+  /* The dark-ink logo reads on the daylight sky; at night Starlight's own light-ink logo shows. */
+  :root:not([data-theme='dark']) .page > .header .site-title img.light\:sl-hidden {
     display: none;
   }
-  .page > .header .site-title img.dark\:sl-hidden {
+  :root:not([data-theme='dark']) .page > .header .site-title img.dark\:sl-hidden {
     display: block;
   }
 
@@ -248,6 +256,7 @@ const frontmatter = {
     --grain: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='240' height='240'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='3' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 0  0 0 0 0 0  0 0 0 0 0  0 0 0 .55 0'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
     --pebbles: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='420' height='300'%3E%3Cg fill='%23000' fill-opacity='.16'%3E%3Cellipse cx='40' cy='60' rx='14' ry='7' transform='rotate(-12 40 60)'/%3E%3Cellipse cx='190' cy='30' rx='8' ry='4'/%3E%3Cellipse cx='310' cy='120' rx='20' ry='9' transform='rotate(8 310 120)'/%3E%3Cellipse cx='110' cy='200' rx='10' ry='5' transform='rotate(20 110 200)'/%3E%3Cellipse cx='250' cy='250' rx='15' ry='6' transform='rotate(-6 250 250)'/%3E%3Cellipse cx='380' cy='40' rx='6' ry='3'/%3E%3C/g%3E%3C/svg%3E");
     --blades: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='180' height='90' viewBox='0 0 180 90'%3E%3Cg fill='none' stroke-linecap='round'%3E%3Cpath d='M8 90Q10 50 4 22' stroke='%233f7f2b' stroke-width='5'/%3E%3Cpath d='M22 90Q26 60 36 34' stroke='%2362a83f' stroke-width='4'/%3E%3Cpath d='M41 90Q40 44 48 10' stroke='%234c9233' stroke-width='5'/%3E%3Cpath d='M60 90Q58 62 50 40' stroke='%2377bb4c' stroke-width='4'/%3E%3Cpath d='M74 90Q78 52 72 26' stroke='%233f7f2b' stroke-width='5'/%3E%3Cpath d='M92 90Q96 58 108 30' stroke='%2362a83f' stroke-width='5'/%3E%3Cpath d='M112 90Q110 48 116 16' stroke='%234c9233' stroke-width='4'/%3E%3Cpath d='M128 90Q126 64 118 44' stroke='%2377bb4c' stroke-width='4'/%3E%3Cpath d='M144 90Q150 50 146 20' stroke='%233f7f2b' stroke-width='5'/%3E%3Cpath d='M160 90Q164 62 174 38' stroke='%2362a83f' stroke-width='4'/%3E%3Cpath d='M174 90Q172 56 166 30' stroke='%234c9233' stroke-width='4'/%3E%3C/g%3E%3C/svg%3E");
+    --blades-night: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='180' height='90' viewBox='0 0 180 90'%3E%3Cg fill='none' stroke-linecap='round'%3E%3Cpath d='M8 90Q10 50 4 22' stroke='%23183a1e' stroke-width='5'/%3E%3Cpath d='M22 90Q26 60 36 34' stroke='%232b5a2c' stroke-width='4'/%3E%3Cpath d='M41 90Q40 44 48 10' stroke='%23204824' stroke-width='5'/%3E%3Cpath d='M60 90Q58 62 50 40' stroke='%23386b36' stroke-width='4'/%3E%3Cpath d='M74 90Q78 52 72 26' stroke='%23183a1e' stroke-width='5'/%3E%3Cpath d='M92 90Q96 58 108 30' stroke='%232b5a2c' stroke-width='5'/%3E%3Cpath d='M112 90Q110 48 116 16' stroke='%23204824' stroke-width='4'/%3E%3Cpath d='M128 90Q126 64 118 44' stroke='%23386b36' stroke-width='4'/%3E%3Cpath d='M144 90Q150 50 146 20' stroke='%23183a1e' stroke-width='5'/%3E%3Cpath d='M160 90Q164 62 174 38' stroke='%232b5a2c' stroke-width='4'/%3E%3Cpath d='M174 90Q172 56 166 30' stroke='%23204824' stroke-width='4'/%3E%3C/g%3E%3C/svg%3E");
     background: var(--bed);
     color: var(--chalk);
     font: 500 1.0625rem/1.5 'Archivo', var(--sl-font);
@@ -278,10 +287,15 @@ const frontmatter = {
     width: min(100% - 2rem, 68rem);
     margin-inline: auto;
   }
+  /*
+   * From 900px the depth gauge stands at the window's left edge. The content stays centred,
+   * but never closer than 9rem to that edge, so the two do not meet at any width.
+   */
   @media (min-width: 900px) {
     .world .wrap {
-      padding-left: 7rem;
-      width: min(100% - 4rem, 75rem);
+      width: min(100% - 11rem, 68rem);
+      margin-left: max(9rem, (100% - 68rem) / 2);
+      margin-right: auto;
     }
   }
   .world p {
@@ -292,7 +306,9 @@ const frontmatter = {
   .meadow {
     --g: clamp(7.5rem, 17vw, 13rem);
     position: relative;
-    overflow: hidden;
+    /* Clip, not hidden: a hidden overflow is still scrollable, and jumping to #install would
+       scroll the meadow by the blades' overhang and uncover its own background at the bottom. */
+    overflow: clip;
     color: var(--earth);
     background: linear-gradient(180deg, #a9d6ec 0%, #cfe9f1 45%, #eef6e4 78%);
   }
@@ -342,8 +358,19 @@ const frontmatter = {
     right: 0;
     bottom: clamp(0.8rem, 2.6vw, 2.4rem);
     height: clamp(3.5rem, 7vw, 5.5rem);
-    background: var(--blades) repeat-x bottom / 11rem 100%;
     pointer-events: none;
+  }
+  /* Day blades and night blades, so turning to night can fade one into the other. */
+  .front::before,
+  .front::after {
+    content: '';
+    position: absolute;
+    inset: 0;
+    background: var(--blades) repeat-x bottom / 11rem 100%;
+  }
+  .front::after {
+    background-image: var(--blades-night);
+    opacity: 0;
   }
   .blur-blade {
     position: absolute;
@@ -371,12 +398,14 @@ const frontmatter = {
     padding-top: clamp(0.75rem, 2.5vw, 2.5rem);
   }
   .hero-pitch {
+    container-type: inline-size;
     padding-bottom: 2rem;
   }
   .world .hero-name {
     font-weight: 900;
     font-stretch: 125%;
-    font-size: clamp(3.6rem, 17vw, 12.5rem);
+    /* Sized to its own column, so the name stays on one line beside the golem at every width. */
+    font-size: clamp(3.6rem, min(17vw, 28cqi), 12.5rem);
     line-height: 0.82;
     letter-spacing: -0.035em;
     color: var(--earth);
@@ -731,6 +760,183 @@ const frontmatter = {
     }
   }
 
+  /*
+   * Night. In the dark colour scheme the meadow turns from day to night: the sun sets,
+   * the moon and stars come out, the hills, grass and golem fall into moonlight, and the
+ * golem's eyes, mouth and chest light glow: it is still at work.
+   * Underground nothing changes: the strata below the turf look the same in both schemes.
+   */
+  .meadow::before,
+  .ground::after,
+  .moon,
+  .moonlight,
+  .facelight {
+    opacity: 0;
+  }
+  .meadow::before {
+    content: '';
+    position: absolute;
+    inset: 0;
+    background:
+      url("data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/2000/svg%27 width=%27600%27 height=%27320%27%3E%3Cg fill=%27%23fff%27%3E%3Ccircle cx=%270%27 cy=%2742%27 r=%271.0%27 fill-opacity=%270.67%27/%3E%3Ccircle cx=%27131%27 cy=%2715%27 r=%271.2%27 fill-opacity=%270.91%27/%3E%3Ccircle cx=%27230%27 cy=%27166%27 r=%270.6%27 fill-opacity=%270.38%27/%3E%3Ccircle cx=%27318%27 cy=%27215%27 r=%270.6%27 fill-opacity=%270.39%27/%3E%3Ccircle cx=%27250%27 cy=%27220%27 r=%271.3%27 fill-opacity=%270.86%27/%3E%3Ccircle cx=%27316%27 cy=%2729%27 r=%270.9%27 fill-opacity=%270.77%27/%3E%3Ccircle cx=%27546%27 cy=%27244%27 r=%270.6%27 fill-opacity=%270.79%27/%3E%3Ccircle cx=%27197%27 cy=%27202%27 r=%271.5%27 fill-opacity=%270.57%27/%3E%3Ccircle cx=%27148%27 cy=%27314%27 r=%271.3%27 fill-opacity=%270.74%27/%3E%3Ccircle cx=%2744%27 cy=%27202%27 r=%270.9%27 fill-opacity=%270.61%27/%3E%3Ccircle cx=%27460%27 cy=%27153%27 r=%270.7%27 fill-opacity=%270.57%27/%3E%3Ccircle cx=%27100%27 cy=%27156%27 r=%271.6%27 fill-opacity=%270.39%27/%3E%3Ccircle cx=%27543%27 cy=%27161%27 r=%270.8%27 fill-opacity=%270.94%27/%3E%3Ccircle cx=%27296%27 cy=%2785%27 r=%270.7%27 fill-opacity=%270.39%27/%3E%3Ccircle cx=%27300%27 cy=%27123%27 r=%270.9%27 fill-opacity=%270.67%27/%3E%3Ccircle cx=%27279%27 cy=%27301%27 r=%270.6%27 fill-opacity=%270.81%27/%3E%3Ccircle cx=%27497%27 cy=%2740%27 r=%270.6%27 fill-opacity=%270.87%27/%3E%3Ccircle cx=%27378%27 cy=%27236%27 r=%271.5%27 fill-opacity=%270.88%27/%3E%3Ccircle cx=%27140%27 cy=%2798%27 r=%270.8%27 fill-opacity=%270.70%27/%3E%3Ccircle cx=%27508%27 cy=%27132%27 r=%270.9%27 fill-opacity=%270.60%27/%3E%3Ccircle cx=%27322%27 cy=%27150%27 r=%270.7%27 fill-opacity=%270.44%27/%3E%3Ccircle cx=%27343%27 cy=%27257%27 r=%270.6%27 fill-opacity=%270.65%27/%3E%3Ccircle cx=%27573%27 cy=%27239%27 r=%271.2%27 fill-opacity=%270.72%27/%3E%3Ccircle cx=%27505%27 cy=%2751%27 r=%270.8%27 fill-opacity=%270.43%27/%3E%3Ccircle cx=%2755%27 cy=%2788%27 r=%270.6%27 fill-opacity=%270.37%27/%3E%3Ccircle cx=%27426%27 cy=%27300%27 r=%270.7%27 fill-opacity=%270.54%27/%3E%3Ccircle cx=%27532%27 cy=%27209%27 r=%270.7%27 fill-opacity=%270.58%27/%3E%3Ccircle cx=%27233%27 cy=%27160%27 r=%270.7%27 fill-opacity=%270.86%27/%3E%3Ccircle cx=%27354%27 cy=%27306%27 r=%270.7%27 fill-opacity=%270.94%27/%3E%3Ccircle cx=%27245%27 cy=%2745%27 r=%270.8%27 fill-opacity=%270.64%27/%3E%3Ccircle cx=%27278%27 cy=%27308%27 r=%270.6%27 fill-opacity=%270.54%27/%3E%3Ccircle cx=%27378%27 cy=%2741%27 r=%271.1%27 fill-opacity=%270.83%27/%3E%3Ccircle cx=%27149%27 cy=%27152%27 r=%270.7%27 fill-opacity=%270.37%27/%3E%3Ccircle cx=%27541%27 cy=%27136%27 r=%270.8%27 fill-opacity=%270.60%27/%3E%3Ccircle cx=%2779%27 cy=%27283%27 r=%270.6%27 fill-opacity=%270.39%27/%3E%3Ccircle cx=%27219%27 cy=%2781%27 r=%270.7%27 fill-opacity=%270.62%27/%3E%3Ccircle cx=%27210%27 cy=%27145%27 r=%271.5%27 fill-opacity=%270.74%27/%3E%3Ccircle cx=%27129%27 cy=%27217%27 r=%270.9%27 fill-opacity=%270.87%27/%3E%3Ccircle cx=%27283%27 cy=%27162%27 r=%271.2%27 fill-opacity=%270.80%27/%3E%3Ccircle cx=%27277%27 cy=%27304%27 r=%270.9%27 fill-opacity=%270.84%27/%3E%3Ccircle cx=%27413%27 cy=%27225%27 r=%271.7%27 fill-opacity=%270.86%27/%3E%3Ccircle cx=%27174%27 cy=%27172%27 r=%270.7%27 fill-opacity=%270.60%27/%3E%3Ccircle cx=%27346%27 cy=%27281%27 r=%271.0%27 fill-opacity=%270.87%27/%3E%3Ccircle cx=%27429%27 cy=%27256%27 r=%271.2%27 fill-opacity=%270.36%27/%3E%3Ccircle cx=%27532%27 cy=%27168%27 r=%270.6%27 fill-opacity=%270.78%27/%3E%3Ccircle cx=%27293%27 cy=%27214%27 r=%270.8%27 fill-opacity=%270.90%27/%3E%3C/g%3E%3C/svg%3E") repeat-x top / 37.5rem 20rem,
+      linear-gradient(180deg, #0c1729 0%, #14253b 42%, #22384a 78%);
+  }
+  .moon {
+    position: absolute;
+    top: 0.5rem;
+    right: 1rem;
+    width: 2.25rem;
+    aspect-ratio: 1;
+    border-radius: 50%;
+    /* A few grey seas painted on the disk, and the sky lit softly around it. */
+    background:
+      radial-gradient(22% 20% at 34% 38%, rgb(160 160 150 / 0.4), transparent),
+      radial-gradient(16% 14% at 62% 60%, rgb(160 160 150 / 0.35), transparent),
+      radial-gradient(12% 10% at 58% 30%, rgb(160 160 150 / 0.3), transparent),
+      #ece8d8;
+    box-shadow: 0 0 2.5rem 0.75rem rgb(236 232 216 / 0.1);
+  }
+  @media (min-width: 800px) {
+    .moon {
+      top: clamp(1.5rem, 4vw, 3rem);
+      right: clamp(1.5rem, 12vw, 11rem);
+      width: clamp(3rem, 5vw, 4.25rem);
+      box-shadow: 0 0 5rem 1.5rem rgb(236 232 216 / 0.1);
+    }
+  }
+  .ground::after {
+    content: '';
+    position: absolute;
+    inset: 0;
+    background:
+      radial-gradient(3px 3px at 14% 38%, #e9f0a0 60%, transparent 62%),
+      radial-gradient(3px 3px at 57% 30%, #e9f0a0 60%, transparent 62%),
+      radial-gradient(3px 3px at 86% 44%, #e9f0a0 60%, transparent 62%),
+      linear-gradient(180deg, #23432a 0, #1a3620 30%, #0f2414 100%);
+  }
+  /* Moonlight on the golem: a cool shade cut to the mascot's outline, multiplied over it. */
+  .moonlight {
+    position: absolute;
+    inset: 0;
+    background: #7d8fb8;
+    mix-blend-mode: multiply;
+    -webkit-mask: var(--mascot) center / 100% 100% no-repeat;
+    mask: var(--mascot) center / 100% 100% no-repeat;
+    pointer-events: none;
+  }
+  /*
+   * The golem's face at night: its painted eyes, mouth and chest light, lit brighter by a
+   * sharp core and a soft glow, both cut to a mask of those parts. The picture is untouched.
+   */
+  .facelight {
+    position: absolute;
+    inset: 0;
+    mix-blend-mode: screen;
+    pointer-events: none;
+  }
+  .facelight > span,
+  .facelight .glow::before {
+    position: absolute;
+    inset: 0;
+  }
+  /* A filter runs before a mask, so the blur sits on a wrapper around the masked shape. */
+  .facelight .core,
+  .facelight .glow::before {
+    -webkit-mask: var(--face) center / 100% 100% no-repeat;
+    mask: var(--face) center / 100% 100% no-repeat;
+  }
+  .facelight .core {
+    background: #e6f6ff;
+  }
+  .facelight .glow {
+    filter: blur(5px) drop-shadow(0 0 0.75rem #5fbfff);
+  }
+  .facelight .glow::before {
+    content: '';
+    background: #8fd3ff;
+  }
+  :root[data-theme='dark'] .meadow {
+    color: var(--chalk);
+  }
+  :root[data-theme='dark'] .meadow::before,
+  :root[data-theme='dark'] .ground::after,
+  :root[data-theme='dark'] .moon,
+  :root[data-theme='dark'] .moonlight,
+  :root[data-theme='dark'] .facelight,
+  :root[data-theme='dark'] .front::after {
+    opacity: 1;
+  }
+  :root[data-theme='dark'] .sun {
+    opacity: 0;
+  }
+  :root[data-theme='dark'] .hills .far {
+    fill: #24384f;
+  }
+  :root[data-theme='dark'] .hills .mid {
+    fill: #213b33;
+  }
+  :root[data-theme='dark'] .hills .near {
+    fill: #23432a;
+  }
+  :root[data-theme='dark'] .blur-blade path {
+    fill: #0d1f10;
+  }
+  :root[data-theme='dark'] .golem::before {
+    background-image: var(--blades-night);
+  }
+  :root[data-theme='dark'] .world .hero-name {
+    color: var(--chalk);
+  }
+  :root[data-theme='dark'] .world .hero-promise {
+    color: #b7d59c;
+  }
+  :root[data-theme='dark'] .world .meadow :focus-visible {
+    outline-color: var(--chalk);
+  }
+  /* The install snippet keeps its own dark ring: it is still sandstone at night. */
+  :root[data-theme='dark'] .hero-install .expressive-code .copy button:focus-visible {
+    outline-color: var(--earth);
+  }
+  /* The shared header is the top of the night sky. */
+  :root[data-theme='dark'] .page > .header {
+    --sl-color-bg-nav: #0c1729;
+    --sl-color-white: #eef0ea;
+    --sl-color-gray-1: #eef0ea;
+    --sl-color-gray-2: #dfe3df;
+    --sl-color-gray-3: #b9c3cc;
+    --sl-color-gray-4: #9aa7b4;
+    --sl-color-gray-5: #3a4e68;
+    --sl-color-gray-6: #18283f;
+    --sl-color-black: #13223a;
+    --sl-color-text: #eef0ea;
+    --sl-color-text-accent: #eef0ea;
+    --sl-color-hairline: #3a4e68;
+    background: #0c1729;
+  }
+  :root[data-theme='dark'] .page > .header :focus-visible:not(dialog *) {
+    outline-color: #eef0ea;
+  }
+  /* Dusk: switching the colour scheme fades day into night, and back. */
+  @media (prefers-reduced-motion: no-preference) {
+    .meadow,
+    .meadow::before,
+    .sun,
+    .moon,
+    .ground::after,
+    .front::after,
+    .moonlight,
+    .facelight,
+    .hills path,
+    .blur-blade path,
+    .world .hero-name,
+    .world .hero-promise,
+    .page > .header {
+      transition-duration: 0.9s;
+      transition-timing-function: cubic-bezier(0.22, 1, 0.36, 1);
+      transition-property: opacity, fill, color, background-color;
+    }
+  }
+
   /* Depth gauge: the page's own navigation, as a survey staff. */
   .gauge {
     display: none;
@@ -738,28 +944,40 @@ const frontmatter = {
   @media (min-width: 900px) {
     .gauge {
       position: fixed;
-      z-index: 5;
-      left: max(1.25rem, calc(50vw - 37.5rem));
+      /* Above the blurred foreground blades (6), below Starlight's header. */
+      z-index: 7;
+      left: 1.5rem;
       top: calc(var(--sl-nav-height) + 2rem);
       bottom: 2rem;
       display: block;
-      width: 6rem;
-      color: #fff;
-      mix-blend-mode: difference;
+      width: 6.5rem;
+      color: var(--chalk);
     }
     .world .gauge ol {
       display: flex;
       flex-direction: column;
       justify-content: space-between;
+      position: relative;
       height: 100%;
       margin: 0;
       padding: 0;
-      border-left: 2px solid currentColor;
       list-style: none;
+    }
+    /* The staff and its ticks are chalk with a dark edge, and each label is a dark tag,
+       so the gauge reads the same over sky, grass, sandstone and bedrock. */
+    .world .gauge ol::before {
+      content: '';
+      position: absolute;
+      left: 0;
+      top: 0;
+      bottom: 0;
+      width: 2px;
+      background: currentColor;
+      box-shadow: 0 0 0 1px rgb(18 19 20 / 0.45);
     }
     .gauge li {
       position: relative;
-      padding-left: 0.9rem;
+      padding-left: 0.8rem;
       font-size: 0.6875rem;
       font-weight: 800;
       font-stretch: 112%;
@@ -772,11 +990,15 @@ const frontmatter = {
       left: 0;
       top: 50%;
       width: 0.55rem;
-      border-top: 2px solid currentColor;
+      height: 2px;
+      background: currentColor;
+      box-shadow: 0 0 0 1px rgb(18 19 20 / 0.45);
     }
     .world .gauge a {
-      display: block;
-      padding: 0.35rem 0;
+      display: inline-block;
+      padding: 0.35rem 0.5rem;
+      border-radius: 4px 6px 5px 3px;
+      background: rgb(18 19 20 / 0.72);
       text-decoration: none;
     }
     .world .gauge a:hover {

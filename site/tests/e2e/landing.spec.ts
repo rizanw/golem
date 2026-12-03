@@ -38,15 +38,23 @@ for (const theme of ['dark', 'light'] as const) test(`the hero shows the name, t
   const button = (await parts.copy.boundingBox())!;
   const code = (await hero(page).locator('.expressive-code pre').boundingBox())!;
   expect(button.y + button.height).toBeLessThanOrEqual(code.y + 1);
-  // The meadow looks the same in both themes: the same sky behind the same dark name,
-  // with the shared header coloured as the top of that sky.
+  // The meadow is by day in the light theme and by night in the dark one: a dark name on
+  // the day sky, a chalk name under the moon, with the shared header as the top of that sky.
+  const sky = {
+    light: { name: 'rgb(23, 19, 15)', header: 'rgb(169, 214, 236)', logo: /golem-mark-light/, moon: '0' },
+    dark: { name: 'rgb(241, 236, 224)', header: 'rgb(12, 23, 41)', logo: /golem-mark-dark/, moon: '1' },
+  }[theme];
   await expect(page.locator('html')).toHaveAttribute('data-theme', theme);
-  await expect(parts.name).toHaveCSS('color', 'rgb(23, 19, 15)');
+  await expect(parts.name).toHaveCSS('color', sky.name);
   await expect(parts.name).toHaveCSS('font-family', /^Archivo/);
-  await expect(page.locator('.page > .header')).toHaveCSS('background-color', 'rgb(169, 214, 236)');
+  await expect(page.locator('.page > .header')).toHaveCSS('background-color', sky.header);
+  await expect(hero(page).locator('.moon')).toHaveCSS('opacity', sky.moon);
+  // At night the golem falls into moonlight, and its eyes, mouth and chest light are lit.
+  await expect(hero(page).locator('.moonlight')).toHaveCSS('opacity', sky.moon);
+  await expect(hero(page).locator('.facelight')).toHaveCSS('opacity', sky.moon);
   const logo = page.locator('a.site-title img').filter({ visible: true });
   await expect(logo).toHaveCount(1);
-  await expect(logo).toHaveAttribute('src', /golem-mark-light/);
+  await expect(logo).toHaveAttribute('src', sky.logo);
   // The copy button says "Copy" on screen and keeps its full name for assistive technology.
   await expect(parts.copy).toHaveAttribute('title', 'Copy to clipboard');
   expect(await parts.copy.evaluate((b) => getComputedStyle(b, '::after').content)).toMatch(/^"Copy"/);
@@ -116,11 +124,20 @@ test('the mascot stands in the meadow at every width, as a decorative picture', 
     expect(box.y).toBeGreaterThanOrEqual(pitch.y + pitch.height);
   }
   // A still picture: its light is painted in, and nothing is added or animated by CSS.
+  // (At night separate layers shade it and light its face; the picture is untouched.)
   const style = await mascot.evaluate((img) => {
     const s = getComputedStyle(img);
     return [s.boxShadow, s.filter, s.animationName, s.transitionDuration];
   });
   expect(style).toEqual(['none', 'none', 'none', '0s']);
+});
+
+test('jumping to a section never scrolls the meadow inside itself', async ({ page }) => {
+  await page.goto('/#install');
+  await page.setViewportSize({ width: 520, height: 900 });
+  // The blurred blades hang past the meadow's bottom; a scrollable meadow would shift its
+  // layers up by that overhang and show a strip of its own background above the turf.
+  expect(await page.locator('.meadow').evaluate((m) => [m.scrollTop, getComputedStyle(m).overflowY])).toEqual([0, 'clip']);
 });
 
 test('the landing page shares its header and footer with a docs page', async ({ page }) => {
