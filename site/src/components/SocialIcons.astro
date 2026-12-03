@@ -1,0 +1,27 @@
+---
+// The header's link group: a "Docs" link, then Starlight's own social icons (GitHub).
+// Overrides Starlight's SocialIcons, so it shows on the landing page and every docs page.
+import Default from '@astrojs/starlight/components/SocialIcons.astro';
+
+/** The first docs page, the same target as the landing page's "Read the docs". */
+const docs = '/requirements/';
+---
+
+<a class="docs" href={docs}>Docs</a>
+<Default />
+
+<style>
+  .docs {
+    color: var(--sl-color-text-accent);
+    font-size: var(--sl-text-sm);
+    font-weight: 500;
+    text-decoration: none;
+    padding: 0.5em;
+    margin: -0.5em;
+  }
+  .docs:hover {
+    color: var(--sl-color-white);
+    text-decoration: underline;
+    text-underline-offset: 0.25em;
+  }
+</style>

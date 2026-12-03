@@ -48,6 +48,8 @@ export default defineConfig({
       customCss: ['./src/styles/golem.css'],
       routeMiddleware: './src/route-data.ts',
       social: [{ icon: 'github', label: 'GitHub', href: 'https://github.com/rizanw/golem' }],
+      // A "Docs" link sits before the GitHub icon in the header.
+      components: { SocialIcons: './src/components/SocialIcons.astro' },
     }),
   ],
 });
