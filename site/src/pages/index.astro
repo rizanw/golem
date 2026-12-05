@@ -92,8 +92,9 @@ const frontmatter = {
           <p class="hero-name" aria-hidden="true">Golem</p>
           <p class="hero-promise">A tireless worker for your Mac.</p>
           <div class="hero-install" id="install">
-            <Code code={installCode} lang={installLang || 'sh'} title="Install from source" />
+            <Code code={installCode} lang={installLang || 'sh'} title="Install from source" wrap />
           </div>
+          <p class="hero-install-note"><a href="/install/">What the script does, or build it by hand</a></p>
         </div>
         <div class="golem">
           <Picture
@@ -475,6 +476,23 @@ const frontmatter = {
   }
   .hero-install .expressive-code .ec-line span {
     color: var(--earth);
+  }
+  /* The one-line installer wraps, URL included, so the whole command shows before you copy it. */
+  .hero-install .expressive-code .ec-line .code {
+    overflow-wrap: anywhere;
+  }
+  /* Expressive Code marks a wrapping block's pre with "wrap", the page's own column class. */
+  .world .hero-install pre.wrap {
+    width: auto;
+    margin: 0;
+  }
+  .world .hero-install-note {
+    margin-top: 1.1rem;
+    font-size: 0.9375rem;
+    font-weight: 600;
+  }
+  .world .hero-install-note a {
+    color: #2c5a1f;
   }
   /* The copy button shows the word "Copy" rather than only an icon. */
   .hero-install .expressive-code .frame.is-terminal .copy {
@@ -887,7 +905,8 @@ const frontmatter = {
   :root[data-theme='dark'] .world .hero-name {
     color: var(--chalk);
   }
-  :root[data-theme='dark'] .world .hero-promise {
+  :root[data-theme='dark'] .world .hero-promise,
+  :root[data-theme='dark'] .world .hero-install-note a {
     color: #b7d59c;
   }
   :root[data-theme='dark'] .world .meadow :focus-visible {

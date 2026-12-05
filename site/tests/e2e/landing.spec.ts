@@ -98,6 +98,19 @@ test('the install snippet is the docs/install.md region, and the copy button cop
   await expect(live.locator('.feedback')).toBeVisible();
 });
 
+test('the install command wraps inside its box, and a link explains what it runs', async ({ page }) => {
+  await page.goto('/');
+  const pre = hero(page).locator('.hero-install pre');
+  const [client, scroll, frame] = await pre.evaluate((el) => [el.clientWidth, el.scrollWidth, el.parentElement!.clientWidth]);
+  // The whole command is readable before it is copied: no sideways scrolling.
+  expect(scroll).toBeLessThanOrEqual(client);
+  // The pre fills its frame; the page's own `.wrap` column class must not reach it.
+  expect(frame - client).toBeLessThanOrEqual(4);
+  const note = hero(page).getByRole('link', { name: 'What the script does, or build it by hand' });
+  await expect(note).toBeInViewport();
+  await expect(note).toHaveAttribute('href', '/install/');
+});
+
 test('the mascot stands in the meadow at every width, as a decorative picture', async ({ page }) => {
   await page.goto('/');
   const mascot = hero(page).locator('picture.hero-mascot img');
