@@ -11,6 +11,7 @@ final class Listener: @unchecked Sendable {
     private var _requests: [String] = []
     private var _bodies: [Data] = []
     private var held: [Int32] = []
+    private var stopped = false
     private let reply: Reply
 
     var requests: [String] { lock.withLock { _requests } }
@@ -39,17 +40,16 @@ final class Listener: @unchecked Sendable {
         Thread.detachNewThread { [self] in loop() }
     }
 
-    /// Stops accepting; held connections close too.
-    func stop() {
-        shutdown(fd, SHUT_RDWR)
-        close(fd)
-        for c in lock.withLock({ held }) { close(c) }
-    }
+    /// Stops accepting. The accept thread then closes the listener and any held connections itself.
+    func stop() { lock.withLock { stopped = true } }
 
     private func loop() {
         while true {
-            let c = accept(fd, nil, nil)
-            if c < 0 { return }
+            guard let c = acceptOne(fd, stopped: { self.lock.withLock { self.stopped } }) else {
+                close(fd)
+                for c in lock.withLock({ held }) { close(c) }
+                return
+            }
             var one: Int32 = 1
             setsockopt(c, SOL_SOCKET, SO_NOSIGPIPE, &one, socklen_t(MemoryLayout<Int32>.size))
             var got = Data()
@@ -76,4 +76,15 @@ final class Listener: @unchecked Sendable {
             }
         }
     }
+}
+
+/// Waits for the next connection, checking `stopped` every 50 ms. Returns nil once stopped.
+func acceptOne(_ fd: Int32, stopped: () -> Bool) -> Int32? {
+    while !stopped() {
+        var p = pollfd(fd: fd, events: Int16(POLLIN), revents: 0)
+        guard poll(&p, 1, 50) > 0 else { continue }
+        let c = accept(fd, nil, nil)
+        if c >= 0 { return c }
+    }
+    return nil
 }

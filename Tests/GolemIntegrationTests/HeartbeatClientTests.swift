@@ -28,6 +28,87 @@ private func run(_ client: HeartbeatClient, _ url: String, timeout: TimeInterval
     return (box.values.first ?? .failed("no reply"), Date().timeIntervalSince(start))
 }
 
+/// Answers the first request on each connection with 200 and keeps the connection open, then ignores
+/// anything else sent on it.
+private final class KeepAliveListener: @unchecked Sendable {
+    private let fd: Int32
+    let port: UInt16
+    private let lock = NSLock()
+    private var held: [Int32] = []
+    private var stopped = false
+    private var _connections = 0
+    var connections: Int { lock.withLock { _connections } }
+
+    init() throws {
+        let fd = socket(AF_INET, SOCK_STREAM, 0)
+        var one: Int32 = 1
+        setsockopt(fd, SOL_SOCKET, SO_REUSEADDR, &one, socklen_t(MemoryLayout<Int32>.size))
+        var addr = sockaddr_in()
+        addr.sin_family = sa_family_t(AF_INET)
+        addr.sin_addr.s_addr = inet_addr("127.0.0.1")
+        let rc = withUnsafePointer(to: &addr) {
+            $0.withMemoryRebound(to: sockaddr.self, capacity: 1) { bind(fd, $0, socklen_t(MemoryLayout<sockaddr_in>.size)) }
+        }
+        try #require(rc == 0)
+        try #require(listen(fd, 8) == 0)
+        var bound = sockaddr_in()
+        var len = socklen_t(MemoryLayout<sockaddr_in>.size)
+        _ = withUnsafeMutablePointer(to: &bound) {
+            $0.withMemoryRebound(to: sockaddr.self, capacity: 1) { getsockname(fd, $0, &len) }
+        }
+        self.fd = fd
+        port = UInt16(bigEndian: bound.sin_port)
+        Thread.detachNewThread { [self] in loop() }
+    }
+
+    /// Stops accepting and shuts each open connection down; their threads close them.
+    func stop() {
+        lock.withLock {
+            stopped = true
+            for c in held { shutdown(c, SHUT_RDWR) }
+        }
+    }
+
+    /// Removes a connection from `held` and closes it under one lock.
+    private func release(_ c: Int32) {
+        lock.withLock {
+            held.removeAll { $0 == c }
+            close(c)
+        }
+    }
+
+    private func loop() {
+        while true {
+            guard let c = acceptOne(fd, stopped: { self.lock.withLock { self.stopped } }) else {
+                close(fd)
+                return
+            }
+            var one: Int32 = 1
+            setsockopt(c, SOL_SOCKET, SO_NOSIGPIPE, &one, socklen_t(MemoryLayout<Int32>.size))
+            let late = lock.withLock { () -> Bool in
+                _connections += 1
+                held.append(c)
+                return stopped
+            }
+            if late { shutdown(c, SHUT_RDWR) }
+            Thread.detachNewThread {
+                defer { self.release(c) }
+                var got = Data()
+                var buf = [UInt8](repeating: 0, count: 4096)
+                while got.range(of: Data("\r\n\r\n".utf8)) == nil {
+                    let n = read(c, &buf, buf.count)
+                    if n <= 0 { return }
+                    got.append(contentsOf: buf[0..<n])
+                }
+                let text = "HTTP/1.1 200 OK\r\nContent-Length: 0\r\nConnection: keep-alive\r\n\r\n"
+                _ = text.withCString { write(c, $0, strlen($0)) }
+                // Read the rest and never reply.
+                while read(c, &buf, buf.count) > 0 {}
+            }
+        }
+    }
+}
+
 @Suite("HeartbeatClient", .serialized)
 struct HeartbeatClientTests {
     @Test func sendsOneGetToTheExactPathAndQueryAndCounts2xxAsSuccess() throws {
@@ -88,6 +169,19 @@ struct HeartbeatClientTests {
         let (o, elapsed) = run(HeartbeatClient(), "http://127.0.0.1:\(l.port)/ping", timeout: 5, cancelAfter: 0.3)
         #expect(o == .cancelled)
         #expect(elapsed < 3)
+    }
+
+    /// A server that stops answering on a kept-open connection must not stall later sends.
+    @Test func eachSendOpensItsOwnConnection() throws {
+        let l = try KeepAliveListener()
+        defer { l.stop() }
+        let client = HeartbeatClient()
+        let url = "http://127.0.0.1:\(l.port)/ping"
+        for i in 1...3 {
+            let (o, _) = run(client, url, timeout: 5)
+            #expect(o == .success(200), "send \(i): \(o)")
+        }
+        #expect(l.connections == 3)
     }
 
     @Test func refusedConnectionFails() throws {

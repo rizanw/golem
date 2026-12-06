@@ -29,6 +29,7 @@ public protocol HeartbeatSending: Sendable {
 }
 
 /// The real client: an ephemeral `URLSession` with no cookies, cache or credentials that never follows a redirect.
+/// Every send opens a fresh connection and closes it after the reply, so one dead connection can't hold up the sends after it.
 public final class HeartbeatClient: HeartbeatSending {
     private final class Delegate: NSObject, URLSessionTaskDelegate, @unchecked Sendable {
         // A 3xx is never followed; the task completes with the 3xx response.
@@ -55,7 +56,7 @@ public final class HeartbeatClient: HeartbeatSending {
 
     private struct NoURL: HeartbeatCancel { func cancel() {} }
 
-    private let session: URLSession
+    private let config: URLSessionConfiguration
 
     public init() {
         let c = URLSessionConfiguration.ephemeral
@@ -65,10 +66,8 @@ public final class HeartbeatClient: HeartbeatSending {
         c.urlCache = nil
         c.urlCredentialStorage = nil
         c.requestCachePolicy = .reloadIgnoringLocalAndRemoteCacheData
-        session = URLSession(configuration: c, delegate: Delegate(), delegateQueue: nil)
+        config = c
     }
-
-    deinit { session.finishTasksAndInvalidate() }
 
     public func send(_ url: String, timeout: TimeInterval,
                      done: @escaping @Sendable (HeartbeatOutcome) -> Void) -> HeartbeatCancel {
@@ -82,7 +81,10 @@ public final class HeartbeatClient: HeartbeatSending {
         req.httpMethod = "GET"
         req.httpBody = nil
         req.httpShouldHandleCookies = false
+        req.setValue("close", forHTTPHeaderField: "Connection")
+        let session = URLSession(configuration: config, delegate: Delegate(), delegateQueue: nil)
         let task = session.dataTask(with: req) { _, response, error in
+            session.finishTasksAndInvalidate()
             if let error = error as? URLError {
                 switch error.code {
                 case .cancelled: once.fire(.cancelled)
@@ -106,9 +108,9 @@ public final class HeartbeatClient: HeartbeatSending {
             }
         }
         // A hard limit on the whole exchange, not just idle time.
-        DispatchQueue.global().asyncAfter(deadline: .now() + timeout) { [weak task] in
+        DispatchQueue.global().asyncAfter(deadline: .now() + timeout) { [weak session] in
             once.fire(.timedOut)
-            task?.cancel()
+            session?.invalidateAndCancel()
         }
         task.resume()
         return task
