@@ -61,7 +61,7 @@ extension WebServer {
         let verify = self.verify
         let password = body.password
         nonisolated(unsafe) let respond = respond
-        DispatchQueue.global(qos: .utility).async { [self] in
+        verifyQueue.async { [self] in
             let ok = verify(password, record)
             queue.async { [self] in
                 loginsInFlight.remove(device)
@@ -115,7 +115,7 @@ extension WebServer {
         nonisolated(unsafe) let respond = respond
         let q = queue
         sampler.reply(list) { [weak self] r in
-            q.async {
+            q.async { [weak self] in
                 guard let self, self.sessionStillValid(token) else { return respond(.empty(401)) }
                 respond(r)
             }

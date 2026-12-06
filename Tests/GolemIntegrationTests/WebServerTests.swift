@@ -122,6 +122,9 @@ final class WebRig: @unchecked Sendable {
         web = WebServer(controller: controller, sampler: sampler, queue: queue, clock: { clock() }, port: port,
                         readTimeout: readTimeout, maxConnections: maxConnections, log: { _ in })
         clock = { [weak self] in self?.now ?? Date(timeIntervalSince1970: 1_800_000_000) }
+        // Higher priority so logins answer within the 5 s read limit while other tests keep the CPU busy.
+        web.verifyQueue = .global(qos: .userInitiated)
+        controller.hashQueue = .global(qos: .userInitiated)
         if start { try queue.sync { try web.start(record: record) } }
     }
 

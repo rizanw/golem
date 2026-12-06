@@ -113,7 +113,8 @@ public final class ProcessReader: ProcessReading {
         var buf = [CChar](repeating: 0, count: 4 * Int(MAXPATHLEN))
         let n = proc_pidpath(pid, &buf, UInt32(buf.count))
         guard n > 0 else { return nil }
-        return String(cString: buf)
+        let bytes = buf.prefix(Int(n)).prefix { $0 != 0 }.map { UInt8(bitPattern: $0) }
+        return String(decoding: bytes, as: UTF8.self)
     }
 
     private func rusage(_ pid: Int32) -> rusage_info_v4? {

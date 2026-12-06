@@ -33,7 +33,7 @@ final class RemoteAccessService: @unchecked Sendable {
     }
 
     /// Reads Tailscale's state on the service queue.
-    func probe(done: @escaping (TailscaleFacts) -> Void) {
+    func probe(done: @escaping @Sendable (TailscaleFacts) -> Void) {
         queue.async { [self] in done(tailscale.facts()) }
     }
 

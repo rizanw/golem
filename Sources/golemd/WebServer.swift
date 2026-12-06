@@ -75,8 +75,10 @@ final class WebServer: @unchecked Sendable {
     var throttle = LoginThrottle()
     /// Devices with a `/api/login` still being verified; a second attempt from one of them gets 429.
     var loginsInFlight: Set<String> = []
-    /// Runs off `queue`, on a utility queue; tests replace it to hold a login in flight.
+    /// Checks a password against the stored record. Runs on `verifyQueue`, never on `queue`.
     var verify: @Sendable (String, PasswordRecord) -> Bool = { OwnerPassword.verify($0, $1) }
+    /// The queue `verify` runs on. Low priority by default, so a slow hash stays out of the daemon's way.
+    var verifyQueue: DispatchQueue = .global(qos: .utility)
 
     private var listener: NWListener?
     private let listenerQueue = DispatchQueue(label: "golemd.web.listener")

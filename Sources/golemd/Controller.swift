@@ -45,6 +45,8 @@ final class Controller: @unchecked Sendable {
     let queue: DispatchQueue
     /// PBKDF2 rounds for a new owner password record; tests lower it.
     var passwordRounds = OwnerPassword.defaultRounds
+    /// The queue that hashes a new password. Low priority by default, since hashing is slow.
+    var hashQueue: DispatchQueue = .global(qos: .utility)
     /// The Bonjour host name for the web console address; nil when the system has none.
     var localHostName: () -> String? = Controller.systemLocalHostName
     /// Called on `queue` after a new owner password record is saved; the web server clears its sessions
@@ -220,7 +222,7 @@ final class Controller: @unchecked Sendable {
 
     // MARK: Owner password
 
-    /// Checks the peer and the length, hashes on a utility queue, then back on
+    /// Checks the peer and the length, hashes on `hashQueue`, then back on
     /// `queue` saves `web-password.json` and calls `onPasswordChanged`. `reply` is called once, on `queue`.
     /// A refused or unsaved password leaves the old record and sessions as they were.
     func handleSetPassword(_ password: String, peer: PeerIdentity, reply: @escaping (Response) -> Void) {
@@ -229,7 +231,7 @@ final class Controller: @unchecked Sendable {
         let rounds = passwordRounds
         // Called only on `queue`, like everything else the Controller touches.
         nonisolated(unsafe) let reply = reply
-        DispatchQueue.global(qos: .utility).async { [self] in
+        hashQueue.async { [self] in
             let record = OwnerPassword.hash(password, salt: OwnerPassword.newSalt(), rounds: rounds)
             queue.async { [self] in
                 do {
