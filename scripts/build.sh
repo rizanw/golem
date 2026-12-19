@@ -75,7 +75,7 @@ cat > "$DIST/$APP_NAME/Contents/Info.plist" <<EOF
     <key>CFBundleVersion</key>
     <string>$VERSION</string>
     <key>LSMinimumSystemVersion</key>
-    <string>15.0</string>
+    <string>26.0</string>
     <key>LSUIElement</key>
     <true/>
 </dict>

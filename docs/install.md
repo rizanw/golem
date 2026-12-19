@@ -14,7 +14,7 @@ Golem builds from source on your Mac. One command does it all:
 
 Run it from your own account, not from a root shell. The script asks for your password when it reaches `sudo`, and Golem remembers whoever ran `sudo` as the **owner**: the one person allowed to control it.
 
-[`scripts/install.sh`](https://github.com/rizanw/golem/blob/main/scripts/install.sh) is short, and it's worth reading before you run it. It checks that the Mac is Apple Silicon on macOS 15 or later and that Swift 6 is installed (Xcode or the Command Line Tools; run `xcode-select --install` if you have neither). Then it clones Golem into a temporary folder, builds it with `scripts/build.sh`, runs `sudo golem install` and deletes the folder. The first build takes a few minutes.
+[`scripts/install.sh`](https://github.com/rizanw/golem/blob/main/scripts/install.sh) is short, and it's worth reading before you run it. It checks that the Mac is Apple Silicon on macOS 26 or later and that Swift 6 is installed (Xcode or the Command Line Tools; run `xcode-select --install` if you have neither). Then it clones Golem into a temporary folder, builds it with `scripts/build.sh`, runs `sudo golem install` and deletes the folder. The first build takes a few minutes.
 
 Run the same command again to update. `golem install` replaces the program files and keeps your state and settings. To build a tag or another branch, set `GOLEM_REF`, for example `GOLEM_REF=v0.2.0` before the command.
 

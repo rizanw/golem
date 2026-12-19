@@ -4,7 +4,7 @@
 #   /bin/bash -c "$(curl -fsSL https://raw.githubusercontent.com/rizanw/golem/main/scripts/install.sh)"
 #
 # What it does, in order:
-#   1. Checks the Mac: Apple Silicon, macOS 15 or later, run from your own account (not root).
+#   1. Checks the Mac: Apple Silicon, macOS 26 or later, run from your own account (not root).
 #   2. Checks for git and a Swift 6 toolchain (Xcode or the Command Line Tools).
 #   3. Clones Golem into a temporary folder and builds it with scripts/build.sh,
 #      which signs it with your local "Golem Local Signing" certificate.
@@ -37,7 +37,7 @@ main() {
         || die "Golem needs an Apple Silicon Mac."
     local os_major
     os_major="$(sw_vers -productVersion | cut -d. -f1)"
-    (( os_major >= 15 )) || die "Golem needs macOS 15 or later (this Mac runs $(sw_vers -productVersion))."
+    (( os_major >= 26 )) || die "Golem needs macOS 26 or later (this Mac runs $(sw_vers -productVersion))."
     # Golem records whoever runs sudo as its owner, and the signing keychain lives in
     # your home folder, so the build must run as you.
     (( EUID != 0 )) || die "run this from your own account, not as root or with sudo; it asks for sudo itself when it needs it."

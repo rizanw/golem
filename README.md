@@ -80,7 +80,7 @@ On a MacBook, Golem goes all the way: lid shut, screen dark, keys dead, quietly 
 
 Here is what you need before you install Golem.
 
-- **An Apple Silicon Mac running macOS 26 or 27.** Any model works. Golem also runs on other macOS versions, but nobody has tested them, so `golem check` flags them as unsupported. If your Mac has no battery or no lid, the features that need one simply don't show up.
+- **An Apple Silicon Mac running macOS 26 or 27.** Any model works. Golem also runs on newer macOS versions, but nobody has tested them, so `golem check` flags them as unsupported. If your Mac has no battery or no lid, the features that need one simply don't show up.
 - **A Swift 6 toolchain** to build Golem: Xcode 16 or later, or just the Command Line Tools.
 - **An administrator account.** Installing and uninstalling both use `sudo`.
 - **The owner account logged in.** The protections run inside your login session, so a Mac that should run unattended needs automatic login turned on for that account.
@@ -98,7 +98,7 @@ Golem builds from source on your Mac. One command does it all:
 
 Run it from your own account, not from a root shell. The script asks for your password when it reaches `sudo`, and Golem remembers whoever ran `sudo` as the **owner**: the one person allowed to control it.
 
-[`scripts/install.sh`](https://github.com/rizanw/golem/blob/main/scripts/install.sh) is short, and it's worth reading before you run it. It checks that the Mac is Apple Silicon on macOS 15 or later and that Swift 6 is installed (Xcode or the Command Line Tools; run `xcode-select --install` if you have neither). Then it clones Golem into a temporary folder, builds it with `scripts/build.sh`, runs `sudo golem install` and deletes the folder. The first build takes a few minutes.
+[`scripts/install.sh`](https://github.com/rizanw/golem/blob/main/scripts/install.sh) is short, and it's worth reading before you run it. It checks that the Mac is Apple Silicon on macOS 26 or later and that Swift 6 is installed (Xcode or the Command Line Tools; run `xcode-select --install` if you have neither). Then it clones Golem into a temporary folder, builds it with `scripts/build.sh`, runs `sudo golem install` and deletes the folder. The first build takes a few minutes.
 
 Run the same command again to update. `golem install` replaces the program files and keeps your state and settings. To build a tag or another branch, set `GOLEM_REF`, for example `GOLEM_REF=v0.2.0` before the command.
 
