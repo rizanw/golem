@@ -1,4 +1,4 @@
-/// What fixing an unmet item requires beyond the terminal.
+/// What the owner needs, beyond a terminal, to fix an unmet item.
 public enum Needs: String, Codable, Equatable, Sendable {
     case nothing, remoteLogin
     /// Screen Sharing or an external display.
@@ -31,9 +31,12 @@ public struct Facts: Equatable, Sendable {
     public let ownerUID: UInt32?
     public let autorestartSupported: Bool
     public let powerAttachStart: Bool
+    /// `cli` from this build, `daemon` and `agent` over IPC, `homebrew` from disk; nil where unknown.
+    public let versions: Versions
 
     public init(appleSilicon: Bool, macOSMajor: Int, daemonUp: Bool, agent: AgentInfo?, fileVault: Bool,
-                autoLoginUID: UInt32?, ownerUID: UInt32?, autorestartSupported: Bool, powerAttachStart: Bool) {
+                autoLoginUID: UInt32?, ownerUID: UInt32?, autorestartSupported: Bool, powerAttachStart: Bool,
+                versions: Versions = Versions()) {
         self.appleSilicon = appleSilicon
         self.macOSMajor = macOSMajor
         self.daemonUp = daemonUp
@@ -43,6 +46,7 @@ public struct Facts: Equatable, Sendable {
         self.ownerUID = ownerUID
         self.autorestartSupported = autorestartSupported
         self.powerAttachStart = powerAttachStart
+        self.versions = versions
     }
 }
 
@@ -57,10 +61,11 @@ public enum Readiness {
         "After a drained battery this Mac needs a manual power-on: it cannot wake or start by itself on returning mains power."
     public static let diskReadableWarning =
         "FileVault is off: the disk is readable by anyone who takes this Mac."
+    public static let reinstallAction = "Run `sudo /opt/homebrew/bin/golem install` again."
 }
 
-/// Items (each met or unmet) and warnings (never items) for the readiness check.
-/// Automatic login being off is a warning only; the auto-login item is unmet only when
+/// Builds the readiness check: a list of items, and warnings that are shown but never count as items.
+/// Automatic login being off is only a warning; the automatic login item is unmet only when
 /// automatic login is on for a user other than the owner.
 public func readiness(_ f: Facts) -> (items: [Item], warnings: [String]) {
     var items: [Item] = []
@@ -86,11 +91,25 @@ public func readiness(_ f: Facts) -> (items: [Item], warnings: [String]) {
         action: "Set automatic login to the owner: `sudo sysadminctl -autologin set -userName <owner>`.",
         needs: .remoteLogin)))
 
+    let agentUp = f.agent != nil
+    items.append(Item(name: "Versions match", state: !versionSkew(f.versions, daemonUp: f.daemonUp, agentUp: agentUp)
+        ? .met
+        : .unmet(action: "Versions differ (\(versionList(f.versions, daemonUp: f.daemonUp, agentUp: agentUp))). "
+                    + Readiness.reinstallAction,
+                 needs: .remoteLogin)))
+
     var warnings: [String] = []
     if f.fileVault || f.autoLoginUID == nil { warnings.append(Readiness.cannotRecoverWarning) }
     if !f.autorestartSupported && !f.powerAttachStart { warnings.append(Readiness.manualPowerOnWarning) }
     if !f.fileVault { warnings.append(Readiness.diskReadableWarning) }
     return (items, warnings)
+}
+
+/// `cli 1.2.3, daemon 1.2.3, agent unknown, homebrew 1.2.4`; a stopped daemon or agent shows `unknown`.
+public func versionList(_ v: Versions, daemonUp: Bool, agentUp: Bool) -> String {
+    let parts: [(String, String?)] = [("cli", v.cli), ("daemon", daemonUp ? v.daemon : nil),
+                                      ("agent", agentUp ? v.agent : nil), ("homebrew", v.homebrew)]
+    return parts.map { "\($0.0) \($0.1 ?? "unknown")" }.joined(separator: ", ")
 }
 
 /// Exit code of `golem check`: 1 when any item is unmet; `cannotBeMet` and warnings never change it.

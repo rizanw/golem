@@ -689,3 +689,49 @@ struct HardwareRefusalControllerTests {
 private extension Response {
     var isOK: Bool { if case .ok = self { true } else { false } }
 }
+
+@Suite("Controller fills the versions it knows")
+struct ControllerVersionTests {
+    private func rig(homebrew: String?) -> Rig {
+        let r = Rig()
+        r.c.daemonVersion = "1.2.3"
+        r.c.homebrewVersion = { homebrew }
+        return r
+    }
+
+    @Test func readinessCarriesTheDaemonVersion() {
+        let r = rig(homebrew: nil)
+        #expect(r.c.handle(.readiness, peer: owner) == .readiness(nil, daemonVersion: "1.2.3"))
+    }
+
+    @Test func statusFillsDaemonAgentAndHomebrewButNotCLI() {
+        let r = rig(homebrew: "1.2.3")
+        _ = r.c.handle(.agentHello(AgentInfo(uid: 501, inputMonitoringGranted: true, version: "1.2.3")), peer: owner)
+        let report = r.c.statusReport()
+        #expect(report.versions == Versions(cli: nil, daemon: "1.2.3", agent: "1.2.3", homebrew: "1.2.3"))
+        #expect(report.versionSkew == false)
+    }
+
+    @Test func differingHomebrewVersionIsSkew() {
+        let r = rig(homebrew: "1.2.4")
+        _ = r.c.handle(.agentHello(AgentInfo(uid: 501, inputMonitoringGranted: true, version: "1.2.3")), peer: owner)
+        #expect(r.c.statusReport().versionSkew)
+    }
+
+    @Test func olderAgentWithoutVersionIsSkew() {
+        let r = rig(homebrew: nil)
+        _ = r.c.handle(.agentHello(AgentInfo(uid: 501, inputMonitoringGranted: true)), peer: owner)
+        let report = r.c.statusReport()
+        #expect(report.versions.agent == nil)
+        #expect(report.versionSkew)
+    }
+
+    @Test func disconnectedAgentIsUnknownAndLeftOut() {
+        let r = rig(homebrew: "1.2.3")
+        _ = r.c.handle(.agentHello(AgentInfo(uid: 501, inputMonitoringGranted: true, version: "0.9.0")), peer: owner)
+        r.agent.agentConnected = false
+        let report = r.c.statusReport()
+        #expect(report.versions.agent == nil)
+        #expect(report.versionSkew == false)
+    }
+}

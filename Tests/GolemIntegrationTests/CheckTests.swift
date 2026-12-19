@@ -6,12 +6,13 @@ import GolemSystem
 @testable import golem
 
 private let me = getuid()
-private let missingSocket = "/tmp/hm-check-missing-\(UUID().uuidString.prefix(8)).sock"
+private let missingSocket = "/tmp/golem-check-missing-\(UUID().uuidString.prefix(8)).sock"
 
 private let readyFacts = Facts(
     appleSilicon: true, macOSMajor: Readiness.currentMacOSMajor, daemonUp: true,
     agent: AgentInfo(uid: me, inputMonitoringGranted: true), fileVault: true,
-    autoLoginUID: me, ownerUID: me, autorestartSupported: true, powerAttachStart: true)
+    autoLoginUID: me, ownerUID: me, autorestartSupported: true, powerAttachStart: true,
+    versions: Versions(cli: "1.2.3", daemon: "1.2.3", agent: "1.2.3", homebrew: nil))
 
 private func check(_ args: [String] = ["check"], facts: @escaping (String) -> Facts,
                    path: String = missingSocket) -> (code: Int32, out: String, err: String) {
@@ -23,7 +24,7 @@ private func check(_ args: [String] = ["check"], facts: @escaping (String) -> Fa
 }
 
 private func tempFile(_ contents: Data) throws -> String {
-    let path = NSTemporaryDirectory() + "hm-\(UUID().uuidString)"
+    let path = NSTemporaryDirectory() + "golem-\(UUID().uuidString)"
     try contents.write(to: URL(fileURLWithPath: path))
     return path
 }
@@ -42,6 +43,7 @@ struct CheckTests {
         [met]    Input Monitoring granted
         [met]    Supported platform
         [met]    Automatic login user is the owner
+        [met]    Versions match
 
         Warnings:
           ! \(Readiness.cannotRecoverWarning)
@@ -71,6 +73,7 @@ struct CheckTests {
         [unmet]  Automatic login user is the owner
                  Set automatic login to the owner: `sudo sysadminctl -autologin set -userName <owner>`.
                  Needs: Remote Login (SSH) only
+        [met]    Versions match
 
         Warnings:
           ! \(Readiness.manualPowerOnWarning)
@@ -81,7 +84,7 @@ struct CheckTests {
     @Test func cannotBeMetAloneDoesNotFailTheCheck() {
         let facts = Facts(appleSilicon: false, macOSMajor: Readiness.currentMacOSMajor, daemonUp: true,
                           agent: readyFacts.agent, fileVault: true, autoLoginUID: me, ownerUID: me,
-                          autorestartSupported: true, powerAttachStart: false)
+                          autorestartSupported: true, powerAttachStart: false, versions: readyFacts.versions)
         let r = check(facts: { _ in facts })
         #expect(r.code == 0)
         #expect(r.out.contains("[cannot] Supported platform"))
@@ -127,6 +130,9 @@ struct CheckTests {
         let f = Probes().facts(socketPath: missingSocket)
         #expect(f.daemonUp == false)
         #expect(f.agent == nil)
+        #expect(f.versions.cli == GolemVersion.current)
+        #expect(f.versions.daemon == nil && f.versions.agent == nil)
+        #expect(f.versions.homebrew == Homebrew.installedVersion())
         #expect(f.macOSMajor == ProcessInfo.processInfo.operatingSystemVersion.majorVersion)
         #expect(f.ownerUID != nil)
         #expect(Probes.appleSilicon() == Self.arm64())
@@ -139,24 +145,26 @@ struct CheckTests {
     // MARK: daemon reachability
 
     @Test func daemonProbeReportsUpAndTheAgent() throws {
-        let path = "/tmp/hm-check-\(UUID().uuidString.prefix(8)).sock"
+        let path = "/tmp/golem-check-\(UUID().uuidString.prefix(8)).sock"
         let queue = DispatchQueue(label: "test.check")
         let store = FakeStore()
         store.owner = me
         let server = IPCServer(path: path, queue: queue, log: { _ in })
-        server.controller = Controller(store: store, power: FakePowerControl(), source: FakePowerSource(.mains),
-                                       agent: server, log: { _ in })
+        let controller = Controller(store: store, power: FakePowerControl(), source: FakePowerSource(.mains),
+                                    agent: server, log: { _ in })
+        controller.daemonVersion = "1.2.3"
+        server.controller = controller
         try queue.sync { try server.start() }
         defer { queue.sync { server.stop() } }
 
-        #expect(Probes.daemon(socketPath: path) == (true, nil))
-        let hello = AgentInfo(uid: me, inputMonitoringGranted: true)
+        #expect(Probes.daemon(socketPath: path) == (true, nil, "1.2.3"))
+        let hello = AgentInfo(uid: me, inputMonitoringGranted: true, version: "1.2.3")
         _ = try IPCClient(path: path).send(.agentHello(hello))
-        #expect(Probes.daemon(socketPath: path) == (true, hello))
+        #expect(Probes.daemon(socketPath: path) == (true, hello, "1.2.3"))
         // Another user's daemon refuses `readiness` but is still up.
         store.owner = me + 1
-        #expect(Probes.daemon(socketPath: path) == (true, nil))
-        #expect(Probes.daemon(socketPath: missingSocket) == (false, nil))
+        #expect(Probes.daemon(socketPath: path) == (true, nil, nil))
+        #expect(Probes.daemon(socketPath: missingSocket) == (false, nil, nil))
     }
 
     // MARK: system probes

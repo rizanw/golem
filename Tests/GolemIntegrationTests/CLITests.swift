@@ -5,9 +5,12 @@ import GolemSystem
 @testable import golemd
 @testable import golem
 
-/// A real IPCServer + Controller on a temp socket, driven by the CLI in-process.
+/// The Versions line from a `CLIRig` daemon with no agent and no Homebrew install.
+private let versionsLine = "cli \(GolemVersion.current), daemon 1.2.3, agent unknown, homebrew unknown"
+
+/// A real IPCServer and Controller on a temporary socket, driven by the CLI in-process.
 private final class CLIRig {
-    let path = "/tmp/hm-cli-\(UUID().uuidString.prefix(8)).sock"
+    let path = "/tmp/golem-cli-\(UUID().uuidString.prefix(8)).sock"
     let queue = DispatchQueue(label: "test.cli")
     let store: FakeStore
     let power = FakePowerControl()
@@ -30,6 +33,8 @@ private final class CLIRig {
         controller.remote = RemoteAccessService(tailscale: tailscale, filter: FakePacketFilter(), webPort: 8420,
                                                 queue: DispatchQueue(label: "test.cli.remote"))
         controller.webConsoleEnabled = { true }
+        controller.daemonVersion = "1.2.3"
+        controller.homebrewVersion = { nil }
         if let heartbeat {
             // Wired as in Daemon.start: a HeartbeatService on its own queue, successes hopped onto `queue`.
             let service = HeartbeatService(client: heartbeat, timer: FakeHeartbeatTimer(),
@@ -86,7 +91,7 @@ private func runPassword(path: String, secrets: [String]? = nil, stdin: String? 
 }
 
 private let notRunning = "Golem is not running.\nRun `golem check` to see what is missing."
-private let missingSocket = "/tmp/hm-cli-missing-\(UUID().uuidString.prefix(8)).sock"
+private let missingSocket = "/tmp/golem-cli-missing-\(UUID().uuidString.prefix(8)).sock"
 
 @Suite("CLI", .serialized)
 struct CLITests {
@@ -112,6 +117,7 @@ struct CLITests {
         Last guard sleep:      never
         Remote access:         off
         Heartbeat:             off
+        Versions:              \(versionsLine)
         """)
     }
 
@@ -142,6 +148,7 @@ struct CLITests {
         Last guard sleep:      2025-12-15 12:00 at 15 %
         Remote access:         off
         Heartbeat:             off
+        Versions:              \(versionsLine)
         """)
     }
 
@@ -163,7 +170,7 @@ struct CLITests {
         #expect(lines[6] == "Battery health:        unavailable (3 cycles)")
         #expect(lines.last == "Note: saved settings were unreadable and have been reset to defaults.")
         report.stateReset = false
-        #expect(StatusText.render(report, timeZone: .gmt).split(separator: "\n").count == 14)
+        #expect(StatusText.render(report, timeZone: .gmt).split(separator: "\n").count == 15)
     }
 
     @Test func jsonIsTheWireEncodingOfTheReport() throws {
@@ -172,10 +179,12 @@ struct CLITests {
         let rig = try CLIRig(stats: sample, source: .battery(percent: 64))
         let r = rig.run("status", "--json")
         #expect(r.code == 0)
-        guard case .ok(let report) = try IPCClient(path: rig.path).send(.status) else {
+        guard case .ok(var report) = try IPCClient(path: rig.path).send(.status) else {
             Issue.record("expected ok"); return
         }
-        // Same bytes as the wire encoding: sorted snake_case keys, schema_version, explicit nulls.
+        // Same bytes as the wire encoding: sorted snake_case keys, schema_version, explicit nulls,
+        // with the command line's own version added.
+        report.versions.cli = GolemVersion.current
         #expect(r.out == String(decoding: try WireJSON.encoder().encode(report), as: UTF8.self))
         #expect(!r.out.contains("\n"))
         #expect(try WireJSON.decode(StatusReport.self, from: Data(r.out.utf8)) == report)
@@ -353,7 +362,7 @@ struct CLITests {
 
     @Test func refusedConnectionIsNotRunning() throws {
         // A socket file with nobody listening refuses the connection.
-        let path = "/tmp/hm-cli-dead-\(UUID().uuidString.prefix(8)).sock"
+        let path = "/tmp/golem-cli-dead-\(UUID().uuidString.prefix(8)).sock"
         let fd = socket(AF_UNIX, SOCK_STREAM, 0)
         var addr = try #require(unixAddress(path))
         let bound = withUnsafePointer(to: &addr) {
@@ -404,6 +413,13 @@ struct CLITests {
             #expect(h.err == "")
             #expect(h.out.contains("USAGE: golem threshold <percent>"))
         }
+    }
+
+    @Test func versionPrintsTheBuildVersionOnStdout() {
+        let r = runCLI(["--version"], path: missingSocket)
+        #expect(r.code == 0)
+        #expect(r.err == "")
+        #expect(r.out.trimmingCharacters(in: .newlines) == GolemVersion.current)
     }
 
     @Test func daemonThresholdOutOfRangeMapsToBadUsage() throws {
@@ -933,6 +949,7 @@ struct StatusTextHiddenLinesTests {
         Temperature:    unavailable (thermal state: nominal)
         Remote access:  off
         Heartbeat:      off
+        Versions:       cli unknown, daemon unknown, agent unknown, homebrew unknown
         """)
     }
 
@@ -961,7 +978,9 @@ struct StatusTextHiddenLinesTests {
             Last guard sleep:      never
             Remote access:         off
             Heartbeat:             off
+            Versions:              cli unknown, daemon unknown, agent unknown, homebrew unknown
             """)
         }
     }
 }
+

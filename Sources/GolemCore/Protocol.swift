@@ -13,7 +13,7 @@ public struct Desired: Codable, Equatable, Sendable {
 
     public func encode(to encoder: Encoder) throws {
         var c = encoder.container(keyedBy: CodingKeys.self)
-        // `Protection.allCases` order, so the encoded array is stable.
+        // A Set has no fixed order, so encode in `Protection.allCases` order to keep the output stable.
         try c.encode(Protection.allCases.filter(active.contains), forKey: .active)
         try c.encode(snapshots, forKey: .snapshots)
     }
@@ -138,7 +138,9 @@ public enum Request: Codable, Equatable, Sendable {
 /// One response line on the daemon socket, tagged by `type`.
 public enum Response: Codable, Equatable, Sendable {
     case ok(StatusReport)
-    case readiness(AgentInfo?)
+    /// The agent the daemon knows of, and the daemon's own version (nil from an older daemon).
+    /// Wire: `{"type":"readiness","agent":…|null,"daemon_version":"1.2.3"}`, `daemon_version` omitted when nil.
+    case readiness(AgentInfo?, daemonVersion: String?)
     case desired(Desired)
     case error(IPCError)
     /// Reply to `set_password`: the web console addresses, plus `error` when the
@@ -151,7 +153,10 @@ public enum Response: Codable, Equatable, Sendable {
     /// Reply to `test_heartbeat`. Wire: `{"type":"heartbeat_test","result":{"type":"success","status":200}}`.
     case heartbeatTest(HeartbeatTestResult)
 
-    enum CodingKeys: String, CodingKey { case type, status, agent, desired, error, addresses, url, result }
+    enum CodingKeys: String, CodingKey {
+        case type, status, agent, desired, error, addresses, url, result
+        case daemonVersion = "daemon_version"
+    }
 
     public func encode(to encoder: Encoder) throws {
         var c = encoder.container(keyedBy: CodingKeys.self)
@@ -159,9 +164,10 @@ public enum Response: Codable, Equatable, Sendable {
         case .ok(let r):
             try c.encode("ok", forKey: .type)
             try c.encode(r, forKey: .status)
-        case .readiness(let a):
+        case .readiness(let a, let daemonVersion):
             try c.encode("readiness", forKey: .type)
             try c.encode(a, forKey: .agent)
+            try c.encodeIfPresent(daemonVersion, forKey: .daemonVersion)
         case .desired(let d):
             try c.encode("desired", forKey: .type)
             try c.encode(d, forKey: .desired)
@@ -186,7 +192,9 @@ public enum Response: Codable, Equatable, Sendable {
         let type = try c.decode(String.self, forKey: .type)
         switch type {
         case "ok": self = .ok(try c.decode(StatusReport.self, forKey: .status))
-        case "readiness": self = .readiness(try c.decodeIfPresent(AgentInfo.self, forKey: .agent))
+        case "readiness":
+            self = .readiness(try c.decodeIfPresent(AgentInfo.self, forKey: .agent),
+                              daemonVersion: try c.decodeIfPresent(String.self, forKey: .daemonVersion))
         case "desired": self = .desired(try c.decode(Desired.self, forKey: .desired))
         case "error": self = .error(try c.decode(IPCError.self, forKey: .error))
         case "web_console":

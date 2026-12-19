@@ -35,31 +35,37 @@ public struct AgentInfo: Codable, Equatable, Sendable {
     public let inputMonitoringGranted: Bool
     /// Built-in display, input and mic as the agent read them; nil from an agent older than the field.
     public let hardware: AgentHardware?
-    public init(uid: UInt32, inputMonitoringGranted: Bool, hardware: AgentHardware? = nil) {
+    /// The agent's own version; nil from an agent older than the field.
+    public let version: String?
+    public init(uid: UInt32, inputMonitoringGranted: Bool, hardware: AgentHardware? = nil, version: String? = nil) {
         self.uid = uid
         self.inputMonitoringGranted = inputMonitoringGranted
         self.hardware = hardware
+        self.version = version
     }
     enum CodingKeys: String, CodingKey {
         case uid
         case inputMonitoringGranted = "input_monitoring_granted"
         case hardware
+        case version
     }
 
-    /// An `agent_hello` from an older agent has no `hardware` key and decodes as nil.
+    /// An `agent_hello` from an older agent has no `hardware` or `version` key and decodes them as nil.
     public init(from decoder: Decoder) throws {
         let c = try decoder.container(keyedBy: CodingKeys.self)
         uid = try c.decode(UInt32.self, forKey: .uid)
         inputMonitoringGranted = try c.decode(Bool.self, forKey: .inputMonitoringGranted)
         hardware = try c.decodeIfPresent(AgentHardware.self, forKey: .hardware)
+        version = try c.decodeIfPresent(String.self, forKey: .version)
     }
 
-    /// Omits `hardware` when nil, so a hello without a reading is byte-identical to the older form.
+    /// Omits `hardware` and `version` when nil, so such a hello is byte-identical to the older form.
     public func encode(to encoder: Encoder) throws {
         var c = encoder.container(keyedBy: CodingKeys.self)
         try c.encode(uid, forKey: .uid)
         try c.encode(inputMonitoringGranted, forKey: .inputMonitoringGranted)
         try c.encodeIfPresent(hardware, forKey: .hardware)
+        try c.encodeIfPresent(version, forKey: .version)
     }
 }
 
@@ -119,7 +125,7 @@ public struct State: Codable, Equatable, Sendable {
         remoteAccess = try c.decodeIfPresent(Bool.self, forKey: .remoteAccess) ?? false
     }
 
-    /// Headless mode off, all protections enabled, threshold 20.
+    /// Headless mode off, every protection enabled, and the default battery threshold.
     public static let initial = State(
         headlessMode: false,
         protections: Dictionary(uniqueKeysWithValues: Protection.allCases.map { ($0, true) }),

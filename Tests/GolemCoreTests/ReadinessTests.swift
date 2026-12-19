@@ -13,19 +13,32 @@ private func randomFacts(_ g: inout SeededRandom) -> Facts {
         autoLoginUID: [nil, owner, 502].randomElement(using: &g)!,
         ownerUID: Bool.random(using: &g) ? owner : nil,
         autorestartSupported: Bool.random(using: &g),
-        powerAttachStart: Bool.random(using: &g)
+        powerAttachStart: Bool.random(using: &g),
+        versions: Versions(cli: randomVersion(&g), daemon: randomVersion(&g), agent: randomVersion(&g),
+                           homebrew: randomVersion(&g))
     )
 }
+
+private func randomVersion(_ g: inout SeededRandom) -> String? { ["1.0.0", "1.0.1", nil].randomElement(using: &g)! }
 
 private func with(_ f: Facts, fileVault: Bool? = nil, autoLoginUID: UInt32?? = nil) -> Facts {
     Facts(appleSilicon: f.appleSilicon, macOSMajor: f.macOSMajor, daemonUp: f.daemonUp, agent: f.agent,
           fileVault: fileVault ?? f.fileVault, autoLoginUID: autoLoginUID ?? f.autoLoginUID, ownerUID: f.ownerUID,
-          autorestartSupported: f.autorestartSupported, powerAttachStart: f.powerAttachStart)
+          autorestartSupported: f.autorestartSupported, powerAttachStart: f.powerAttachStart, versions: f.versions)
 }
+
+private func with(_ f: Facts, daemonUp: Bool? = nil, agent: AgentInfo?? = nil, versions: Versions) -> Facts {
+    Facts(appleSilicon: f.appleSilicon, macOSMajor: f.macOSMajor, daemonUp: daemonUp ?? f.daemonUp,
+          agent: agent ?? f.agent, fileVault: f.fileVault, autoLoginUID: f.autoLoginUID, ownerUID: f.ownerUID,
+          autorestartSupported: f.autorestartSupported, powerAttachStart: f.powerAttachStart, versions: versions)
+}
+
+private let sameVersions = Versions(cli: "1.2.3", daemon: "1.2.3", agent: "1.2.3", homebrew: "1.2.3")
 
 private let ready = Facts(appleSilicon: true, macOSMajor: Readiness.currentMacOSMajor, daemonUp: true,
                           agent: AgentInfo(uid: owner, inputMonitoringGranted: true), fileVault: false,
-                          autoLoginUID: owner, ownerUID: owner, autorestartSupported: true, powerAttachStart: false)
+                          autoLoginUID: owner, ownerUID: owner, autorestartSupported: true, powerAttachStart: false,
+                          versions: sameVersions)
 
 @Suite("Readiness warnings never become unmet items")
 struct ReadinessTests {
@@ -52,7 +65,7 @@ struct ReadinessTests {
         let r = readiness(ready)
         #expect(r.items.allSatisfy { $0.state == .met })
         #expect(r.items.map(\.name) == ["Daemon running", "Agent running", "Input Monitoring granted",
-                                        "Supported platform", "Automatic login user is the owner"])
+                                        "Supported platform", "Automatic login user is the owner", "Versions match"])
         #expect(r.warnings == [Readiness.diskReadableWarning])
         #expect(readinessExitCode(r.items) == 0)
     }
@@ -60,7 +73,8 @@ struct ReadinessTests {
     @Test func inputMonitoringNeedsScreenAndDaemonNeedsRemoteLogin() {
         let f = Facts(appleSilicon: true, macOSMajor: Readiness.currentMacOSMajor, daemonUp: false,
                       agent: AgentInfo(uid: owner, inputMonitoringGranted: false), fileVault: true,
-                      autoLoginUID: owner, ownerUID: owner, autorestartSupported: true, powerAttachStart: true)
+                      autoLoginUID: owner, ownerUID: owner, autorestartSupported: true, powerAttachStart: true,
+                      versions: sameVersions)
         let r = readiness(f)
         #expect(r.items[0].state == .unmet(action: r.items[0].state.action!, needs: .remoteLogin))
         #expect(r.items[2].state == .unmet(action: r.items[2].state.action!, needs: .screen))
@@ -73,7 +87,7 @@ struct ReadinessTests {
     func unsupportedPlatformCannotBeMetAndKeepsExitZero(appleSilicon: Bool, major: Int) {
         let f = Facts(appleSilicon: appleSilicon, macOSMajor: major, daemonUp: true, agent: ready.agent,
                       fileVault: false, autoLoginUID: owner, ownerUID: owner, autorestartSupported: true,
-                      powerAttachStart: false)
+                      powerAttachStart: false, versions: sameVersions)
         let r = readiness(f)
         guard case .cannotBeMet(let reason) = r.items[3].state else { Issue.record("expected cannotBeMet"); return }
         #expect(reason.contains("behaviour not guaranteed"))
@@ -101,6 +115,35 @@ struct ReadinessTests {
                       fileVault: false, autoLoginUID: owner, ownerUID: owner, autorestartSupported: false,
                       powerAttachStart: false)
         #expect(readiness(f).warnings.contains(Readiness.manualPowerOnWarning))
+    }
+
+    /// The "Versions match" item is unmet exactly when `versionSkew` says so.
+    @Test(arguments: propertySeeds)
+    func versionsItemFollowsSkew(seed: UInt64) {
+        var g = SeededRandom(seed: seed)
+        for _ in 0..<propertyIterations {
+            let f = randomFacts(&g)
+            let item = readiness(f).items.first { $0.name == "Versions match" }!
+            let skew = versionSkew(f.versions, daemonUp: f.daemonUp, agentUp: f.agent != nil)
+            #expect((item.state == .met) == !skew)
+            if skew { #expect(readinessExitCode(readiness(f).items) == 1) }
+        }
+    }
+
+    @Test func skewIsUnmetWithReinstallActionAndListsVersions() {
+        let f = with(ready, agent: .some(nil),
+                     versions: Versions(cli: "1.2.3", daemon: "1.2.3", agent: "1.2.3", homebrew: "1.2.4"))
+        let item = readiness(f).items.first { $0.name == "Versions match" }!
+        guard case .unmet(let action, let needs) = item.state else { Issue.record("expected unmet"); return }
+        #expect(needs == .remoteLogin)
+        #expect(action.contains(Readiness.reinstallAction))
+        // The stopped agent shows unknown even though a version was passed for it.
+        #expect(action.contains("cli 1.2.3, daemon 1.2.3, agent unknown, homebrew 1.2.4"))
+    }
+
+    @Test func noSkewWithStoppedPartsIsMet() {
+        let f = with(ready, daemonUp: false, agent: .some(nil), versions: Versions(cli: "9.9.9", homebrew: "1.2.3"))
+        #expect(readiness(f).items.first { $0.name == "Versions match" }!.state == .met)
     }
 
     /// The boot preference text says nothing about a lid, so it reads right on a desktop Mac.

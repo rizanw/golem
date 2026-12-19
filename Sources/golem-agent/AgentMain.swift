@@ -11,7 +11,7 @@ protocol LidNotifying: AnyObject {
     func observeLid(on queue: DispatchQueue, _ handler: @escaping () -> Void)
 }
 
-/// Polls `AppleClamshellState` (the same read as `PowerControl.lidState`) and reports each change.
+/// Polls `AppleClamshellState` (the same value `PowerControl.lidState` reads) and reports each change.
 final class ClamshellPoller: LidNotifying, @unchecked Sendable {
     let interval: TimeInterval
     private let read: () -> LidState
@@ -39,9 +39,10 @@ final class ClamshellPoller: LidNotifying, @unchecked Sendable {
     }
 }
 
-/// The user-session agent: a request connection for `agentHello`, `snapshot` and `agentState`,
-/// a subscribe connection on which the daemon pushes `Desired`. Either failing closes both and retries
-/// after `retryInterval` (2 seconds), so a daemon restart needs no agent restart.
+/// The agent that runs in the owner's login session. It keeps two connections to the daemon: a request
+/// connection for `agentHello`, `snapshot` and `agentState`, and a subscribe connection on which the daemon
+/// pushes `Desired`. If either fails, both are closed and it reconnects after `retryInterval` (2 seconds by
+/// default), so a daemon restart never needs the agent restarted.
 final class Agent: @unchecked Sendable {
     let path: String
     let retryInterval: TimeInterval
@@ -54,7 +55,7 @@ final class Agent: @unchecked Sendable {
     private var request: IPCClient?
     private var subscription: IPCClient?
     private var stopped = false
-    /// Set for each new session: the daemon may have restarted and lost the last `agentState`.
+    /// Set on each new session, because the daemon may have restarted and forgotten the last `agentState`.
     private var needsReport = false
     private var wake: WakeNotifying?
     private var lid: LidNotifying?
@@ -75,10 +76,12 @@ final class Agent: @unchecked Sendable {
     static func currentInfo() -> AgentInfo {
         AgentInfo(uid: getuid(),
                   inputMonitoringGranted: IOHIDCheckAccess(kIOHIDRequestTypeListenEvent) == kIOHIDAccessTypeGranted,
-                  hardware: HardwareReader().read())
+                  hardware: HardwareReader().read(),
+                  version: GolemVersion.current)
     }
 
-    /// Starts the connection thread and re-engages on wake and on lid change.
+    /// Starts the connection thread, and re-engages protections after wake, on a lid change and whenever
+    /// a driver reports that its device changed.
     func start(wake: WakeNotifying? = nil, lid: LidNotifying? = nil) {
         queue.sync {
             self.wake = wake
@@ -98,7 +101,7 @@ final class Agent: @unchecked Sendable {
         t.start()
     }
 
-    /// Ends the connection thread; for tests.
+    /// Ends the connection thread. Used by tests.
     func stop() {
         queue.sync {
             stopped = true
@@ -124,7 +127,7 @@ final class Agent: @unchecked Sendable {
         }
     }
 
-    /// One connected session; returns only by throwing when a connection ends.
+    /// One connected session. It never returns normally; it throws when either connection ends.
     private func session() throws {
         let req = try IPCClient(path: path)
         switch try req.send(.agentHello(info())) {
@@ -166,7 +169,7 @@ final class Agent: @unchecked Sendable {
         do { try reconciler.reapply(only: only, link: link) } catch { drop(error) }
     }
 
-    /// A failed request closes both connections; the connection thread reconnects and the daemon
+    /// A failed request closes both connections. The connection thread then reconnects, and the daemon
     /// sends the current `Desired` again on the new subscribe connection.
     private func drop(_ error: Error) {
         log("lost golemd: \(error)")

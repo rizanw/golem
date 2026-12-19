@@ -5,7 +5,7 @@ import GolemSystem
 @testable import golemd
 
 private final class ServerRig {
-    let path = "/tmp/hm-\(UUID().uuidString.prefix(8)).sock"
+    let path = "/tmp/golem-\(UUID().uuidString.prefix(8)).sock"
     let queue = DispatchQueue(label: "test.controller")
     let store = FakeStore()
     let power = FakePowerControl()
@@ -37,7 +37,7 @@ struct IPCTests {
         }
         #expect(s2.lowBatteryThreshold == 15)
         #expect(try client.send(.command(.setThreshold(99), confirm: false)) == .error(.command(.thresholdOutOfRange)))
-        #expect(try client.send(.readiness) == .readiness(nil))
+        #expect(try client.send(.readiness) == .readiness(nil, daemonVersion: GolemVersion.current))
     }
 
     @Test func subscribeGetsCurrentThenPushedDesired() throws {
@@ -76,7 +76,7 @@ struct IPCTests {
     @Test func peerCredentialIsTheConnectingUser() throws {
         let rig = try ServerRig(owner: getuid())
         _ = try IPCClient(path: rig.path).send(.status)
-        // Owner check passed above only if LOCAL_PEERCRED returned our uid; confirm the negative too.
+        // The owner check above passes only if LOCAL_PEERCRED returned our uid; with no owner set, the same caller is refused (unless it is root).
         rig.store.owner = nil
         let r = try IPCClient(path: rig.path).send(.status)
         #expect(r == (getuid() == 0 ? r : .error(.notAuthorised)))
@@ -128,7 +128,7 @@ struct IPCResponsivenessTests {
     }
 
     @Test func peerThatNeverReadsDoesNotStallOthers() throws {
-        let path = "/tmp/hm-\(UUID().uuidString.prefix(8)).sock"
+        let path = "/tmp/golem-\(UUID().uuidString.prefix(8)).sock"
         let queue = DispatchQueue(label: "test.stall")
         let store = FakeStore()
         store.owner = getuid()
@@ -169,7 +169,7 @@ struct IPCResponsivenessTests {
 struct IPCRemoteAccessTests {
     /// A blocked turn-on answers over the socket with `remote_access_blocked`.
     @Test func blockedTurnOnRepliesOverTheSocket() throws {
-        let path = "/tmp/hm-\(UUID().uuidString.prefix(8)).sock"
+        let path = "/tmp/golem-\(UUID().uuidString.prefix(8)).sock"
         let queue = DispatchQueue(label: "test.ipc.remote")
         let store = FakeStore()
         store.owner = getuid()

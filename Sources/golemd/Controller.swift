@@ -35,8 +35,8 @@ final class Controller: @unchecked Sendable {
     let source: PowerSourcing
     weak var agent: AgentPushing?
     let now: () -> Date
-    /// Whether an external display is attached; used only for the sleep warning. The daemon passes
-    /// `{ false }`: no reliable source, and a wrong `true` would skip the warning.
+    /// Whether an external display is attached; used only for the sleep warning. The daemon always passes
+    /// `{ false }`: macOS has no reliable source for this, and a wrong `true` would skip the warning.
     let externalDisplay: () -> Bool
     /// Battery health, CPU, memory and temperature for `status`; nil leaves those fields null.
     let stats: SystemStatsProviding?
@@ -77,6 +77,10 @@ final class Controller: @unchecked Sendable {
     var onHeartbeatChanged: ((String?, Int) -> Void)?
     /// Set by `Daemon`: the heartbeat sender that runs test sends.
     var heartbeat: HeartbeatService?
+    /// This daemon's version, reported on `readiness` and in `status`.
+    var daemonVersion = GolemVersion.current
+    /// The Golem version Homebrew installed, read on every status report; nil when there is none.
+    var homebrewVersion: () -> String? = { Homebrew.installedVersion() }
     /// Settings left alone when headless mode last turned off, because they had been changed by hand.
     private(set) var lastChangedByHand: [String] = []
 
@@ -114,7 +118,7 @@ final class Controller: @unchecked Sendable {
         case .status:
             return .ok(statusReport())
         case .readiness:
-            return .readiness(agentInfo)
+            return .readiness(agentInfo, daemonVersion: daemonVersion)
         case .command(.setRemoteAccess, _):
             // Answered asynchronously by `handleRemoteAccess`; the IPC server and WebAPI route it there.
             return .error(.system("set_remote_access must go through handleRemoteAccess"))
@@ -348,7 +352,7 @@ final class Controller: @unchecked Sendable {
         // Missing hardware is refused first; nothing is stored.
         if let e = hardwareRefusal(c, hardware) { return .error(.command(e)) }
 
-        // Checked before anything changes.
+        // Turning headless mode off may let the Mac sleep, so ask for confirmation before anything changes.
         if case .setMode(false) = c, prevState.headlessMode,
            needsConfirmation(c, risk: sleepRisk(), confirm: confirm) {
             return .error(.confirmationRequired(warning: sleepWarning))
@@ -489,9 +493,9 @@ final class Controller: @unchecked Sendable {
 
     // MARK: Start-up
 
-    /// Headless mode, the protections, the threshold and the record are taken as stored.
-    /// With mode on the policy is applied again; a missing ledger entry is added, an existing one is kept.
-    /// With mode off nothing is touched.
+    /// Picks up where the daemon left off, using the saved state as is. If headless mode was on, its settings
+    /// are applied again: a setting missing from the ledger is recorded now, one already there keeps its
+    /// original value. If headless mode was off, nothing on the Mac is touched.
     func start() {
         defer { agent?.push(desired) }
         guard state.headlessMode else { return }
@@ -557,6 +561,9 @@ final class Controller: @unchecked Sendable {
             }
             prots[p] = .init(enabled: state.protections[p] ?? false, active: isActive, applied: applied, reason: reason)
         }
+        // `cli` is left for the command line to fill; a disconnected agent's last version is not current.
+        let versions = Versions(daemon: daemonVersion, agent: connected ? agentInfo?.version : nil,
+                                homebrew: homebrewVersion())
         return StatusReport(
             headlessMode: state.headlessMode,
             protections: prots,
@@ -574,7 +581,9 @@ final class Controller: @unchecked Sendable {
             stateReset: stateReset,
             remoteAccess: remoteStatus,
             heartbeat: heartbeatStatus,
-            hardware: hardware
+            hardware: hardware,
+            versions: versions,
+            versionSkew: versionSkew(versions, daemonUp: true, agentUp: connected)
         )
     }
 }

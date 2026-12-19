@@ -27,7 +27,7 @@ let sampleReport = StatusReport(
 struct ProtocolTests {
     @Test func statusReportGolden() throws {
         let json = String(decoding: try WireJSON.encoder().encode(sampleReport), as: UTF8.self)
-        let golden = #"{"battery_cycles":212,"battery_health_percent":91,"battery_percent":64,"cpu_load_percent":12.5,"hardware":{"battery":null,"built_in_display":null,"built_in_input":null,"built_in_mic":null,"lid":null},"headless_mode":true,"heartbeat":{"host":null,"last_success_at":null,"on":false},"last_guard_sleep":{"at":"2025-12-15T12:00:00Z","battery_percent":20},"left_unchanged":[],"low_battery_threshold":20,"memory_total_bytes":17179869184,"memory_used_bytes":8589934592,"power_source":"battery","protections":{"display":{"active":true,"applied":true,"enabled":true,"reason":null},"input":{"active":true,"applied":false,"enabled":true,"reason":"Input Monitoring not granted"},"mic":{"active":false,"applied":false,"enabled":false,"reason":null}},"remote_access":{"on":false,"reason":null,"ssh_host":null,"ssh_reachable":false,"web_console_url":null,"web_reachable":false},"schema_version":1,"state_reset":false,"temperature_c":null,"thermal_state":"nominal"}"#
+        let golden = #"{"battery_cycles":212,"battery_health_percent":91,"battery_percent":64,"cpu_load_percent":12.5,"hardware":{"battery":null,"built_in_display":null,"built_in_input":null,"built_in_mic":null,"lid":null},"headless_mode":true,"heartbeat":{"host":null,"last_success_at":null,"on":false},"last_guard_sleep":{"at":"2025-12-15T12:00:00Z","battery_percent":20},"left_unchanged":[],"low_battery_threshold":20,"memory_total_bytes":17179869184,"memory_used_bytes":8589934592,"power_source":"battery","protections":{"display":{"active":true,"applied":true,"enabled":true,"reason":null},"input":{"active":true,"applied":false,"enabled":true,"reason":"Input Monitoring not granted"},"mic":{"active":false,"applied":false,"enabled":false,"reason":null}},"remote_access":{"on":false,"reason":null,"ssh_host":null,"ssh_reachable":false,"web_console_url":null,"web_reachable":false},"schema_version":1,"state_reset":false,"temperature_c":null,"thermal_state":"nominal","version_skew":false,"versions":{"agent":null,"cli":null,"daemon":null,"homebrew":null}}"#
         #expect(json == golden)
         #expect(try WireJSON.decode(StatusReport.self, from: Data(json.utf8)) == sampleReport)
     }
@@ -94,7 +94,7 @@ struct ProtocolTests {
         r.batteryHealthPercent = nil; r.batteryCycles = nil; r.cpuLoadPercent = nil
         r.memoryUsedBytes = nil; r.memoryTotalBytes = nil; r.lastGuardSleep = nil
         let obj = try JSONSerialization.jsonObject(with: WireJSON.encoder().encode(r)) as! [String: Any]
-        #expect(obj.count == 19)
+        #expect(obj.count == 21)
         for key in ["battery_percent", "battery_health_percent", "battery_cycles", "cpu_load_percent",
                     "memory_used_bytes", "memory_total_bytes", "temperature_c", "last_guard_sleep"] {
             #expect(obj[key] is NSNull, "\(key) should be null")
@@ -155,7 +155,9 @@ struct ProtocolTests {
 
     @Test func responsesRoundTrip() throws {
         let responses: [Response] = [
-            .ok(sampleReport), .readiness(nil), .readiness(AgentInfo(uid: 501, inputMonitoringGranted: false)),
+            .ok(sampleReport), .readiness(nil, daemonVersion: nil),
+            .readiness(AgentInfo(uid: 501, inputMonitoringGranted: false), daemonVersion: nil),
+            .readiness(AgentInfo(uid: 501, inputMonitoringGranted: true, version: "1.2.3"), daemonVersion: "1.2.4"),
             .desired(Desired(active: [.display], snapshots: [.display: .display(brightness: 0.75)])),
             .error(.notAuthorised), .error(.confirmationRequired(warning: sleepWarning)),
             .error(.command(.thresholdOutOfRange)), .error(.system("pmset failed")),
@@ -176,7 +178,8 @@ struct ProtocolTests {
         (Response.error(.notAuthorised), #"{"error":{"code":"not_authorised","message":null},"type":"error"}"#),
         (.error(.confirmationRequired(warning: "w")), #"{"error":{"code":"confirmation_required","message":"w"},"type":"error"}"#),
         (.error(.command(.thresholdOutOfRange)), #"{"error":{"code":"threshold_out_of_range","message":null},"type":"error"}"#),
-        (.readiness(nil), #"{"agent":null,"type":"readiness"}"#),
+        (.readiness(nil, daemonVersion: nil), #"{"agent":null,"type":"readiness"}"#),
+        (.readiness(nil, daemonVersion: "1.2.3"), #"{"agent":null,"daemon_version":"1.2.3","type":"readiness"}"#),
         (.error(.remoteAccessBlocked([.notSignedIn, .notConnected])), #"{"error":{"code":"remote_access_blocked","message":null,"missing":["not_signed_in","not_connected"]},"type":"error"}"#),
         (.error(.command(.passwordTooShort)), #"{"error":{"code":"password_too_short","message":null},"type":"error"}"#),
         (.webConsole(addresses: ["http://192.168.1.10:8080", "http://mac.local:8080"], error: nil), #"{"addresses":["http://192.168.1.10:8080","http://mac.local:8080"],"type":"web_console"}"#),
@@ -237,7 +240,7 @@ struct HardwareWireTests {
 
             let data = try WireJSON.encoder().encode(r)
             let obj = try #require(try JSONSerialization.jsonObject(with: data) as? [String: Any])
-            #expect(Set(obj.keys) == Self.existingKeys.union(["hardware"]))
+            #expect(Set(obj.keys) == Self.existingKeys.union(["hardware", "versions", "version_skew"]))
             #expect(obj["schema_version"] as? Int == 1)
             let hw = try #require(obj["hardware"] as? [String: Any])
             #expect(Set(hw.keys) == Self.hardwareKeys)
@@ -264,6 +267,45 @@ struct HardwareWireTests {
         let decoded = try WireJSON.decode(StatusReport.self, from: JSONSerialization.data(withJSONObject: obj))
         #expect(decoded.hardware == .unknown)
         #expect(decoded == sampleReport)
+    }
+
+    @Test func reportWithVersionsRoundTrips() throws {
+        var r = sampleReport
+        r.versions = Versions(cli: "1.2.3", daemon: "1.2.3", agent: nil, homebrew: "1.2.4")
+        r.versionSkew = true
+        let json = String(decoding: try WireJSON.encoder().encode(r), as: UTF8.self)
+        #expect(json.contains(#""version_skew":true,"versions":{"agent":null,"cli":"1.2.3","daemon":"1.2.3","homebrew":"1.2.4"}"#))
+        #expect(try WireJSON.decode(StatusReport.self, from: Data(json.utf8)) == r)
+    }
+
+    @Test func reportWithoutVersionsDecodesUnknownAndNoSkew() throws {
+        var obj = try #require(try JSONSerialization.jsonObject(with: WireJSON.encoder().encode(sampleReport))
+            as? [String: Any])
+        obj.removeValue(forKey: "versions")
+        obj.removeValue(forKey: "version_skew")
+        let decoded = try WireJSON.decode(StatusReport.self, from: JSONSerialization.data(withJSONObject: obj))
+        #expect(decoded.versions == Versions())
+        #expect(decoded.versionSkew == false)
+        #expect(decoded == sampleReport)
+    }
+
+    @Test func versionsWithMissingKeysDecodeAsNil() throws {
+        let v = try WireJSON.decode(Versions.self, from: Data(#"{"cli":"1.0.0"}"#.utf8))
+        #expect(v == Versions(cli: "1.0.0"))
+    }
+
+    @Test func readinessFromOlderDaemonHasNoVersion() throws {
+        let line = Data(#"{"agent":{"input_monitoring_granted":true,"uid":501},"type":"readiness"}"#.utf8)
+        #expect(try WireJSON.decode(Response.self, from: line)
+            == .readiness(AgentInfo(uid: 501, inputMonitoringGranted: true), daemonVersion: nil))
+    }
+
+    @Test func agentHelloCarriesVersion() throws {
+        let request = Request.agentHello(AgentInfo(uid: 501, inputMonitoringGranted: true, version: "1.2.3"))
+        let line = try WireJSON.line(request)
+        #expect(String(decoding: line, as: UTF8.self)
+            == #"{"agent":{"input_monitoring_granted":true,"uid":501,"version":"1.2.3"},"type":"agent_hello"}"# + "\n")
+        #expect(try WireJSON.decode(Request.self, from: line) == request)
     }
 
     @Test func goldenHardware() throws {

@@ -62,12 +62,20 @@ public struct StatusReport: Codable, Equatable, Sendable {
     /// Settings this command left alone when it turned headless mode off, because they were changed by hand;
     /// empty for `status`.
     public var leftUnchanged: [String]
-    /// Remote access state and reachability. An additive key, so `schema_version` stays 1.
+
+    // The keys below were added after the first release of the report. Adding a key does not break
+    // older readers, so `schema_version` stays 1.
+
+    /// Remote access state and reachability.
     public var remoteAccess: RemoteAccessStatus
-    /// Heartbeat on/off, masked host and last success. An additive key, so `schema_version` stays 1.
+    /// Heartbeat on/off, masked host and last success.
     public var heartbeat: HeartbeatStatus
-    /// Battery, lid, built-in display, input and mic. An additive key, so `schema_version` stays 1.
+    /// Battery, lid, built-in display, input and mic.
     public var hardware: HardwareProfile
+    /// CLI, daemon, agent and Homebrew versions, nil where unknown.
+    public var versions: Versions
+    /// Whether the running parts disagree on their version, as the daemon judged it.
+    public var versionSkew: Bool
 
     public init(
         schemaVersion: Int = StatusReport.currentSchemaVersion,
@@ -88,7 +96,9 @@ public struct StatusReport: Codable, Equatable, Sendable {
         leftUnchanged: [String] = [],
         remoteAccess: RemoteAccessStatus = .off,
         heartbeat: HeartbeatStatus = .off,
-        hardware: HardwareProfile = .unknown
+        hardware: HardwareProfile = .unknown,
+        versions: Versions = Versions(),
+        versionSkew: Bool = false
     ) {
         self.schemaVersion = schemaVersion
         self.headlessMode = headlessMode
@@ -109,9 +119,12 @@ public struct StatusReport: Codable, Equatable, Sendable {
         self.remoteAccess = remoteAccess
         self.heartbeat = heartbeat
         self.hardware = hardware
+        self.versions = versions
+        self.versionSkew = versionSkew
     }
 
-    /// `noBattery` reports `mains`; `battery_percent` is null with no battery.
+    /// Splits a power state into the report's source and battery percent. A Mac with no battery
+    /// reports `mains`, and the percent is nil unless the Mac runs on battery.
     public static func source(of power: PowerState) -> (Source, Int?) {
         switch power {
         case .mains: return (.mains, nil)
@@ -140,9 +153,12 @@ public struct StatusReport: Codable, Equatable, Sendable {
         case remoteAccess = "remote_access"
         case heartbeat
         case hardware
+        case versions
+        case versionSkew = "version_skew"
     }
 
-    /// A report from an older daemon has no `hardware` key and decodes as all unknown.
+    /// A report from an older daemon has no `hardware`, `versions` or `version_skew` key; they decode as
+    /// all unknown and no skew.
     public init(from decoder: Decoder) throws {
         let c = try decoder.container(keyedBy: CodingKeys.self)
         schemaVersion = try c.decode(Int.self, forKey: .schemaVersion)
@@ -164,6 +180,8 @@ public struct StatusReport: Codable, Equatable, Sendable {
         remoteAccess = try c.decode(RemoteAccessStatus.self, forKey: .remoteAccess)
         heartbeat = try c.decode(HeartbeatStatus.self, forKey: .heartbeat)
         hardware = try c.decodeIfPresent(HardwareProfile.self, forKey: .hardware) ?? .unknown
+        versions = try c.decodeIfPresent(Versions.self, forKey: .versions) ?? Versions()
+        versionSkew = try c.decodeIfPresent(Bool.self, forKey: .versionSkew) ?? false
     }
 
     public func encode(to encoder: Encoder) throws {
@@ -187,6 +205,42 @@ public struct StatusReport: Codable, Equatable, Sendable {
         try c.encode(remoteAccess, forKey: .remoteAccess)
         try c.encode(heartbeat, forKey: .heartbeat)
         try c.encode(hardware, forKey: .hardware)
+        try c.encode(versions, forKey: .versions)
+        try c.encode(versionSkew, forKey: .versionSkew)
+    }
+}
+
+/// The version of each part of Golem, nil where the part is not running or not installed.
+/// Wire shape: `{"agent":null,"cli":"1.2.3","daemon":"1.2.3","homebrew":"1.2.3"}`, every key present.
+public struct Versions: Codable, Equatable, Sendable {
+    public var cli: String?
+    public var daemon: String?
+    public var agent: String?
+    public var homebrew: String?
+
+    public init(cli: String? = nil, daemon: String? = nil, agent: String? = nil, homebrew: String? = nil) {
+        self.cli = cli
+        self.daemon = daemon
+        self.agent = agent
+        self.homebrew = homebrew
+    }
+
+    enum CodingKeys: String, CodingKey { case cli, daemon, agent, homebrew }
+
+    public init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        cli = try c.decodeIfPresent(String.self, forKey: .cli)
+        daemon = try c.decodeIfPresent(String.self, forKey: .daemon)
+        agent = try c.decodeIfPresent(String.self, forKey: .agent)
+        homebrew = try c.decodeIfPresent(String.self, forKey: .homebrew)
+    }
+
+    public func encode(to encoder: Encoder) throws {
+        var c = encoder.container(keyedBy: CodingKeys.self)
+        try c.encode(cli, forKey: .cli)
+        try c.encode(daemon, forKey: .daemon)
+        try c.encode(agent, forKey: .agent)
+        try c.encode(homebrew, forKey: .homebrew)
     }
 }
 

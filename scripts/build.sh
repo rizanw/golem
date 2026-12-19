@@ -5,6 +5,13 @@
 #   golemd, golem, GolemAgent.app, xyz.rzndwb.golem.{daemon,agent}.plist
 #   Install from there with: sudo ./dist/golem install
 #
+# Version:
+#   - GOLEM_VERSION set: use it (a release passes the X.Y.Z of its tag).
+#   - otherwise: the output of `scripts/version.sh dev`, i.e. the newest version tag
+#     reachable from HEAD with -dev appended.
+#   Every binary carries the version in an embedded Info.plist, and so does the agent
+#   bundle's own Info.plist.
+#
 # Signing:
 #   - GOLEM_SIGN_IDENTITY set: sign with that identity (Developer ID name or SHA-1 hash).
 #   - otherwise: create a local self-signed code-signing certificate once, in a dedicated
@@ -20,21 +27,32 @@ ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 DIST="${GOLEM_DIST:-$ROOT/dist}"
 APP_NAME="GolemAgent.app"
 BUNDLE_ID="xyz.rzndwb.golem.agent"
-VERSION="${GOLEM_VERSION:-0.1.0}"
+VERSION="${GOLEM_VERSION:-$(cd "$ROOT" && scripts/version.sh dev)}"
 
 CERT_CN="${GOLEM_LOCAL_CERT_CN:-Golem Local Signing}"
 KEYCHAIN="${GOLEM_KEYCHAIN:-$HOME/Library/Keychains/golem-signing.keychain-db}"
 KEYCHAIN_PASSWORD="${GOLEM_KEYCHAIN_PASSWORD:-golem-local}"
-OPENSSL=/usr/bin/openssl   # LibreSSL: writes PKCS#12 that `security import` accepts.
+OPENSSL=/usr/bin/openssl   # the system LibreSSL, whose PKCS#12 files `security import` can read (OpenSSL 3's default ones it cannot)
 
 log() { printf '==> %s\n' "$*" >&2; }
 die() { printf 'build.sh: %s\n' "$*" >&2; exit 1; }
 
+[[ -n "$VERSION" && "$VERSION" != *[[:space:]]* ]] || die "bad version \"$VERSION\""
+
 # --- 1. Release build
-log "swift build -c release"
+# The version is part of the plist's path, so a new version changes the link command and
+# forces SwiftPM to relink every binary with the new plist.
+VERSION_PLIST="$ROOT/.build/golem-version/$VERSION/Info.plist"
+mkdir -p "$(dirname "$VERSION_PLIST")"
+plutil -create xml1 "$VERSION_PLIST"
+plutil -insert CFBundleShortVersionString -string "$VERSION" "$VERSION_PLIST"
+plutil -insert CFBundleVersion -string "$VERSION" "$VERSION_PLIST"
+LINK_VERSION=(-Xlinker -sectcreate -Xlinker __TEXT -Xlinker __info_plist -Xlinker "$VERSION_PLIST")
+
+log "swift build -c release (version $VERSION)"
 cd "$ROOT"
-swift build -c release
-BIN="$(swift build -c release --show-bin-path)"
+swift build -c release "${LINK_VERSION[@]}"
+BIN="$(swift build -c release "${LINK_VERSION[@]}" --show-bin-path)"
 for p in golemd golem golem-agent; do
     [[ -x "$BIN/$p" ]] || die "missing build product $BIN/$p"
 done
@@ -86,8 +104,9 @@ plutil -lint "$DIST/$APP_NAME/Contents/Info.plist" >/dev/null
 # --- 3. Resolve the signing identity
 KEYCHAIN_ARGS=()
 
-# SHA-1 of the self-signed cert in our keychain, or empty. No -v: an untrusted
-# self-signed identity is hidden by -v, which would mint a new cert every run.
+# Prints the SHA-1 of the self-signed certificate in our keychain, or nothing. Don't add
+# -v: it hides untrusted identities, and ours is untrusted, so every build would create
+# a new certificate.
 local_identity_hash() {
     [[ -f "$KEYCHAIN" ]] || return 0
     security find-identity -p codesigning "$KEYCHAIN" 2>/dev/null \
@@ -100,7 +119,7 @@ ensure_keychain() {
         security create-keychain -p "$KEYCHAIN_PASSWORD" "$KEYCHAIN"
     fi
     security unlock-keychain -p "$KEYCHAIN_PASSWORD" "$KEYCHAIN"
-    security set-keychain-settings "$KEYCHAIN"   # no auto-lock timeout
+    security set-keychain-settings "$KEYCHAIN"   # no options: never auto-lock, so long builds and SSH sessions keep working
 }
 
 create_local_cert() {
@@ -148,7 +167,8 @@ else
     TIMESTAMP_ARGS=(--timestamp=none)
 fi
 
-# Never ad-hoc: refuse empty or "-".
+# An empty identity or "-" would make codesign sign ad-hoc, which breaks the Input
+# Monitoring grant on every rebuild, so stop here instead.
 [[ -n "$IDENTITY" && "$IDENTITY" != "-" ]] || die "no signing identity resolved; refusing ad-hoc signing"
 log "identity: $IDENTITY"
 

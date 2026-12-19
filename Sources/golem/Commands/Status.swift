@@ -9,7 +9,9 @@ struct Status: GolemCommand {
     var json = false
 
     func execute(_ env: CLIEnv) throws(CLIFailure) {
-        let report = try CLI.send(.status, env: env)
+        var report = try CLI.send(.status, env: env)
+        // The daemon cannot know which `golem` binary is asking, so the CLI fills in its own version.
+        report.versions.cli = GolemVersion.current
         if json {
             // The wire encoding: sorted snake_case keys, schema_version, explicit nulls.
             guard let data = try? WireJSON.encoder().encode(report) else {
@@ -47,6 +49,8 @@ enum StatusText {
         }
         rows.append(("Remote access", remote(r.remoteAccess)))
         rows.append(("Heartbeat", heartbeat(r.heartbeat, timeZone: timeZone, now: now)))
+        // The daemon answered, so it is up. A part whose version it could not learn is nil and prints as unknown.
+        rows.append(("Versions", versionList(r.versions, daemonUp: true, agentUp: true)))
 
         let width = rows.map(\.0.count).max()! + 1
         var lines = rows.map { ($0.0 + ":").padding(toLength: width + 1, withPad: " ", startingAt: 0) + $0.1 }
@@ -76,12 +80,13 @@ enum StatusText {
     static func protection(_ s: StatusReport.ProtectionStatus?) -> String {
         guard let s, s.enabled else { return "disabled" }
         guard s.active else { return "enabled, inactive" }
-        // An applied protection can still carry a reason (lid closed; trackpad held by macOS): show it.
+        // A reason is shown even when the protection is applied, e.g. "lid closed" or "trackpad held by macOS".
         if s.applied { return "enabled, active" + (s.reason.map { " (\($0))" } ?? "") }
         return "enabled, active, not applied" + (s.reason.map { " (\($0))" } ?? "")
     }
 
-    /// The remote access line: off, off with a failure, both, partly or not reachable.
+    /// The remote access line: off (with the failure, if any), on and reachable over SSH and the web console,
+    /// reachable over SSH only, or not reachable at all.
     static func remote(_ s: RemoteAccessStatus) -> String {
         let reason = s.reason ?? "unknown"
         guard s.on else { return s.reason.map { "off — \($0)" } ?? "off" }
@@ -98,7 +103,7 @@ enum StatusText {
         return "\(heartbeatState(h)) · \(last)"
     }
 
-    /// "on (hc-ping.com)" or "off": the masked result `heartbeat set|clear` print.
+    /// "on (hc-ping.com)" or "off", as printed by `heartbeat set` and `heartbeat clear`. Only the host is shown.
     static func heartbeatState(_ h: HeartbeatStatus) -> String {
         guard h.on else { return "off" }
         let host = h.host ?? HeartbeatURL.hidden

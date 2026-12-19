@@ -23,6 +23,8 @@ public struct Probes {
 
     public func facts(socketPath: String = IPCClient.defaultPath) -> Facts {
         let daemon = Probes.daemon(socketPath: socketPath)
+        let versions = Versions(cli: GolemVersion.current, daemon: daemon.version, agent: daemon.agent?.version,
+                                homebrew: Homebrew.installedVersion())
         let arm = Probes.appleSilicon()
         return Facts(
             appleSilicon: arm,
@@ -33,24 +35,27 @@ public struct Probes {
             autoLoginUID: autoLoginUID(),
             ownerUID: ownerUID(),
             autorestartSupported: autorestartSupported(),
-            powerAttachStart: arm && powerAttachStart()
+            powerAttachStart: arm && powerAttachStart(),
+            versions: versions
         )
     }
 
-    /// Hardware, not the running slice: true under Rosetta too.
+    /// Whether the Mac has an Apple silicon chip. It asks about the hardware, not the running process,
+    /// so the answer stays true when `golem` itself runs under Rosetta.
     public static func appleSilicon() -> Bool {
         var value: Int32 = 0
         var size = MemoryLayout<Int32>.size
         return sysctlbyname("hw.optional.arm64", &value, &size, nil, 0) == 0 && value == 1
     }
 
-    /// Whether the daemon answers, and the agent it knows of. A daemon that refuses this user still counts as up.
-    public static func daemon(socketPath: String) -> (up: Bool, agent: AgentInfo?) {
-        guard let client = try? IPCClient(path: socketPath) else { return (false, nil) }
+    /// Whether the daemon answers, the agent it knows of, and its own version (nil from an older daemon).
+    /// A daemon that refuses this user still counts as up.
+    public static func daemon(socketPath: String) -> (up: Bool, agent: AgentInfo?, version: String?) {
+        guard let client = try? IPCClient(path: socketPath) else { return (false, nil, nil) }
         switch try? client.send(.readiness) {
-        case .readiness(let agent)?: return (true, agent)
-        case nil: return (false, nil)
-        default: return (true, nil)
+        case .readiness(let agent, let version)?: return (true, agent, version)
+        case nil: return (false, nil, nil)
+        default: return (true, nil, nil)
         }
     }
 

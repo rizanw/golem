@@ -1,4 +1,4 @@
-// golem: the owner's terminal command.
+// The `golem` command-line tool, which the Mac's owner uses to query and control Golem.
 import ArgumentParser
 import Foundation
 import GolemCore
@@ -9,6 +9,7 @@ struct Golem: ParsableCommand {
     static let configuration = CommandConfiguration(
         commandName: "golem",
         abstract: "Query and control Golem.",
+        version: GolemVersion.current,
         subcommands: [Status.self, On.self, Off.self, Protect.self, Threshold.self, Password.self, Remote.self, Heartbeat.self, Check.self, Install.self, Uninstall.self]
     )
 
@@ -165,7 +166,7 @@ enum CLI {
         do {
             client = try IPCClient(path: env.socketPath)
         } catch {
-            // Socket missing or connection refused.
+            // The socket is missing or refuses connections, so the daemon is not running.
             throw .notRunning
         }
         let reply: Response
@@ -180,8 +181,8 @@ enum CLI {
         case .error(.command(.passwordTooShort)):
             throw .usage(passwordTooShort)
         case .error(.command(let e)):
-            // "Heartbeat off" and the URL refusals exit 1; the reason never quotes the entered text.
-            // Missing hardware prints its sentence, never the raw value.
+            // Heartbeat and missing-hardware errors print a readable sentence instead of the raw code.
+            // Heartbeat messages never quote the URL the owner typed, since it can hold a secret token.
             throw .failed(e.heartbeatMessage ?? e.hardwareMessage ?? e.rawValue)
         case .error(.notAuthorised):
             throw .failed("not authorised: only the owner may control Golem")
