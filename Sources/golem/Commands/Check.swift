@@ -39,6 +39,9 @@ enum CheckText {
             case .cannotBeMet(let reason):
                 lines.append("[cannot] \(item.name)")
                 lines.append("         Cannot be met on this Mac: \(reason)")
+            case .unknown(let reason):
+                lines.append("[unknown] \(item.name)")
+                lines.append("         Unknown: \(reason)")
             }
         }
         if !warnings.isEmpty {
@@ -81,6 +84,7 @@ struct CheckReport: Encodable {
             case .met: break
             case .unmet(let a, let n): (state, action, needs) = ("unmet", a, n)
             case .cannotBeMet(let r): (state, reason) = ("cannot_be_met", r)
+            case .unknown(let r): (state, reason) = ("unknown", r)
             }
             try i.encode(state, forKey: .state)
             try i.encode(action, forKey: .action)

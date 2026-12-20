@@ -21,6 +21,15 @@ private func randomFacts(_ g: inout SeededRandom) -> Facts {
 
 private func randomVersion(_ g: inout SeededRandom) -> String? { ["1.0.0", "1.0.1", nil].randomElement(using: &g)! }
 
+private func randomState(_ g: inout SeededRandom) -> ItemState {
+    switch Int.random(in: 0..<4, using: &g) {
+    case 0: .met
+    case 1: .unmet(action: "do it", needs: .remoteLogin)
+    case 2: .cannotBeMet(reason: "no")
+    default: .unknown(reason: "later")
+    }
+}
+
 private func with(_ f: Facts, fileVault: Bool? = nil, autoLoginUID: UInt32?? = nil) -> Facts {
     Facts(appleSilicon: f.appleSilicon, macOSMajor: f.macOSMajor, daemonUp: f.daemonUp, agent: f.agent,
           fileVault: fileVault ?? f.fileVault, autoLoginUID: autoLoginUID ?? f.autoLoginUID, ownerUID: f.ownerUID,
@@ -117,6 +126,19 @@ struct ReadinessTests {
         #expect(readiness(f).warnings.contains(Readiness.manualPowerOnWarning))
     }
 
+    /// Turning `.unknown` items into `.met` never changes the exit code.
+    @Test(arguments: propertySeeds)
+    func unknownNeverFailsTheCheck(seed: UInt64) {
+        var g = SeededRandom(seed: seed)
+        for _ in 0..<propertyIterations {
+            let items = (0..<Int.random(in: 0...8, using: &g)).map { Item(name: "i\($0)", state: randomState(&g)) }
+            let known = items.map { item -> Item in
+                if case .unknown = item.state { Item(name: item.name, state: .met) } else { item }
+            }
+            #expect(readinessExitCode(items) == readinessExitCode(known))
+        }
+    }
+
     /// The "Versions match" item is unmet exactly when `versionSkew` says so.
     @Test(arguments: propertySeeds)
     func versionsItemFollowsSkew(seed: UInt64) {
@@ -144,6 +166,22 @@ struct ReadinessTests {
     @Test func noSkewWithStoppedPartsIsMet() {
         let f = with(ready, daemonUp: false, agent: .some(nil), versions: Versions(cli: "9.9.9", homebrew: "1.2.3"))
         #expect(readiness(f).items.first { $0.name == "Versions match" }!.state == .met)
+    }
+
+    /// No agent leaves the grant unknown, not unmet, and does not fail the check by itself.
+    @Test func noAgentLeavesGrantUnknown() {
+        let f = with(ready, agent: .some(nil), versions: sameVersions)
+        let r = readiness(f)
+        #expect(r.items[2].state == .unknown(reason: Readiness.grantUnknownReason))
+        let withoutAgentItem = r.items.filter { $0.name != "Agent running" }
+        #expect(readinessExitCode(withoutAgentItem) == 0)
+    }
+
+    /// A running agent without the grant keeps the unmet item that needs a screen.
+    @Test func runningAgentWithoutGrantIsUnmetNeedingScreen() {
+        let f = with(ready, agent: .some(AgentInfo(uid: owner, inputMonitoringGranted: false)), versions: sameVersions)
+        #expect(readiness(f).items[2].state.action != nil)
+        if case .unmet(_, let needs) = readiness(f).items[2].state { #expect(needs == .screen) }
     }
 
     /// The boot preference text says nothing about a lid, so it reads right on a desktop Mac.

@@ -984,3 +984,46 @@ struct StatusTextHiddenLinesTests {
     }
 }
 
+// MARK: - Unknown items and version skew in `golem check`
+
+@Suite("Check output for unknown items and version skew")
+struct CheckUnknownAndSkewTests {
+    private let noAgentItems = [Item(name: "Input Monitoring granted", state: .unknown(reason: Readiness.grantUnknownReason))]
+
+    @Test func unknownItemPrintsReasonAndKeepsExitZero() {
+        #expect(CheckText.render(items: noAgentItems, warnings: []) == """
+        [unknown] Input Monitoring granted
+                 Unknown: \(Readiness.grantUnknownReason)
+        """)
+        #expect(readinessExitCode(noAgentItems) == 0)
+    }
+
+    @Test func unknownItemJSONHasStateAndReason() throws {
+        let data = try WireJSON.encoder().encode(CheckReport(items: noAgentItems, warnings: []))
+        let obj = try #require(try JSONSerialization.jsonObject(with: data) as? [String: Any])
+        #expect(obj["ready"] as? Bool == true)
+        let item = try #require((obj["items"] as? [[String: Any]])?.first)
+        #expect(item["state"] as? String == "unknown")
+        #expect(item["reason"] as? String == Readiness.grantUnknownReason)
+        #expect(item["action"] is NSNull)
+        #expect(item["needs"] is NSNull)
+    }
+
+    @Test func skewPrintsUnmetVersionsAndExitsOne() {
+        let me = getuid()
+        let facts = Facts(appleSilicon: true, macOSMajor: Readiness.currentMacOSMajor, daemonUp: true,
+                          agent: AgentInfo(uid: me, inputMonitoringGranted: true, version: "1.2.3"), fileVault: true,
+                          autoLoginUID: me, ownerUID: me, autorestartSupported: true, powerAttachStart: true,
+                          versions: Versions(cli: "1.2.3", daemon: "1.2.3", agent: "1.2.3", homebrew: "1.2.4"))
+        var out: [String] = []
+        var env = CLIEnv(socketPath: "/tmp/golem-unused.sock", out: { out.append($0) }, err: { _ in }, timeZone: .gmt)
+        env.facts = { _ in facts }
+        #expect(CLI.run(["check"], env: env) == 1)
+        #expect(out.joined(separator: "\n").contains("""
+        [unmet]  Versions match
+                 Versions differ (cli 1.2.3, daemon 1.2.3, agent 1.2.3, homebrew 1.2.4). \(Readiness.reinstallAction)
+                 Needs: Remote Login (SSH) only
+        """))
+    }
+}
+

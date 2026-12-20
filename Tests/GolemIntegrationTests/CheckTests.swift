@@ -65,9 +65,8 @@ struct CheckTests {
         [unmet]  Agent running
                  Log in as the owner so launchd starts the agent (xyz.rzndwb.golem.agent).
                  Needs: Remote Login (SSH) only
-        [unmet]  Input Monitoring granted
-                 Allow GolemAgent in System Settings > Privacy & Security > Input Monitoring.
-                 Needs: Screen Sharing or an external display
+        [unknown] Input Monitoring granted
+                 Unknown: \(Readiness.grantUnknownReason)
         [cannot] Supported platform
                  Cannot be met on this Mac: \(reason)
         [unmet]  Automatic login user is the owner

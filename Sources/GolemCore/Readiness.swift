@@ -9,6 +9,9 @@ public enum ItemState: Equatable, Sendable {
     case met
     case unmet(action: String, needs: Needs)
     case cannotBeMet(reason: String)
+    /// Not knowable yet, e.g. a grant only the agent can read while the agent is not running.
+    /// Never fails the check.
+    case unknown(reason: String)
 }
 
 public struct Item: Equatable, Sendable {
@@ -62,6 +65,7 @@ public enum Readiness {
     public static let diskReadableWarning =
         "FileVault is off: the disk is readable by anyone who takes this Mac."
     public static let reinstallAction = "Run `sudo /opt/homebrew/bin/golem install` again."
+    public static let grantUnknownReason = "known once the agent runs"
 }
 
 /// Builds the readiness check: a list of items, and warnings that are shown but never count as items.
@@ -78,9 +82,13 @@ public func readiness(_ f: Facts) -> (items: [Item], warnings: [String]) {
         action: "Log in as the owner so launchd starts the agent (xyz.rzndwb.golem.agent).",
         needs: .remoteLogin)))
 
-    items.append(Item(name: "Input Monitoring granted", state: f.agent?.inputMonitoringGranted == true ? .met : .unmet(
-        action: "Allow GolemAgent in System Settings > Privacy & Security > Input Monitoring.",
-        needs: .screen)))
+    let grant: ItemState = switch f.agent?.inputMonitoringGranted {
+    case nil: .unknown(reason: Readiness.grantUnknownReason)
+    case true?: .met
+    case false?: .unmet(action: "Allow GolemAgent in System Settings > Privacy & Security > Input Monitoring.",
+                        needs: .screen)
+    }
+    items.append(Item(name: "Input Monitoring granted", state: grant))
 
     let supported = f.appleSilicon && Readiness.supportedMacOSMajors.contains(f.macOSMajor)
     items.append(Item(name: "Supported platform", state: supported ? .met : .cannotBeMet(
@@ -112,7 +120,7 @@ public func versionList(_ v: Versions, daemonUp: Bool, agentUp: Bool) -> String 
     return parts.map { "\($0.0) \($0.1 ?? "unknown")" }.joined(separator: ", ")
 }
 
-/// Exit code of `golem check`: 1 when any item is unmet; `cannotBeMet` and warnings never change it.
+/// Exit code of `golem check`: 1 when any item is unmet; `cannotBeMet`, `unknown` and warnings never change it.
 public func readinessExitCode(_ items: [Item]) -> Int32 {
     items.contains { if case .unmet = $0.state { true } else { false } } ? 1 : 0
 }
