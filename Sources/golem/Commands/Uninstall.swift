@@ -7,7 +7,10 @@ import GolemSystem
 /// device snapshots are restored on the same path as `golem off`. Then it boots out both jobs, clears the
 /// pf anchor and deletes the files, the link and the state. A daemon that is down is started first.
 struct Uninstall: GolemCommand {
-    static let configuration = CommandConfiguration(abstract: "Turn headless mode off and remove Golem (run with sudo).")
+    static let configuration = CommandConfiguration(
+        abstract: "Turn headless mode off and remove Golem (run with sudo).",
+        discussion: ObtainText.paths
+    )
 
     @Flag(name: .long, help: "Confirm the sleep warning without being asked.")
     var yes = false

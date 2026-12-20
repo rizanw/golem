@@ -1,5 +1,6 @@
 import ArgumentParser
 import Foundation
+import GolemCore
 import GolemSystem
 
 /// `sudo golem install`: copies the build output into place, writes both
@@ -9,12 +10,18 @@ import GolemSystem
 struct Install: GolemCommand {
     static let configuration = CommandConfiguration(
         abstract: "Install Golem from the build output (run with sudo).",
-        discussion: "Run it from the build output: `sudo ./dist/golem install`."
+        discussion: "Run it from a Homebrew install (`sudo golem install`) or the build output (`sudo ./dist/golem install`).\n\(ObtainText.paths)"
     )
 
     func execute(_ env: CLIEnv) throws(CLIFailure) {
         try Installer(env: env.install, out: env.out, err: env.err).run()
     }
+}
+
+/// The two ways to obtain Golem, named in install and uninstall help and in every error that says to
+/// obtain or reinstall it.
+enum ObtainText {
+    static let paths = "Get Golem with `brew install rizanw/tap/golem`, or build it from source: see CONTRIBUTING.md."
 }
 
 /// What install touches outside itself, so tests can run it against a temp root without root rights.
@@ -27,9 +34,13 @@ struct InstallEnv {
     var root: URL
     /// Runs a tool; output holds stdout and stderr. nil when it cannot be launched.
     var run: Probes.Runner
-    /// Sets owner root:wheel on what install writes. Off in tests, which do not run as root.
+    /// Whether to make everything install writes owned by root:wheel. Off in tests, which do not run as root.
     var chownToRoot: Bool
     var pause: (TimeInterval) -> Void
+    /// Reads each program's code signature before anything is copied.
+    var signatures: any CodeSignatureReading = CodeSignature()
+    /// The release certificate's fingerprint; a set signed with another certificate installs with a warning.
+    var releaseSHA256: String = ReleaseCertificate.sha256
 
     static func live() -> InstallEnv {
         let exe = Bundle.main.executableURL ?? URL(fileURLWithPath: CommandLine.arguments[0])
@@ -60,8 +71,9 @@ struct InstallEnv {
 
 struct Installer {
     static let launchctl = "/bin/launchctl"
-    static let codesign = "/usr/bin/codesign"
     static let socketfilterfw = "/usr/libexec/ApplicationFirewall/socketfilterfw"
+    /// The Homebrew release's `golem`, present when Homebrew installed Golem.
+    static let kegGolem = "/opt/homebrew/opt/golem/libexec/golem"
     static let notRoot = "run with sudo"
 
     let env: InstallEnv
@@ -84,15 +96,32 @@ struct Installer {
         let items = ["golemd", "golem", InstallPaths.agentApp]
         let plists = [(InstallPaths.daemonLabel, InstallPaths.daemonPlist), (InstallPaths.agentLabel, InstallPaths.agentPlist)]
         let fm = FileManager.default
-        for name in items + plists.map({ "\($0.0).plist" }) where !fm.fileExists(atPath: env.source.appendingPathComponent(name).path) {
-            throw .failed("missing \(name) in \(env.source.path); run scripts/build.sh, then `sudo ./dist/golem install`")
+        // Check where we are running from first: the installed copy has no plists, so running install from
+        // it would otherwise fail below with a misleading "missing file" error.
+        let keg = at(Self.kegGolem)
+        let kegGolem = fm.fileExists(atPath: keg.path) ? keg.path : nil
+        if case .refuse(let reason) = installSource(running: env.source.resolvingSymlinksInPath().standardizedFileURL.path,
+                                                    installedDir: dir.resolvingSymlinksInPath().standardizedFileURL.path,
+                                                    kegGolem: kegGolem) {
+            throw .failed(kegGolem == nil ? "\(reason).\n\(ObtainText.paths)" : reason)
         }
-        if env.source.resolvingSymlinksInPath().standardizedFileURL.path == dir.resolvingSymlinksInPath().standardizedFileURL.path {
-            throw .failed("install runs from the build output, not the installed copy: `sudo ./dist/golem install`")
+        for name in items + plists.map({ "\($0.0).plist" }) where !fm.fileExists(atPath: env.source.appendingPathComponent(name).path) {
+            throw .failed("missing \(name) in \(env.source.path); reinstall Golem.\n\(ObtainText.paths)")
+        }
+
+        // 0. Signatures. Checked before anything is copied, so a refused build leaves the installed copy untouched.
+        let facts = items.map { env.signatures.facts(at: env.source.appendingPathComponent($0)) }
+        switch signatureVerdict(facts, release: env.releaseSHA256) {
+        case .install:
+            break
+        case .installWithWarning(let warning):
+            err("Warning: \(warning).")
+        case .refuse(let reason):
+            throw .failed("not installed: \(reason). Nothing was changed.\n\(ObtainText.paths)")
         }
 
         do {
-            // 1. Program files. Only these are replaced; state.json and ledger.json stay.
+            // 1. Program files. Only these are replaced; state.json and ledger.json are kept.
             try fm.createDirectory(at: dir, withIntermediateDirectories: true)
             try setMode(dir, 0o755)
             for name in items {
@@ -101,10 +130,6 @@ struct Installer {
                 try ownRoot(dst)
             }
             try ownRoot(dir, recursive: false)
-            let app = dir.appendingPathComponent(InstallPaths.agentApp).path
-            guard env.run(Self.codesign, ["--verify", "--deep", "--strict", app])?.status == 0 else {
-                throw CLIFailure.failed("the copied \(InstallPaths.agentApp) does not pass `codesign --verify`; rebuild with scripts/build.sh")
-            }
             out("Installed to \(InstallPaths.directory)")
 
             // 2. Owner record.
@@ -113,7 +138,7 @@ struct Installer {
             try ownRoot(ownerURL)
             out("Owner: \(Self.userName(owner)) (uid \(owner))")
 
-            // 3. launchd plists: launchd refuses ones that are not root:wheel 0644.
+            // 3. launchd plists. launchd refuses to load a plist that is not root:wheel 0644.
             for (label, path) in plists {
                 let dst = at(path)
                 try AtomicFile.write(try Data(contentsOf: env.source.appendingPathComponent("\(label).plist")), to: dst)
@@ -134,11 +159,13 @@ struct Installer {
             throw .failed("install failed: \(error.localizedDescription)")
         }
 
-        // 5. Application firewall: allow golemd, so a prompt nobody can answer on a headless Mac never
-        // blocks the web console port. Harmless when the firewall is off; a failure only warns.
+        // 5. Application firewall. Allow golemd up front, because on a headless Mac nobody is there to answer
+        // the "accept incoming connections?" prompt and the web console port would stay blocked. This is
+        // harmless when the firewall is off, and a failure only prints a warning.
         allowThroughFirewall(at(InstallPaths.directory).appendingPathComponent("golemd").path)
 
-        // 6. Jobs. A reinstall boots out the running job first so bootstrap does not fail as already loaded.
+        // 6. launchd jobs. On a reinstall the running job is booted out first, otherwise bootstrap fails
+        // because the job is already loaded.
         let daemon = load(domain: "system", label: InstallPaths.daemonLabel, plist: at(InstallPaths.daemonPlist))
         guard daemon.ok else {
             throw .failed("could not load \(InstallPaths.daemonLabel): \(daemon.detail)")
@@ -148,13 +175,14 @@ struct Installer {
         if agent.ok {
             out("Loaded \(InstallPaths.agentLabel)")
         } else {
-            // Over SSH with nobody logged in there is no GUI session yet; launchd starts the agent at login.
+            // Over SSH with nobody logged in there is no GUI session to load into yet; launchd will start the
+            // agent when the owner logs in, so this is only a note.
             err("Note: \(InstallPaths.agentLabel) starts at the owner's next login (\(agent.detail))")
         }
         out("Next: run `golem check`.")
     }
 
-    /// `socketfilterfw --add` then `--unblockapp` for `path`.
+    /// Adds `path` to the application firewall and marks it allowed (`socketfilterfw --add`, then `--unblockapp`).
     private func allowThroughFirewall(_ path: String) {
         for args in [["--add", path], ["--unblockapp", path]] {
             guard let r = env.run(Self.socketfilterfw, args), r.status == 0 else {
@@ -166,8 +194,8 @@ struct Installer {
         out("Allowed golemd through the application firewall")
     }
 
-    /// `launchctl bootout` (ignored when not loaded), then `bootstrap`, retried briefly while
-    /// the old job is still going away.
+    /// Unloads the job if it is loaded (`launchctl bootout`, errors ignored), then loads it with `bootstrap`.
+    /// Bootstrap is retried a few times because the old job can take a moment to go away.
     private func load(domain: String, label: String, plist: URL) -> (ok: Bool, detail: String) {
         _ = env.run(Self.launchctl, ["bootout", "\(domain)/\(label)"])
         var detail = ""
@@ -195,7 +223,7 @@ struct Installer {
         try FileManager.default.setAttributes([.posixPermissions: mode], ofItemAtPath: url.path)
     }
 
-    /// root:wheel on `url` and, for a directory, everything under it.
+    /// Makes `url` owned by root:wheel and, unless `recursive` is false, everything under it too.
     private func ownRoot(_ url: URL, recursive: Bool = true) throws {
         guard env.chownToRoot else { return }
         var paths = [url.path]

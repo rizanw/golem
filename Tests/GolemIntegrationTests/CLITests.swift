@@ -1027,3 +1027,37 @@ struct CheckUnknownAndSkewTests {
     }
 }
 
+// MARK: - Obtain text in install and uninstall
+
+@Suite("Obtain text")
+struct ObtainTextTests {
+    private func namesBothPaths(_ text: String) -> Bool {
+        text.contains("brew install rizanw/tap/golem") && text.contains("build it from source: see CONTRIBUTING.md")
+    }
+
+    @Test func obtainTextNamesBothPaths() {
+        #expect(namesBothPaths(ObtainText.paths))
+    }
+
+    @Test(arguments: ["install", "uninstall"])
+    func helpNamesBothPaths(_ command: String) {
+        let help = Golem.helpMessage(for: command == "install" ? Install.self : Uninstall.self, columns: 1_000)
+        #expect(namesBothPaths(help))
+    }
+
+    @Test func missingFilesErrorNamesBothPaths() throws {
+        let tmp = FileManager.default.temporaryDirectory.appendingPathComponent("golem-obtain-\(UUID().uuidString.prefix(8))")
+        try FileManager.default.createDirectory(at: tmp, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: tmp) }
+        let env = InstallEnv(euid: 0, environment: ["SUDO_UID": "501"], source: tmp, root: tmp,
+                             run: { _, _ in (0, "") }, chownToRoot: false, pause: { _ in })
+        var message = ""
+        do throws(CLIFailure) {
+            try Installer(env: env, out: { _ in }, err: { _ in }).run()
+        } catch {
+            if case .failed(let m) = error { message = m }
+        }
+        #expect(message.hasPrefix("missing golemd"))
+        #expect(namesBothPaths(message))
+    }
+}

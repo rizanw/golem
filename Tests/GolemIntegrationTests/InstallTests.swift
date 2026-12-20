@@ -1,5 +1,6 @@
 import Foundation
 import Testing
+import GolemCore
 import GolemSystem
 @testable import golem
 
@@ -13,6 +14,18 @@ struct InstallTests {
         func add(_ c: [String]) { lock.withLock { _items.append(c) } }
     }
 
+    static let releaseSHA = String(repeating: "ab", count: 32)
+    static let localSHA = String(repeating: "cd", count: 32)
+
+    /// Signature facts by program name; a program not listed is release-signed.
+    struct FakeSignatures: CodeSignatureReading {
+        var byName: [String: (valid: Bool, adHoc: Bool, sha: String?)] = [:]
+        func facts(at path: URL) -> SignatureFacts {
+            let f = byName[path.lastPathComponent] ?? (true, false, InstallTests.releaseSHA)
+            return SignatureFacts(path: path.path, valid: f.valid, adHoc: f.adHoc, leafSHA256: f.sha)
+        }
+    }
+
     struct Rig {
         let source: URL
         let root: URL
@@ -21,9 +34,12 @@ struct InstallTests {
         var err: [String] = []
         /// Exit status per "tool verb domain", e.g. "launchctl bootstrap gui/501".
         var status: [String: Int32] = [:]
+        var signatures = FakeSignatures()
+        /// When set, used instead of `signatures`, e.g. the live reader.
+        var reader: (any CodeSignatureReading)?
 
         init() throws {
-            let base = FileManager.default.temporaryDirectory.appendingPathComponent("hm-install-\(UUID().uuidString)")
+            let base = FileManager.default.temporaryDirectory.appendingPathComponent("golem-install-\(UUID().uuidString)")
             source = base.appendingPathComponent("dist")
             root = base.appendingPathComponent("root")
             let fm = FileManager.default
@@ -54,7 +70,9 @@ struct InstallTests {
                     return (status[key] ?? 0, status[key].map { _ in "Bootstrap failed: 5: Input/output error" } ?? "")
                 },
                 chownToRoot: false,
-                pause: { _ in }
+                pause: { _ in },
+                signatures: reader ?? signatures,
+                releaseSHA256: InstallTests.releaseSHA
             )
             let code = CLI.run(["install"], env: env)
             out = outLines
@@ -121,9 +139,9 @@ struct InstallTests {
             ["bootout", "gui/501/xyz.rzndwb.golem.agent"],
             ["bootstrap", "gui/501", agentPlist],
         ])
-        // Only launchctl, the signature check and the firewall allow-list run: no pmset, defaults or nvram
-        // (no power setting changes).
-        #expect(Set(rig.calls.items.map { $0[0] }) == ["/bin/launchctl", "/usr/bin/codesign", Installer.socketfilterfw])
+        // Only launchctl and the firewall allow-list run: no pmset, defaults, nvram or codesign
+        // (no power setting changes; signatures are read before the copy, not checked after it).
+        #expect(Set(rig.calls.items.map { $0[0] }) == ["/bin/launchctl", Installer.socketfilterfw])
     }
 
     @Test func addsGolemdToTheFirewallAllowedListBeforeLoadingTheDaemon() throws {
@@ -182,14 +200,127 @@ struct InstallTests {
         #expect(rig.calls.items.filter { $0.dropFirst().first == "bootstrap" }.count == 3)
     }
 
+    /// The installed copy holds no plists; the refusal still comes first and names both obtain paths.
     @Test func refusesToInstallFromTheInstalledCopy() throws {
         var rig = try Rig()
         #expect(rig.run() == 0)
-        let installed = rig.path(InstallPaths.directory)
-        for name in ["xyz.rzndwb.golem.daemon.plist", "xyz.rzndwb.golem.agent.plist"] {
-            try FileManager.default.copyItem(at: rig.source.appendingPathComponent(name), to: installed.appendingPathComponent(name))
+        let calls = rig.calls.items.count
+        #expect(rig.run(source: rig.path(InstallPaths.directory)) == 1)
+        let message = try #require(rig.err.last)
+        #expect(message.contains("not the installed copy"))
+        #expect(message.contains(ObtainText.paths))
+        #expect(rig.calls.items.count == calls)
+    }
+
+    /// With a Homebrew release present, the refusal names the command that installs it, and runs nothing.
+    @Test func installedCopyNamesTheKegCommandWhenHomebrewHasGolem() throws {
+        var rig = try Rig()
+        #expect(rig.run() == 0)
+        let keg = rig.path(Installer.kegGolem)
+        try FileManager.default.createDirectory(at: keg.deletingLastPathComponent(), withIntermediateDirectories: true)
+        try Data("cli".utf8).write(to: keg)
+        let calls = rig.calls.items.count
+        #expect(rig.run(source: rig.path(InstallPaths.directory)) == 1)
+        #expect(rig.err.last == "install runs from the Homebrew release, not the installed copy: run `sudo /opt/homebrew/bin/golem install`")
+        #expect(rig.calls.items.count == calls)
+    }
+
+    // MARK: signatures
+
+    @Test(arguments: [
+        ("golemd", (false, false, InstallTests.releaseSHA as String?), "golemd has an invalid code signature"),
+        ("GolemAgent.app", (true, true, nil), "GolemAgent.app is ad-hoc signed"),
+        ("golem", (true, false, nil), "golem is signed without a certificate"),
+        ("golem", (true, false, InstallTests.localSHA), "signed with different certificates"),
+    ] as [(String, (Bool, Bool, String?), String)])
+    func refusedSetCopiesNothing(name: String, facts: (Bool, Bool, String?), reason: String) throws {
+        var rig = try Rig()
+        rig.signatures.byName[name] = (facts.0, facts.1, facts.2)
+        #expect(rig.run() == 1)
+        let message = try #require(rig.err.last)
+        #expect(message.hasPrefix("not installed: "))
+        #expect(message.contains(reason))
+        #expect(message.contains(ObtainText.paths))
+        #expect(rig.calls.items.isEmpty)
+        #expect(!FileManager.default.fileExists(atPath: rig.path(InstallPaths.directory).path))
+        #expect(!FileManager.default.fileExists(atPath: rig.path(InstallPaths.link).path))
+    }
+
+    @Test func refusedReinstallLeavesTheInstalledCopyUnchanged() throws {
+        var rig = try Rig()
+        #expect(rig.run() == 0)
+        let golemd = rig.path(InstallPaths.directory).appendingPathComponent("golemd")
+        try Data("new daemon".utf8).write(to: rig.source.appendingPathComponent("golemd"))
+        rig.signatures.byName["golemd"] = (true, true, nil)
+        #expect(rig.run() == 1)
+        #expect(try Data(contentsOf: golemd) == Data("daemon".utf8))
+    }
+
+    @Test func localCertificateInstallsWithAWarning() throws {
+        var rig = try Rig()
+        for name in ["golemd", "golem", "GolemAgent.app"] { rig.signatures.byName[name] = (true, false, InstallTests.localSHA) }
+        #expect(rig.run() == 0)
+        #expect(rig.err.contains { $0.hasPrefix("Warning: ") && $0.contains("Input Monitoring") })
+        #expect(FileManager.default.fileExists(atPath: rig.path(InstallPaths.directory).appendingPathComponent("golemd").path))
+    }
+
+    @Test func releaseCertificateInstallsWithoutAWarning() throws {
+        var rig = try Rig()
+        #expect(rig.run() == 0)
+        #expect(!rig.err.contains { $0.hasPrefix("Warning: ") })
+    }
+
+    /// `dist/` from `scripts/build.sh`, when it has been built.
+    static let dist = URL(fileURLWithPath: #filePath).deletingLastPathComponent()
+        .deletingLastPathComponent().deletingLastPathComponent().appendingPathComponent("dist")
+    static let hasDist = FileManager.default.fileExists(atPath: dist.appendingPathComponent("GolemAgent.app").path)
+
+    /// The live reader against the real build output: a locally signed `dist/` installs with the warning,
+    /// and the same set with one or every program re-signed ad hoc is refused before anything is copied.
+    @Test(.enabled(if: InstallTests.hasDist, "run scripts/build.sh first"), .serialized,
+          arguments: [[], ["golem"], ["golemd", "golem", "GolemAgent.app"]])
+    func liveReaderOnTheBuildOutput(adHoc: [String]) throws {
+        var rig = try Rig()
+        let fm = FileManager.default
+        try fm.removeItem(at: rig.source)
+        try fm.copyItem(at: InstallTests.dist, to: rig.source)
+        for name in adHoc {
+            let sign = try #require(InstallEnv.launch("/usr/bin/codesign",
+                                                      ["--force", "--deep", "--sign", "-", rig.source.appendingPathComponent(name).path]))
+            #expect(sign.status == 0, "\(sign.output)")
         }
-        #expect(rig.run(source: installed) == 1)
-        #expect(rig.err.last?.contains("not the installed copy") == true)
+        rig.reader = CodeSignature()
+        let installed = rig.path(InstallPaths.directory).appendingPathComponent("golemd")
+        if adHoc.isEmpty {
+            #expect(rig.run() == 0, "\(rig.err)")
+            #expect(rig.err.contains { $0.hasPrefix("Warning: ") && $0.contains("Input Monitoring") })
+            #expect(fm.fileExists(atPath: installed.path))
+        } else {
+            #expect(rig.run() == 1)
+            let message = try #require(rig.err.last)
+            #expect(message.hasPrefix("not installed: ") && message.contains("ad-hoc signed"))
+            #expect(rig.calls.items.isEmpty)
+            #expect(!fm.fileExists(atPath: rig.path(InstallPaths.directory).path))
+        }
+    }
+
+    /// The live reader against real files: an Apple-signed tool and an unsigned file.
+    @Test func liveReaderReadsRealSignatures() throws {
+        let ls = CodeSignature().facts(at: URL(fileURLWithPath: "/bin/ls"))
+        #expect(ls.valid && !ls.adHoc)
+        let sha = try #require(ls.leafSHA256)
+        #expect(sha.count == 64 && sha.allSatisfy { "0123456789abcdef".contains($0) })
+
+        let rig = try Rig()
+        let unsigned = CodeSignature().facts(at: rig.source.appendingPathComponent("golemd"))
+        #expect(!unsigned.valid && unsigned.leafSHA256 == nil)
+
+        // An ad-hoc signature is valid but has no certificate behind it.
+        let adHoc = rig.source.appendingPathComponent("adhoc")
+        try FileManager.default.copyItem(at: URL(fileURLWithPath: "/usr/bin/true"), to: adHoc)
+        let sign = try #require(InstallEnv.launch("/usr/bin/codesign", ["--force", "--sign", "-", adHoc.path]))
+        #expect(sign.status == 0, "\(sign.output)")
+        let facts = CodeSignature().facts(at: adHoc)
+        #expect(facts.adHoc && facts.leafSHA256 == nil)
     }
 }
