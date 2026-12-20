@@ -1,7 +1,7 @@
 import Foundation
 
-/// Where Golem lives on the Mac. Shared by the daemon,
-/// which reads these files, and the `golem` CLI, whose `install` writes them.
+/// Where Golem lives on the Mac. Shared by the daemon, which reads these files, and the `golem`
+/// CLI, whose `install` writes them.
 public enum InstallPaths {
     public static let directory = "/Library/Application Support/Golem"
     public static let ownerFile = directory + "/owner.json"
@@ -11,6 +11,12 @@ public enum InstallPaths {
     public static let daemonPlist = "/Library/LaunchDaemons/\(daemonLabel).plist"
     public static let agentPlist = "/Library/LaunchAgents/\(agentLabel).plist"
     public static let agentApp = "GolemAgent.app"
+    public static let logFile = "/var/log/golemd.log"
+    /// The program files install copies; uninstall always removes them.
+    public static let programs = ["golemd", "golem", agentApp].map { directory + "/" + $0 }
+    /// The owner's configuration, logs and web console data; uninstall keeps them unless asked to purge.
+    public static let ownerData = ["owner.json", "state.json", "state.json.corrupt", "ledger.json",
+                                   "web-password.json", "heartbeat.json"].map { directory + "/" + $0 } + [logFile]
 }
 
 /// `owner.json`: the owner's user id, written by install and read by the daemon and `golem check`.
@@ -62,7 +68,8 @@ public enum AtomicFile {
                 }
             }
             guard fchmod(fd, mode) == 0 else { throw posixError("fchmod", tmp) }
-            // On macOS plain fsync does not flush the drive's write cache; `F_FULLFSYNC` does. Fall back to fsync where it is unsupported.
+            // On macOS a plain fsync does not flush the drive's write cache; `F_FULLFSYNC` does.
+            // Fall back to fsync on file systems that do not support it.
             if fcntl(fd, F_FULLFSYNC) != 0, fsync(fd) != 0 { throw posixError("fsync", tmp) }
         }
         guard rename(tmp.path, url.path) == 0 else { throw posixError("rename", url) }

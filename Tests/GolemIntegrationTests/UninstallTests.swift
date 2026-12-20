@@ -5,7 +5,7 @@ import GolemSystem
 @testable import golemd
 @testable import golem
 
-/// `sudo golem uninstall [--yes]` against a temp root, a real Controller on a temp socket backed by a
+/// `sudo golem uninstall [--yes] [--purge]` against a temp root, a real Controller on a temp socket backed by a
 /// file StateStore in that root, and a fake launchctl.
 @Suite("Uninstall", .serialized)
 struct UninstallTests {
@@ -19,7 +19,7 @@ struct UninstallTests {
     final class Rig {
         let root: URL
         let dir: URL
-        let sock = "/tmp/hm-un-\(UUID().uuidString.prefix(8)).sock"
+        let sock = "/tmp/golem-un-\(UUID().uuidString.prefix(8)).sock"
         let calls = Calls()
         let queue = DispatchQueue(label: "test.uninstall")
         let power = FakePowerControl()
@@ -32,7 +32,7 @@ struct UninstallTests {
         var pfctlStatus: Int32 = 0
 
         init(daemon: Bool = true, state: State? = nil, ledger: [LedgerEntry] = [], lid: LidState = .open) throws {
-            root = FileManager.default.temporaryDirectory.appendingPathComponent("hm-uninstall-\(UUID().uuidString)")
+            root = FileManager.default.temporaryDirectory.appendingPathComponent("golem-uninstall-\(UUID().uuidString)")
             dir = root.appendingPathComponent(String(InstallPaths.directory.dropFirst()))
             let store = StateStore(directory: dir)
             if let state { try store.save(state) }
@@ -45,6 +45,10 @@ struct UninstallTests {
             try FileManager.default.createDirectory(at: link.deletingLastPathComponent(), withIntermediateDirectories: true)
             try FileManager.default.createSymbolicLink(atPath: link.path, withDestinationPath: dir.appendingPathComponent("golem").path)
             try Data("cli".utf8).write(to: dir.appendingPathComponent("golem"))
+            try Data("daemon".utf8).write(to: dir.appendingPathComponent("golemd"))
+            try FileManager.default.createDirectory(at: dir.appendingPathComponent("\(InstallPaths.agentApp)/Contents"),
+                                                    withIntermediateDirectories: true)
+            try AtomicFile.write(Data("log\n".utf8), to: url(InstallPaths.logFile))
 
             power.lid = lid
             if daemon {
@@ -95,9 +99,15 @@ struct UninstallTests {
             return code
         }
 
-        func assertRemoved() {
-            for p in [InstallPaths.directory, InstallPaths.daemonPlist, InstallPaths.agentPlist, InstallPaths.link] {
+        /// Programs, plists and link gone; the owner's data kept, or with `purged` the whole directory and log gone.
+        func assertRemoved(purged: Bool = false) {
+            for p in InstallPaths.programs + [InstallPaths.daemonPlist, InstallPaths.agentPlist, InstallPaths.link] {
                 #expect(!exists(p), "left behind: \(p)")
+            }
+            if purged {
+                #expect(!exists(InstallPaths.directory) && !exists(InstallPaths.logFile))
+            } else {
+                #expect(exists(InstallPaths.ownerFile) && exists(InstallPaths.logFile))
             }
         }
 
@@ -125,7 +135,7 @@ struct UninstallTests {
         #expect(rig.run() == 0)
         #expect(!rig.power.sleepDisabledValue)          // the ledger's `before` value is back
         #expect(rig.out.first == "Headless mode: off")
-        #expect(rig.out.last == "Removed Golem.")
+        #expect(rig.out.contains("Removed Golem."))
         #expect(rig.launchctl == [
             ["bootout", "gui/\(getuid())/\(InstallPaths.agentLabel)"],
             ["bootout", "system/\(InstallPaths.daemonLabel)"],
@@ -192,22 +202,45 @@ struct UninstallTests {
         rig.assertRemoved()
     }
 
-    @Test func stateAndLedgerFilesGoToo() throws {
+    @Test func ownerDataIsKeptAndListedWithoutPurge() throws {
         let rig = try Rig()
         guard case .ok = try rig.send(.command(.setMode(true), confirm: false)) else { Issue.record("on failed"); return }
-        #expect(FileManager.default.fileExists(atPath: rig.dir.appendingPathComponent("state.json").path))
-        #expect(rig.run() == 0)
-        #expect(!FileManager.default.fileExists(atPath: rig.dir.path))
-    }
-
-    @Test func heartbeatFileGoesToo() throws {
-        let rig = try Rig()
         let store = StateStore(directory: rig.dir)
         try store.saveHeartbeat("https://hc-ping.com/secret-uuid")
-        #expect(FileManager.default.fileExists(atPath: store.heartbeatURL.path))
         #expect(rig.run() == 0)
-        #expect(!FileManager.default.fileExists(atPath: store.heartbeatURL.path))
-        #expect(!FileManager.default.fileExists(atPath: rig.dir.path))
+        rig.assertRemoved()
+        for name in ["owner.json", "state.json", "ledger.json", "heartbeat.json"] {
+            #expect(FileManager.default.fileExists(atPath: rig.dir.appendingPathComponent(name).path), "\(name)")
+        }
+        let kept = try #require(rig.out.firstIndex(of: "Kept your settings and logs in:"))
+        let listed = rig.out[(kept + 1)...].prefix { $0.hasPrefix("  ") }.map { $0.trimmingCharacters(in: .whitespaces) }
+        // Only the files that exist, in the order `InstallPaths.ownerData` lists them.
+        #expect(listed == InstallPaths.ownerData.filter { rig.exists($0) })
+        #expect(listed.contains(InstallPaths.ownerFile) && listed.contains(InstallPaths.logFile))
+        #expect(!listed.contains(InstallPaths.directory + "/web-password.json"))
+        #expect(rig.out.last?.hasPrefix("To delete them: sudo rm -rf") == true)
+    }
+
+    @Test func purgeDeletesStateLedgerHeartbeatAndTheLog() throws {
+        let rig = try Rig()
+        guard case .ok = try rig.send(.command(.setMode(true), confirm: false)) else { Issue.record("on failed"); return }
+        try StateStore(directory: rig.dir).saveHeartbeat("https://hc-ping.com/secret-uuid")
+        #expect(FileManager.default.fileExists(atPath: rig.dir.appendingPathComponent("state.json").path))
+        #expect(rig.run(["uninstall", "--yes", "--purge"]) == 0)
+        rig.assertRemoved(purged: true)
+        #expect(rig.out.last == "Removed Golem.")
+        #expect(!rig.out.contains("Kept your settings and logs in:"))
+    }
+
+    @Test func pathListsMatchTheDesign() {
+        #expect(InstallPaths.programs.map { URL(fileURLWithPath: $0).lastPathComponent } == ["golemd", "golem", "GolemAgent.app"])
+        #expect(InstallPaths.programs.allSatisfy { $0.hasPrefix(InstallPaths.directory + "/") })
+        #expect(InstallPaths.ownerData.contains(InstallPaths.ownerFile))
+        #expect(Set(InstallPaths.ownerData).isDisjoint(with: InstallPaths.programs))
+    }
+
+    @Test func helpOffersPurge() {
+        #expect(Golem.helpMessage(for: Uninstall.self, columns: 1_000).contains("--purge"))
     }
 }
 
@@ -231,7 +264,7 @@ struct UninstallPacketFilterTests {
         rig.pfctlStatus = 1
         #expect(rig.run() == 0)
         #expect(rig.err.contains { $0.hasPrefix("Warning: could not clear the pf anchor \(pfAnchor)") })
-        #expect(rig.out.last == "Removed Golem.")
+        #expect(rig.out.contains("Removed Golem."))
         rig.assertRemoved()
     }
 

@@ -3,9 +3,11 @@ import Foundation
 import GolemCore
 import GolemSystem
 
-/// `sudo golem uninstall [--yes]`. Turns headless mode off through the daemon, so changed settings and
-/// device snapshots are restored on the same path as `golem off`. Then it boots out both jobs, clears the
-/// pf anchor and deletes the files, the link and the state. A daemon that is down is started first.
+/// `sudo golem uninstall [--yes] [--purge]`. Turns headless mode off through the daemon, so changed system
+/// settings and device state are restored exactly as `golem off` would restore them, starting the daemon first
+/// if it is down. Then it unloads both launchd jobs, clears the pf anchor and deletes the programs, plists and
+/// link. The owner's settings and logs are kept unless `--purge` is given. It needs nothing from Homebrew,
+/// so it still works after `brew uninstall`.
 struct Uninstall: GolemCommand {
     static let configuration = CommandConfiguration(
         abstract: "Turn headless mode off and remove Golem (run with sudo).",
@@ -15,19 +17,22 @@ struct Uninstall: GolemCommand {
     @Flag(name: .long, help: "Confirm the sleep warning without being asked.")
     var yes = false
 
+    @Flag(name: .long, help: "Also delete configuration, logs and web console data.")
+    var purge = false
+
     func execute(_ env: CLIEnv) throws(CLIFailure) {
-        try Uninstaller(env: env, yes: yes).run()
+        try Uninstaller(env: env, yes: yes, purge: purge).run()
     }
 }
 
 struct Uninstaller {
-    static let logFile = "/var/log/golemd.log"
     static let pfctl = PacketFilter.pfctl
-    /// Polls of 0.5 s: 15 s covers launchd's 10 s throttle plus the agent's 2 s reconnect.
+    /// Number of 0.5 s polls when waiting. 15 s covers launchd's 10 s restart throttle plus the agent's 2 s reconnect.
     static let polls = 30
 
     let env: CLIEnv
     let yes: Bool
+    var purge = false
     var ins: InstallEnv { env.install }
 
     func at(_ path: String) -> URL {
@@ -39,7 +44,7 @@ struct Uninstaller {
     func run() throws(CLIFailure) {
         guard ins.euid == 0 else { throw .failed(Installer.notRoot) }
 
-        // 1. A running daemon, so headless mode goes off on the same path as `golem off`.
+        // 1. Make sure the daemon is running, so headless mode is turned off the same way `golem off` does it.
         if !daemonReachable() {
             startDaemon()
             if !waitFor({ daemonReachable() }) {
@@ -51,7 +56,7 @@ struct Uninstaller {
             }
         }
 
-        // 2. Off, under the same `--yes` / prompt / exit-4 rules as `golem off`.
+        // 2. Turn headless mode off, with the same `--yes`, prompt and exit-code-4 behaviour as `golem off`.
         if daemonReachable() {
             let report = try Confirm.send(.setMode(false), yes: yes, env: env)
             env.out("Headless mode: off")
@@ -61,7 +66,7 @@ struct Uninstaller {
             try waitForDeviceRestore()
         }
 
-        // 3. Jobs, then files. The agent first, so it is not left reconnecting to a vanished daemon.
+        // 3. Unload the jobs. The agent goes first, so it is not left trying to reconnect to a daemon that is gone.
         let owner = OwnerFile.read(at(InstallPaths.ownerFile))
             ?? ins.environment["SUDO_UID"].flatMap { UInt32($0) }
         if let owner {
@@ -69,34 +74,46 @@ struct Uninstaller {
         }
         _ = ins.run(Installer.launchctl, ["bootout", "system/\(InstallPaths.daemonLabel)"])
 
-        // 4. The pf anchor, after the daemon is gone so nothing reloads it. pf keeps anchor rules in
-        // memory, so with remote access closed, tailnet SSH would stay blocked until the next restart.
+        // 4. Clear the pf anchor, now that the daemon is gone and cannot reload it. pf keeps anchor rules in
+        // memory, so leaving them would keep tailnet SSH blocked until the next restart.
         let flush = ins.run(Self.pfctl, ["-a", pfAnchor, "-F", "rules"])
         if flush?.status != 0 {
             env.err("Warning: could not clear the pf anchor \(pfAnchor); it stays loaded until restart.\n"
                     + "Clear it with: sudo pfctl -a \(pfAnchor) -F rules")
         }
 
+        // 5. Delete the files.
         var failures: [String] = []
         // Always the fixed socket directory: a GOLEM_SOCKET override must never point removal elsewhere.
         let socketDir = URL(fileURLWithPath: IPCClient.defaultPath).deletingLastPathComponent().path
-        for path in [InstallPaths.link, InstallPaths.agentPlist, InstallPaths.daemonPlist, InstallPaths.directory, Self.logFile, socketDir] {
+        let fm = FileManager.default
+        func present(_ path: String) -> Bool {
             let url = at(path)
-            let fm = FileManager.default
-            guard (try? fm.destinationOfSymbolicLink(atPath: url.path)) != nil || fm.fileExists(atPath: url.path) else { continue }
-            do { try fm.removeItem(at: url) } catch { failures.append("\(path): \(error.localizedDescription)") }
+            return (try? fm.destinationOfSymbolicLink(atPath: url.path)) != nil || fm.fileExists(atPath: url.path)
+        }
+        let data = purge ? [InstallPaths.directory, InstallPaths.logFile] : InstallPaths.programs
+        for path in [InstallPaths.link, InstallPaths.agentPlist, InstallPaths.daemonPlist, socketDir] + data {
+            guard present(path) else { continue }
+            do { try fm.removeItem(at: at(path)) } catch { failures.append("\(path): \(error.localizedDescription)") }
         }
         guard failures.isEmpty else {
             throw .failed("could not remove:\n" + failures.joined(separator: "\n"))
         }
         env.out("Removed Golem.")
+        let kept = purge ? [] : InstallPaths.ownerData.filter(present)
+        if !kept.isEmpty {
+            env.out("Kept your settings and logs in:")
+            for path in kept { env.out("  \(path)") }
+            // `golem` itself is gone now, so the owner has to delete these by hand.
+            env.out("To delete them: sudo rm -rf \"\(InstallPaths.directory)\" \(InstallPaths.logFile)")
+        }
     }
 
     private func daemonReachable() -> Bool {
         (try? IPCClient(path: env.socketPath)) != nil
     }
 
-    /// `kickstart` a loaded job; `bootstrap` it when launchd does not know it.
+    /// Starts the daemon with `kickstart`, or loads it with `bootstrap` when launchd does not know the job.
     private func startDaemon() {
         let kick = ins.run(Installer.launchctl, ["kickstart", "system/\(InstallPaths.daemonLabel)"])
         let plist = at(InstallPaths.daemonPlist)
@@ -113,15 +130,16 @@ struct Uninstaller {
         return done()
     }
 
-    /// The protections whose device snapshots are still in `state.json`, i.e. not yet restored by the agent.
+    /// The protections whose device snapshots are still in `state.json`, meaning the agent has not restored them yet.
     private func pendingSnapshots() -> [Protection] {
         guard let data = try? Data(contentsOf: dir.appendingPathComponent("state.json")),
               let s = try? State.decode(data) else { return [] }
         return s.deviceSnapshots.keys.sorted { $0.rawValue < $1.rawValue }
     }
 
-    /// The agent restores the devices after the daemon pushes the off state. Removing it first would leave
-    /// the screen dark or the mic muted, so wait; kick the agent once if it is not coming back by itself.
+    /// Waits for the agent to restore the devices after the daemon tells it headless mode is off. Removing the
+    /// agent before that would leave the screen dark or the mic muted. If it does not finish in time, the agent
+    /// is restarted once before giving up.
     private func waitForDeviceRestore() throws(CLIFailure) {
         if waitFor({ pendingSnapshots().isEmpty }) { return }
         if let owner = OwnerFile.read(at(InstallPaths.ownerFile)) {
