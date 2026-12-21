@@ -145,7 +145,7 @@ struct WebServerTests {
     private func daemon(password: PasswordRecord?, webPort: UInt16 = 0) throws
         -> (Daemon, DispatchQueue, String, URL) {
         let dir = FileManager.default.temporaryDirectory.appendingPathComponent("web-\(UUID().uuidString)")
-        let sock = "/tmp/hm-\(UUID().uuidString.prefix(8)).sock"
+        let sock = "/tmp/golem-\(UUID().uuidString.prefix(8)).sock"
         let store = StateStore(directory: dir)
         try store.saveOwner(uid: getuid())
         if let password { try store.savePassword(password) }
@@ -322,7 +322,7 @@ struct WebServerTests {
         #expect(html.contains("confirm: true"))
         #expect(html.contains(#"<dialog"#))
         // Stale banner: counts every second and disables every control until a poll succeeds.
-        #expect(html.contains("last updated <span id=\"stale-age\">"))
+        #expect(html.contains("Last updated <span id=\"stale-age\">"))
         #expect(html.contains("setInterval(tickStale, 1000)"))
         #expect(html.contains("el.disabled = !report || stale || busy"))
         // Self-contained: nothing fetched from another origin.
@@ -398,62 +398,71 @@ struct WebServerTests {
         return html[open.lowerBound...]
     }
 
-    /// The ids of the setting controls the owner can change.
-    static let settingIds = ["mode-switch", "mode-note", "left-unchanged", "remote-switch", "remote-note",
-                             "heartbeat-form", "heartbeat-url", "heartbeat-save", "heartbeat-test", "heartbeat-clear",
-                             "protections", "prot-display", "prot-input", "prot-mic", "threshold-form", "threshold",
-                             "logout-btn"]
+    /// The switches the owner flips, as Home tiles.
+    static let controlIds = ["mode-switch", "mode-note", "left-unchanged", "prot-group", "prot-display", "prot-input",
+                             "prot-mic", "remote-switch", "remote-note"]
+    /// The settings that take a value or an action, in the settings view.
+    static let settingIds = ["threshold-form", "threshold", "heartbeat-form", "heartbeat-url", "heartbeat-save",
+                             "heartbeat-test", "heartbeat-clear", "logout-btn"]
 
-    /// The status band shows state only; every setting sits in a headed group of the settings view, in order;
-    /// the four views and the Overview default remain.
-    @Test func settingsLiveInHeadedGroupsOutsideTheStatusBand() throws {
+    /// The status band shows state only; the switches sit as tiles in the Home view's Controls section, the
+    /// other settings in headed sections of the settings view, in order; the four views and the default remain.
+    @Test func controlsAndSettingsLiveInHeadedSectionsOutsideTheStatusBand() throws {
         let rig = try WebRig()
         let html = String(decoding: try RawHTTP.request(rig.port, "GET", "/").body, as: UTF8.self)
         let band = try Self.element(html, #"<header class="top">"#, tag: "header")
         #expect(band.contains(#"id="state-line""#) && band.contains(#"id="led""#) && band.contains(#"id="glance""#))
-        let settings = try Self.element(html, #"<section id="settings-view""#, tag: "section")
-        for id in Self.settingIds {
-            #expect(!band.contains(#"id="\#(id)""#), "\(id) is in the status band")
-            #expect(settings.contains(#"id="\#(id)""#), "\(id) is not in the settings view")
-            #expect(html.components(separatedBy: #"id="\#(id)""#).count == 2, "\(id) is not unique")
-        }
         #expect(!band.contains("<input") && !band.contains("<button") && !band.contains("<form"))
-        // Nothing settable between the band and the views either.
         let nav = try #require(html.range(of: #"<nav class="views""#))
         let between = html[band.endIndex..<nav.lowerBound]
         #expect(!between.contains("<input") && !between.contains("<button") && !between.contains("<form"))
 
-        // Groups in order, each a section.group with an h2.group-title.
-        let titles = ["Session", "Headless Mode", "Remote access", "Heartbeat", "Protections", "Battery"]
-        let pattern = try Regex(#"<section class="group"(?: id="[a-z-]+")? aria-labelledby="([a-z-]+)">\s*<h2 class="group-title" id="([a-z-]+)">([^<]+)</h2>"#)
+        let controls = try Self.element(html, #"<section class="section" aria-labelledby="controls-title">"#, tag: "section")
+        #expect(controls.contains(#"<h2 class="section-title" id="controls-title">Controls</h2>"#))
+        let overview = try Self.element(html, #"<section id="overview-view""#, tag: "section")
+        #expect(overview.contains(#"aria-labelledby="controls-title""#))
+        let settings = try Self.element(html, #"<section id="settings-view""#, tag: "section")
+        for id in Self.controlIds {
+            #expect(controls.contains(#"id="\#(id)""#), "\(id) is not in Controls")
+        }
+        for id in Self.settingIds {
+            #expect(settings.contains(#"id="\#(id)""#), "\(id) is not in the settings view")
+        }
+        for id in Self.controlIds + Self.settingIds {
+            #expect(html.components(separatedBy: #"id="\#(id)""#).count == 2, "\(id) is not unique")
+        }
+        // Each switch is a labelled tile.
+        for (id, name) in [("mode-switch", "Headless Mode"), ("prot-display", "Dark display"), ("prot-input", "Block input"),
+                           ("prot-mic", "Mute mic"), ("remote-switch", "Remote access")] {
+            #expect(controls.contains(#"<label class="tile-name" for="\#(id)">\#(name)</label>"#), "\(id) label")
+        }
+
+        // Settings sections in order, each a section.section with an h2.section-title it is labelled by.
+        let titles = ["Battery", "Heartbeat", "Session"]
+        let pattern = try Regex(#"<section class="section"(?: id="[a-z-]+")? aria-labelledby="([a-z-]+)">\s*<h2 class="section-title" id="([a-z-]+)">([^<]+)</h2>"#)
         let groups = settings.matches(of: pattern).map { m in
             (String(m.output[1].substring ?? ""), String(m.output[2].substring ?? ""), String(m.output[3].substring ?? ""))
         }
         #expect(groups.map(\.2) == titles)
         for g in groups { #expect(g.0 == g.1, "\(g.2): aria-labelledby does not name its heading") }
-        // Each control sits in its own group.
         func group(of id: String) -> String? {
             guard let at = settings.range(of: #"id="\#(id)""#) else { return nil }
             return groups.last { g in settings.range(of: #"id="\#(g.1)""#).map { $0.lowerBound < at.lowerBound } ?? false }?.2
         }
-        #expect(group(of: "mode-switch") == "Headless Mode" && group(of: "left-unchanged") == "Headless Mode")
-        #expect(group(of: "prot-mic") == "Protections" && group(of: "threshold") == "Battery")
-        #expect(group(of: "remote-switch") == "Remote access" && group(of: "heartbeat-url") == "Heartbeat")
+        #expect(group(of: "threshold") == "Battery" && group(of: "heartbeat-url") == "Heartbeat")
         #expect(group(of: "logout-btn") == "Session")
-        // Setting labels and help text keep their exact wording.
-        for text in [#"<label class="row-label" for="mode-switch">Headless Mode</label>"#,
-                     #"<label class="row-label" for="remote-switch">Remote access</label>"#,
-                     "Reach this page and SSH from anywhere over Tailscale.",
-                     #"<p class="row-label" id="heartbeat-state">Heartbeat: off</p>"#,
+        // Labels and help text keep their wording.
+        #expect(controls.contains("Reach this Mac from anywhere over Tailscale."))
+        for text in [#"<p class="row-label" id="heartbeat-state">Off</p>"#,
                      "Pings your monitoring service every 5 minutes while the Mac is awake.",
                      #"placeholder="Paste your Heartbeat URL""#, ">Send test</button>", ">Remove</button>", ">Add</button>"] {
             #expect(settings.contains(text), "lost: \(text)")
         }
 
-        // Four views in order, the Overview shown and opened by default.
-        let links = html.matches(of: try Regex(#"data-view-link="([a-z]+)""#)).map { String($0.output[1].substring ?? "") }
+        // Four view links in order, the Home (overview) view shown and opened by default.
+        let links = html.matches(of: try Regex(##"<a class="view-link" href="#[a-z]+" data-view-link="([a-z]+)""##)).map { String($0.output[1].substring ?? "") }
         #expect(links == ["overview", "processes", "ports", "settings"])
-        #expect(html.contains(#"<section id="overview-view" data-view="overview" aria-label="Overview">"#))
+        #expect(html.contains(#"<section id="overview-view" data-view="overview" aria-label="Home">"#))
         for v in ["settings", "processes", "ports"] {
             let open = try #require(html.range(of: #"id="\#(v)-view""#))
             let tagEnd = try #require(html[open.lowerBound...].firstIndex(of: ">"))
@@ -462,19 +471,18 @@ struct WebServerTests {
         #expect(html.contains(#"VIEWS.includes(resumeView) ? resumeView : "overview""#))
     }
 
-    /// Every setting control sits in the settings view and keeps its send path;
+    /// Every control keeps its send path and its error line;
     /// the 409 `confirm-dialog` is on the page outside every view, so it shows over whichever view is open
     /// when a reply asks, and it opens from the mode switch's `send()`.
     @Test func settingsKeepTheirSendConfirmAndErrorFlow() throws {
         let rig = try WebRig()
         let html = String(decoding: try RawHTTP.request(rig.port, "GET", "/").body, as: UTF8.self)
-        let settings = try Self.element(html, #"<section id="settings-view""#, tag: "section")
-        for id in Self.settingIds + ["mode-error", "remote-error", "heartbeat-error", "threshold-error"] {
-            #expect(settings.contains(#"id="\#(id)""#), "\(id) is not in the settings view")
-        }
-        let dialog = try #require(html.range(of: #"<dialog class="slab dialog" id="confirm-dialog""#))
-        #expect(html.components(separatedBy: #"id="confirm-dialog""#).count == 2)
         let console = try Self.element(html, #"<div id="console-view""#, tag: "div")
+        for id in Self.controlIds + Self.settingIds + ["mode-error", "remote-error", "heartbeat-error", "threshold-error"] {
+            #expect(console.contains(#"id="\#(id)""#), "\(id) is not in the console")
+        }
+        let dialog = try #require(html.range(of: #"<dialog class="dialog" id="confirm-dialog""#))
+        #expect(html.components(separatedBy: #"id="confirm-dialog""#).count == 2)
         #expect(console.endIndex <= dialog.lowerBound, "confirm-dialog must sit outside every view")
         // Each control sends through send() with its own error line; 409 asks, then resends with confirm.
         let sends = [#"send("mode-switch", { type: "command", command: "set_mode", on: e.target.checked, confirm: false }, "mode-error");"#,
@@ -486,13 +494,13 @@ struct WebServerTests {
         #expect(html.contains("asking.add(group);") && html.contains("asking.delete(group);"))
         #expect(html.contains(#"const dialog = $("confirm-dialog");"#) && html.contains("dialog.showModal();"))
         #expect(html.contains("el.disabled = !report || stale || busy"))
-        // Long remote access addresses wrap instead of widening the view.
-        #expect(html.contains(".row-note, .row-error { overflow-wrap: anywhere;"))
+        // Long text, such as remote access addresses, wraps instead of widening the page.
+        #expect(html.contains("  overflow-wrap: anywhere;\n"))
         // Each dot-separated part of an address moves whole and wraps inside only when wider than the line.
         #expect(html.contains(".addr-part { display: inline-block; max-width: 100%; overflow-wrap: anywhere; }"))
         #expect(html.contains(#"code.append(el("span", "addr-part", part));"#))
-        // On a phone the hidden heartbeat actions leave no empty line.
-        #expect(html.contains("@media (max-width: 30rem) { .hb-actions.is-off { display: none; } }"))
+        // The heartbeat actions take no room while there is no heartbeat.
+        #expect(html.contains(".hb-actions.is-off { display: none; }"))
     }
 
     /// The page draws from `report.hardware` through the
@@ -500,8 +508,8 @@ struct WebServerTests {
     @Test func pageHidesWhatTheServerMacLacks() throws {
         let rig = try WebRig()
         let html = String(decoding: try RawHTTP.request(rig.port, "GET", "/").body, as: UTF8.self)
-        #expect(html.contains(#"<section class="group" id="prot-group" aria-labelledby="prot-title">"#))
-        #expect(html.contains(#"<section class="group" id="battery-group" aria-labelledby="sleep-title">"#))
+        #expect(html.contains(#"<section id="prot-group" aria-labelledby="prot-title">"#))
+        #expect(html.contains(#"<section class="section" id="battery-group" aria-labelledby="sleep-title">"#))
         #expect(html.contains("drawHardware(s.hardware);"))
         #expect(html.contains(#"$("prot-group").hidden = shown.size === 0;"#))
         #expect(html.contains(#"$("battery-group").hidden = !hasBattery(hw);"#))

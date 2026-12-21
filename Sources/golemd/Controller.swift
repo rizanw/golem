@@ -583,7 +583,9 @@ final class Controller: @unchecked Sendable {
             heartbeat: heartbeatStatus,
             hardware: hardware,
             versions: versions,
-            versionSkew: versionSkew(versions, daemonUp: true, agentUp: connected)
+            versionSkew: versionSkew(versions, daemonUp: true, agentUp: connected),
+            localHost: localHostName().flatMap { $0.isEmpty ? nil : "\($0).local" },
+            localWebURL: webConsoleAddresses().first
         )
     }
 }

@@ -27,7 +27,7 @@ let sampleReport = StatusReport(
 struct ProtocolTests {
     @Test func statusReportGolden() throws {
         let json = String(decoding: try WireJSON.encoder().encode(sampleReport), as: UTF8.self)
-        let golden = #"{"battery_cycles":212,"battery_health_percent":91,"battery_percent":64,"cpu_load_percent":12.5,"hardware":{"battery":null,"built_in_display":null,"built_in_input":null,"built_in_mic":null,"lid":null},"headless_mode":true,"heartbeat":{"host":null,"last_success_at":null,"on":false},"last_guard_sleep":{"at":"2025-12-15T12:00:00Z","battery_percent":20},"left_unchanged":[],"low_battery_threshold":20,"memory_total_bytes":17179869184,"memory_used_bytes":8589934592,"power_source":"battery","protections":{"display":{"active":true,"applied":true,"enabled":true,"reason":null},"input":{"active":true,"applied":false,"enabled":true,"reason":"Input Monitoring not granted"},"mic":{"active":false,"applied":false,"enabled":false,"reason":null}},"remote_access":{"on":false,"reason":null,"ssh_host":null,"ssh_reachable":false,"web_console_url":null,"web_reachable":false},"schema_version":1,"state_reset":false,"temperature_c":null,"thermal_state":"nominal","version_skew":false,"versions":{"agent":null,"cli":null,"daemon":null,"homebrew":null}}"#
+        let golden = #"{"battery_cycles":212,"battery_health_percent":91,"battery_percent":64,"cpu_load_percent":12.5,"hardware":{"battery":null,"built_in_display":null,"built_in_input":null,"built_in_mic":null,"lid":null},"headless_mode":true,"heartbeat":{"host":null,"last_success_at":null,"on":false},"last_guard_sleep":{"at":"2025-12-15T12:00:00Z","battery_percent":20},"left_unchanged":[],"local_host":null,"local_web_url":null,"low_battery_threshold":20,"memory_total_bytes":17179869184,"memory_used_bytes":8589934592,"power_source":"battery","protections":{"display":{"active":true,"applied":true,"enabled":true,"reason":null},"input":{"active":true,"applied":false,"enabled":true,"reason":"Input Monitoring not granted"},"mic":{"active":false,"applied":false,"enabled":false,"reason":null}},"remote_access":{"on":false,"reason":null,"ssh_host":null,"ssh_reachable":false,"web_console_url":null,"web_reachable":false},"schema_version":1,"state_reset":false,"temperature_c":null,"thermal_state":"nominal","version_skew":false,"versions":{"agent":null,"cli":null,"daemon":null,"homebrew":null}}"#
         #expect(json == golden)
         #expect(try WireJSON.decode(StatusReport.self, from: Data(json.utf8)) == sampleReport)
     }
@@ -94,9 +94,10 @@ struct ProtocolTests {
         r.batteryHealthPercent = nil; r.batteryCycles = nil; r.cpuLoadPercent = nil
         r.memoryUsedBytes = nil; r.memoryTotalBytes = nil; r.lastGuardSleep = nil
         let obj = try JSONSerialization.jsonObject(with: WireJSON.encoder().encode(r)) as! [String: Any]
-        #expect(obj.count == 21)
+        #expect(obj.count == 23)
         for key in ["battery_percent", "battery_health_percent", "battery_cycles", "cpu_load_percent",
-                    "memory_used_bytes", "memory_total_bytes", "temperature_c", "last_guard_sleep"] {
+                    "memory_used_bytes", "memory_total_bytes", "temperature_c", "last_guard_sleep",
+                    "local_host", "local_web_url"] {
             #expect(obj[key] is NSNull, "\(key) should be null")
         }
         #expect(obj["power_source"] as? String == "mains")
@@ -240,7 +241,7 @@ struct HardwareWireTests {
 
             let data = try WireJSON.encoder().encode(r)
             let obj = try #require(try JSONSerialization.jsonObject(with: data) as? [String: Any])
-            #expect(Set(obj.keys) == Self.existingKeys.union(["hardware", "versions", "version_skew"]))
+            #expect(Set(obj.keys) == Self.existingKeys.union(["hardware", "versions", "version_skew", "local_host", "local_web_url"]))
             #expect(obj["schema_version"] as? Int == 1)
             let hw = try #require(obj["hardware"] as? [String: Any])
             #expect(Set(hw.keys) == Self.hardwareKeys)

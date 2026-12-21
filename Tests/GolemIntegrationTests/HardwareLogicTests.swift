@@ -68,9 +68,9 @@ struct HardwareLogicTests {
     }
 
     @Test("the mode note leaves out the lid only when the Mac has none",
-          arguments: [(present, "Keeps the Mac awake with the lid closed."), (absent, "Keeps the Mac awake."),
-                      (unknown, "Keeps the Mac awake with the lid closed."),
-                      (missing, "Keeps the Mac awake with the lid closed.")])
+          arguments: [(present, "Awake with the lid closed."), (absent, "Stays awake."),
+                      (unknown, "Awake with the lid closed."),
+                      (missing, "Awake with the lid closed.")])
     func mode(_ h: String, _ note: String) throws {
         #expect(try HardwareLogic().eval("modeNote(\(h))", as: String.self) == note)
     }

@@ -2,365 +2,593 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
-<meta name="color-scheme" content="dark light">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="color-scheme" content="light dark">
+<meta name="theme-color" content="#f2f2f7" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#0b0b0d" media="(prefers-color-scheme: dark)">
 <title>Golem</title>
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22 viewBox=%220 0 32 32%22%3E%3Crect width=%2232%22 height=%2232%22 rx=%227%22 fill=%22%23222326%22/%3E%3Cpath fill=%22%2317181b%22 d=%22M0 20.5H10L12.33 17L14.67 21.5L17 17L19.33 21.5L21.67 17L24 20.5H32V25a7 7 0 0 1-7 7H7a7 7 0 0 1-7-7Z%22/%3E%3Cpath fill=%22%23f2f2f0%22 fill-rule=%22evenodd%22 d=%22M6.5 11a4 4 0 1 0 8 0a4 4 0 1 0-8 0ZM19.8 10.7h5a1.3 1.3 0 0 1 0 2.6h-5a1.3 1.3 0 0 1 0-2.6Z%22/%3E%3Cpath fill=%22none%22 stroke=%22%23f2f2f0%22 stroke-width=%221.8%22 stroke-linejoin=%22round%22 d=%22M0 20.5H10L12.33 17L14.67 21.5L17 17L19.33 21.5L21.67 17L24 20.5H32%22/%3E%3C/svg%3E">
 <link rel="apple-touch-icon" href="/apple-touch-icon.png">
 <meta name="apple-mobile-web-app-title" content="Golem">
 <style>
 :root {
-  color-scheme: dark light;
-  --ground: #161719;
-  --face: #222326;
-  --face-2: #2a2b2f;
-  --edge: rgb(255 255 255 / 0.07);
-  --edge-strong: rgb(255 255 255 / 0.14);
-  --ink: #f2f2f0;
-  --mute: #9b9da2;
-  --faint: #8d8f94;
-  --led: #ffffff;
-  --led-glow: rgb(255 255 255 / 0.55);
-  --led-off: #3a3b3f;
-  --well: #0e0f10;
-  --well-lit: #0e0f10;
-  --warn: #ffb340;
-  --err: #ff7a6e;
-  --on-err: #161719;
-  --focus: #9ec5ff;
-  --field: #18191b;
-  --btn: #f2f2f0;
-  --btn-ink: #161719;
-  --track: #18191b;
-  --chip: #3a3b3f;
-  --radius: 14px;
+  color-scheme: light dark;
+  --bg: #f2f2f7;
+  --card: #ffffff;
+  --fill: #e9e9ee;
+  --fill-2: #f4f4f7;
+  --sep: rgb(60 60 67 / 0.16);
+  --ink: #1c1c1e;
+  --mute: #66666b;
+  --faint: #6c6c71;
+  --blue: #0062cc;
+  --on-blue: #ffffff;
+  --btn-bg: #0062cc;
+  --danger-bg: #cf1f14;
+  --warn: #a44a00;
+  --warn-bg: #fff1dc;
+  --err: #cf1f14;
+  --err-bg: #ffe7e4;
+  --focus: #0062cc;
+  --shadow: 0 1px 2px rgb(0 0 0 / 0.05), 0 4px 14px -6px rgb(0 0 0 / 0.12);
+  --sky: #dcecff;   --sky-ink: #0b447f;   --sky-hue: #1f7ae8;
+  --lav: #e9e3ff;   --lav-ink: #43338f;   --lav-hue: #7257d8;
+  --mint: #d8f3e5;  --mint-ink: #105c3a;  --mint-hue: #1e9a5e;
+  --peach: #ffe6d6; --peach-ink: #82350b; --peach-hue: #e2702f;
+  --teal: #d3f1ef;  --teal-ink: #0b5654;  --teal-hue: #149089;
   --font: -apple-system, BlinkMacSystemFont, "SF Pro Text", system-ui, "Helvetica Neue", sans-serif;
+  --round: ui-rounded, "SF Pro Rounded", -apple-system, BlinkMacSystemFont, system-ui, sans-serif;
+  --mono: ui-monospace, "SF Mono", Menlo, monospace;
+  --r-card: 18px;
+  --r-tile: 20px;
 }
-@media (prefers-color-scheme: light) {
+@media (prefers-color-scheme: dark) {
   :root {
-    --ground: #dfe0e3;
-    --face: #f1f1f3;
-    --face-2: #e8e9eb;
-    --edge: rgb(0 0 0 / 0.07);
-    --edge-strong: rgb(0 0 0 / 0.14);
-    --ink: #1b1c1e;
-    --mute: #5c5e63;
-    --faint: #5e6065;
-    --led: #ffffff;
-    --led-glow: rgb(255 255 255 / 1);
-    --led-off: #55575c;
-    --well: #c3c4c8;
-    --well-lit: #7d7f84;
-    --warn: #a85a00;
-    --err: #c4291c;
-    --on-err: #ffffff;
-    --focus: #0a64d8;
-    --field: #ffffff;
-    --btn: #1b1c1e;
-    --btn-ink: #f2f2f0;
-    --track: #e3e4e7;
-    --chip: #ffffff;
+    --bg: #0b0b0d;
+    --card: #1c1c1f;
+    --fill: #2c2c30;
+    --fill-2: #242428;
+    --sep: rgb(235 235 245 / 0.12);
+    --ink: #f4f4f6;
+    --mute: #a3a3aa;
+    --faint: #8c8c93;
+    --blue: #3d97ff;
+    --on-blue: #ffffff;
+  --btn-bg: #0a6ee0;
+  --danger-bg: #d0281c;
+    --warn: #ffb54d;
+    --warn-bg: #3a2a12;
+    --err: #ff6f63;
+    --err-bg: #3d1916;
+    --focus: #5aa8ff;
+    --shadow: 0 1px 0 rgb(255 255 255 / 0.04) inset, 0 6px 18px -10px rgb(0 0 0 / 0.7);
+    --sky: #163c66;   --sky-ink: #d6eaff;   --sky-hue: #7cb8ff;
+    --lav: #312a63;   --lav-ink: #e5dfff;   --lav-hue: #ab9bff;
+    --mint: #133f2c;  --mint-ink: #cdf3df;  --mint-hue: #5fd39a;
+    --peach: #4e2817; --peach-ink: #ffdfcc; --peach-hue: #ff9a62;
+    --teal: #113f3e;  --teal-ink: #cbf0ee;  --teal-hue: #4fd0c8;
   }
 }
+
 * { box-sizing: border-box; }
-html { -webkit-text-size-adjust: 100%; scrollbar-gutter: stable; scroll-padding-top: 3.5rem; }  /* views of different heights keep the slab in place */
+html { -webkit-text-size-adjust: 100%; scroll-padding-top: 4.5rem; }
 body {
   margin: 0;
   min-height: 100vh;
-  background: var(--ground);
+  background: var(--bg);
   color: var(--ink);
-  font: 400 1rem/1.45 var(--font);
+  font: 400 1rem/1.4 var(--font);
   font-variant-numeric: tabular-nums;
   overflow-wrap: anywhere;
   -webkit-font-smoothing: antialiased;
+  accent-color: var(--blue);
 }
-::selection { background: var(--focus); color: var(--btn-ink); }
-:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
+::selection { background: color-mix(in srgb, var(--blue) 30%, transparent); }
+:focus-visible { outline: 3px solid var(--focus); outline-offset: 2px; }
 [hidden] { display: none !important; }
+button, input, select { font: inherit; color: inherit; }
+code { font-family: var(--mono); font-size: 0.8125rem; }
+.sr-only { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0; }
 
 main {
   width: 100%;
-  max-width: 34rem;
+  max-width: 76rem;
   margin: 0 auto;
-  padding: max(1rem, env(safe-area-inset-top)) 1rem 2.5rem;
+  padding: max(0.75rem, env(safe-area-inset-top)) max(1rem, env(safe-area-inset-right)) calc(2.5rem + env(safe-area-inset-bottom)) max(1rem, env(safe-area-inset-left));
+}
+#console-view { display: grid; gap: 1.75rem; }
+
+.top { display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: center; gap: 0.25rem 1.25rem; padding-top: 0.5rem; }
+.title-row { grid-column: 1 / -1; display: flex; align-items: baseline; justify-content: space-between; gap: 1rem; margin-bottom: 0.75rem; }
+.name { margin: 0; font-size: 2.125rem; font-weight: 700; letter-spacing: -0.02em; line-height: 1.1; }
+.age { margin: 0; color: var(--mute); font-size: 0.8125rem; white-space: nowrap; }
+.face {
+  --tilt: 0deg;
+  --lx: 0px;
+  --ly: 0px;
+  position: relative;
+  width: 6.5rem;
+  aspect-ratio: 120 / 110;
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+  transform: rotate(var(--tilt));
+  transform-origin: 50% 90%;
+  transition: transform 320ms cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+.bob { position: absolute; inset: 0; animation: bob 4.6s ease-in-out infinite; }
+body:has(#led[data-state="idle"]) .bob { animation-duration: 7s; }
+@keyframes bob { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-4px); } }
+.bob svg { position: absolute; inset: 0; width: 100%; height: 100%; display: none; overflow: visible; }
+.look { transform: translate(var(--lx), var(--ly)); transition: transform 220ms ease-out; }
+.zzz { position: absolute; right: -1.375rem; top: -1.5rem; width: 2.75rem; height: 3.75rem; color: var(--lav-hue); opacity: 0; transition: opacity 400ms; pointer-events: none; }
+body:has(#led[data-state="idle"]):not(:has(#stale:not([hidden]))) .zzz { opacity: 1; }
+.zzz path { fill: none; stroke: currentColor; stroke-width: 2.6; stroke-linecap: round; stroke-linejoin: round; opacity: 0; transform-box: fill-box; animation: drift 3.6s ease-out infinite; }
+.zzz path:nth-child(2) { animation-delay: 1.2s; }
+.zzz path:nth-child(3) { animation-delay: 2.4s; }
+@keyframes drift { 0% { opacity: 0.15; transform: translate(0, 10px) scale(0.6); } 20% { opacity: 0.8; } 100% { opacity: 0; transform: translate(10px, -22px) scale(1); } }
+.face .face-asleep { display: block; opacity: 0.55; transition: opacity 300ms ease-out; }
+body:has(#led[data-state="idle"]) .face .face-asleep { opacity: 1; }
+body:has(#led[data-state="awake"]) .face .face-asleep { display: none; }
+body:has(#led[data-state="awake"]) .face .face-awake { display: block; }
+body:has(#stale:not([hidden])) .face svg,
+body:has(#skew:not([hidden])) .face svg,
+body:has(.row-note.is-warn) .face svg { display: none; }
+body:has(#stale:not([hidden])) .face .face-alert,
+body:has(#skew:not([hidden])) .face .face-alert,
+body:has(.row-note.is-warn) .face .face-alert { display: block; opacity: 1; }
+.face .eye { transform-box: fill-box; transform-origin: center; animation: blink 5.2s infinite; }
+@keyframes blink { 0%, 93%, 100% { transform: scaleY(1); } 95.5% { transform: scaleY(0.08); } }
+.face.boop .bob { animation: boop 520ms cubic-bezier(0.3, 1.6, 0.5, 1); }
+@keyframes boop {
+  0% { transform: none; }
+  30% { transform: translateY(8%) scale(1.12, 0.84); }
+  65% { transform: translateY(-6%) scale(0.95, 1.07); }
+  100% { transform: none; }
+}
+.hero { min-width: 0; display: grid; gap: 0.25rem; }
+.state { margin: 0; font: 500 1.1875rem/1.25 var(--round); color: var(--mute); text-wrap: balance; }
+.state-rest { display: block; }
+.state strong { display: block; color: var(--ink); font-weight: 700; font-size: 1.5rem; letter-spacing: -0.01em; }
+.state.is-stale, .state.is-stale strong { color: var(--faint); }
+.glance { display: flex; flex-wrap: wrap; column-gap: 0.375rem; margin: 0; color: var(--mute); font-size: 0.9375rem; }
+.glance > span { white-space: nowrap; }
+.glance .sep { display: none; }
+.glance > span:not(:last-child)::after { content: " ·"; color: var(--faint); }
+.led { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
+
+.views {
+  position: sticky;
+  top: 0;
+  z-index: 5;
+  margin: -0.75rem -1rem 0;
+  padding: 0.625rem 1rem;
+  background: var(--bg);
+}
+.views-track {
   display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 2px;
+  padding: 3px;
+  border-radius: 999px;
+  background: var(--fill);
+}
+.view-link {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 2.75rem;
+  border-radius: 999px;
+  color: var(--mute);
+  font-size: 0.9375rem;
+  font-weight: 600;
+  text-decoration: none;
+  transition: background-color 180ms ease-out, color 180ms ease-out, box-shadow 180ms ease-out;
+}
+.view-link:hover { color: var(--ink); }
+.view-link[data-view-link="settings"] { display: none; }
+.view-link[aria-current="page"],
+.views:has([data-view-link="settings"][aria-current]) [data-view-link="overview"] {
+  background: var(--card);
+  color: var(--ink);
+  box-shadow: 0 1px 3px rgb(0 0 0 / 0.12), 0 0 0 0.5px rgb(0 0 0 / 0.04);
+}
+.view-link:focus-visible { outline-offset: -3px; }
+
+main:has([data-view-link="overview"][aria-current]) #settings-view,
+main:has([data-view-link="settings"][aria-current]) #overview-view { display: grid !important; }
+#overview-view, #settings-view { display: grid; gap: 1.75rem; }
+
+.section { display: grid; gap: 0.625rem; min-width: 0; }
+.settings-grid { display: grid; gap: 1.75rem; }
+.section-title { margin: 0 0.25rem; font-size: 1.25rem; font-weight: 700; letter-spacing: -0.01em; }
+.section-note { margin: -0.25rem 0.25rem 0; color: var(--mute); font-size: 0.875rem; }
+
+.stale, .notice {
+  margin: 0;
+  padding: 0.875rem 1rem;
+  border-radius: var(--r-card);
+  background: var(--warn-bg);
+  color: var(--warn);
+  font-size: 0.9375rem;
+}
+.stale strong, .notice strong { font-weight: 650; }
+.notice p { margin: 0; }
+.notice p + p { margin-top: 0.25rem; }
+.notice code { display: block; margin-top: 0.25rem; color: var(--ink); user-select: all; -webkit-user-select: all; }
+.notice-link { color: var(--ink); font-weight: 600; text-underline-offset: 0.2em; padding: 0.75rem 0; margin: -0.75rem 0; }
+
+.tiles {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 0.75rem;
 }
-
-/* The machined slab: the whole console is one face; groups are divided by hairlines. */
-.slab {
-  background: var(--face);
-  border: 1px solid var(--edge);
-  border-radius: var(--radius);
-  box-shadow: 0 1px 0 var(--edge-strong) inset, 0 -1px 0 rgb(0 0 0 / 0.12) inset, 0 10px 28px -18px rgb(0 0 0 / 0.55);
-}
-.group { border-top: 1px solid var(--edge-strong); }
-
-.top {
+#prot-group { display: contents; }
+.tile {
+  position: relative;
   display: grid;
-  grid-template-columns: auto 1fr auto;
+  grid-template-columns: auto minmax(0, 1fr);
+  grid-template-areas: "glyph state" "name name" "note note";
+  align-content: start;
   align-items: center;
-  gap: 0.25rem 0.875rem;
-  padding: 1.125rem 1rem 1.125rem 1.25rem;
+  gap: 0.125rem 0.625rem;
+  min-height: 8.25rem;
+  padding: 0.875rem 1rem 1rem;
+  border-radius: var(--r-tile);
+  background: var(--card);
+  box-shadow: var(--shadow);
+  color: var(--ink);
+  transition: background-color 220ms ease-out, transform 160ms ease-out;
 }
-/* The light sits in a small recessed well, like the pinhole on the machine's face. */
-.led {
-  margin: 4px;
-  width: 0.625rem;
-  height: 0.625rem;
-  border-radius: 50%;
-  background: var(--led-off);
-  box-shadow: 0 0 0 4px var(--well), 0 0 0 5px var(--edge-strong);
-  transition: background-color 250ms ease-out, box-shadow 250ms ease-out;
-}
-.led[data-state="awake"],
-.led[data-state="idle"] {
-  background: var(--led);
-  box-shadow: 0 0 5px 2px var(--led-glow), 0 0 0 4px var(--well-lit), 0 0 0 5px var(--edge-strong), 0 0 12px 3px var(--led-glow);
-}
-.led[data-state="idle"] { animation: breathe 4.2s ease-in-out infinite; }
-@keyframes breathe {
-  0%, 100% { opacity: 1; box-shadow: 0 0 5px 2px var(--led-glow), 0 0 0 4px var(--well-lit), 0 0 0 5px var(--edge-strong), 0 0 12px 3px var(--led-glow); }
-  50% { background: var(--led-off); box-shadow: 0 0 0 0 transparent, 0 0 0 4px var(--well-lit), 0 0 0 5px var(--edge-strong), 0 0 0 0 transparent; }
-}
-@media (prefers-reduced-motion: reduce) {
-  .led[data-state="idle"] { animation: none; box-shadow: 0 0 3px 1px var(--led-glow), 0 0 0 4px var(--well-lit), 0 0 0 5px var(--edge-strong); }
-}
-.name { font-size: 1.0625rem; font-weight: 600; letter-spacing: -0.01em; margin: 0; }
-.state { grid-column: 2 / 4; margin: 0; color: var(--mute); font-size: 0.9375rem; }
-.top .age { margin: 0; justify-self: end; text-align: right; white-space: nowrap; }
-.state strong { color: var(--ink); font-weight: 500; }
-.state.is-stale, .state.is-stale strong { color: var(--faint); }
-.glance { grid-column: 2 / 4; margin: 0; font-size: 0.9375rem; }
-.glance .sep { color: var(--faint); margin: 0 0.375rem 0 0.125rem; }
-.glance > span { white-space: nowrap; }  /* each "·" travels with the item after it, so no line ends on one */
-.age { color: var(--faint); font-size: 0.8125rem; }
-
-/* The master switch: headless mode, first in Settings and the subject of the state line, so it reads first. */
-.master .row-label { font-weight: 600; }
-
-.group-title {
+.tile.is-wide { grid-column: span 2; }
+.tile:active { transform: scale(0.98); }
+.tile-hit {
+  appearance: none;
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  width: 100%;
+  height: 100%;
   margin: 0;
-  padding: 0.875rem 1.25rem 0.25rem;
-  font-size: 0.6875rem;
-  font-weight: 600;
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
-  color: var(--mute);
+  border-radius: inherit;
+  background: transparent;
+  cursor: pointer;
 }
+.tile-hit:focus-visible { outline: 3px solid var(--focus); outline-offset: 2px; }
+.tile-hit:disabled { cursor: default; }
+.tile-hit[aria-busy="true"] { cursor: progress; }
+.tile:has(.tile-hit:disabled:not([aria-busy="true"])) { opacity: 0.55; }
+.glyph {
+  grid-area: glyph;
+  display: grid;
+  place-items: center;
+  width: 2.5rem;
+  height: 2.5rem;
+  border-radius: 50%;
+  background: var(--fill-2);
+  color: var(--faint);
+  transition: background-color 220ms ease-out, color 220ms ease-out;
+}
+.glyph svg { width: 1.375rem; height: 1.375rem; fill: none; stroke: currentColor; stroke-width: 1.75; stroke-linecap: round; stroke-linejoin: round; }
+.tile-state { grid-area: state; justify-self: end; align-self: start; font: 600 0.8125rem/1 var(--round); color: var(--mute); padding-top: 0.25rem; }
+.tile-state::before { content: "Off"; }
+.tile:has(.tile-hit:checked) .tile-state::before { content: "On"; }
+.tile:has(.tile-hit:checked):has(.row-note.is-standby) .tile-state::before { content: "Standby"; }
+.tile:has(.tile-hit:checked):has(.row-note.is-standby) { background: color-mix(in srgb, var(--tint) 45%, var(--card)); }
+.tile:has(.tile-hit:checked):has(.row-note.is-standby) .glyph { color: color-mix(in srgb, var(--tint-hue) 70%, var(--mute)); }
+.tile:has(.tile-hit[aria-busy="true"]) .tile-state, .tile:has(.row-note.is-warn) .tile-state { visibility: hidden; }
+.tile-name { grid-area: name; margin-top: 0.625rem; font-size: 1.0625rem; font-weight: 650; line-height: 1.2; }
+.tile .row-note { grid-area: note; margin: 0.125rem 0 0; color: var(--mute); font-size: 0.8125rem; line-height: 1.3; text-wrap: pretty; }
+.tile .row-error, .tile .row-extra { grid-area: auto; grid-column: 1 / -1; position: relative; z-index: 2; margin: 0.5rem 0 0; }
+.row-note.is-warn { color: var(--warn) !important; font-weight: 500; }
+.tile .addr { color: inherit; }
+
+.tile:has(.tile-hit:checked) { background: var(--tint); color: var(--tint-ink); box-shadow: none; }
+.tile:has(.tile-hit:checked) .glyph { background: var(--card); color: var(--tint-hue); }
+.tile:has(.tile-hit:checked) .row-note,
+.tile:has(.tile-hit:checked) .tile-state { color: color-mix(in srgb, var(--tint-ink) 78%, transparent); }
+.tile[data-tint="sky"] { --tint: var(--sky); --tint-ink: var(--sky-ink); --tint-hue: var(--sky-hue); }
+.tile[data-tint="lav"] { --tint: var(--lav); --tint-ink: var(--lav-ink); --tint-hue: var(--lav-hue); }
+.tile[data-tint="mint"] { --tint: var(--mint); --tint-ink: var(--mint-ink); --tint-hue: var(--mint-hue); }
+.tile[data-tint="peach"] { --tint: var(--peach); --tint-ink: var(--peach-ink); --tint-hue: var(--peach-hue); }
+.tile[data-tint="teal"] { --tint: var(--teal); --tint-ink: var(--teal-ink); --tint-hue: var(--teal-hue); }
+.tile:has(.row-note.is-warn) { --tint: var(--warn-bg); --tint-ink: var(--ink); --tint-hue: var(--warn); }
+@media (prefers-color-scheme: dark) {
+  .tile:has(.tile-hit:checked) .glyph { background: rgb(0 0 0 / 0.25); }
+}
+
+.readings { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0.75rem; }
+.reading {
+  display: grid;
+  grid-template-rows: auto auto 1fr;
+  gap: 0.125rem;
+  min-height: 9rem;
+  padding: 0.875rem 1rem 0.75rem;
+  border-radius: var(--r-tile);
+  background: var(--card);
+  box-shadow: var(--shadow);
+  overflow: hidden;
+}
+.reading-name { margin: 0; color: var(--mute); font-size: 0.8125rem; font-weight: 600; }
+.reading-value { margin: 0; font: 700 1.75rem/1.1 var(--round); letter-spacing: -0.01em; white-space: nowrap; }
+.reading-value .u { font-size: 0.9375rem; font-weight: 600; color: var(--mute); margin-left: 0.125rem; }
+.reading-value.is-text { font-size: 1.25rem; padding-top: 0.25rem; }
+.reading-value.is-unknown { color: var(--faint); font-size: 1.25rem; }
+.reading-sub { margin: 0; color: var(--mute); font-size: 0.8125rem; }
+.reading-sub.is-warn { color: var(--warn); font-weight: 600; }
+.spark { align-self: end; width: calc(100% + 2rem); height: 2.75rem; margin: 0.375rem -1rem -0.75rem; display: block; }
+.spark path.area { fill: var(--hue); opacity: 0.14; }
+.spark path.line { fill: none; stroke: var(--hue); stroke-width: 2; stroke-linejoin: round; stroke-linecap: round; vector-effect: non-scaling-stroke; }
+.reading[data-hue="sky"] { --hue: var(--sky-hue); }
+.reading[data-hue="lav"] { --hue: var(--lav-hue); }
+.reading[data-hue="peach"] { --hue: var(--peach-hue); }
+.reading[data-hue="mint"] { --hue: var(--mint-hue); }
+body:has(#stale:not([hidden])) .spark { filter: grayscale(1); opacity: 0.5; }
+
+.group-list {
+  margin: 0;
+  border-radius: var(--r-card);
+  background: var(--card);
+  box-shadow: var(--shadow);
+  overflow: hidden;
+}
+.details { display: grid; gap: 0.75rem; }
+.details .group-list { padding: 0 0 0 1rem; }
+.details-title { margin: 0.25rem 0.25rem 0; color: var(--mute); font-size: 0.8125rem; font-weight: 600; }
+.vitals { margin: 0; }
+.vital {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 1rem;
+  min-height: 2.75rem;
+  padding: 0.625rem 1rem 0.625rem 0;
+  border-top: 0.5px solid var(--sep);
+}
+.vital:first-child { border-top: 0; }
+.vital dt { color: var(--ink); }
+.vital dd { margin: 0; color: var(--mute); text-align: right; font-weight: 500; }
+.vital dd .unit { margin-left: 0.125rem; font-weight: 400; }
+.vital dd .nowrap, .vital dd .unit { white-space: nowrap; }
+.vital dd.unknown { color: var(--faint); font-weight: 400; }
+
 .row {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
-  gap: 0.25rem 1rem;
-  padding: 0.75rem 1.25rem;
-  min-height: 3.25rem;
-}
-.row + .row { border-top: 1px solid var(--edge); }
-/* A hidden protection row (its device is absent) takes no hairline with it. */
-#protections > .row { border-top: 0; }
-#protections > .row:not([hidden]) ~ .row { border-top: 1px solid var(--edge); }
-.row-label { margin: 0; font-weight: 500; }
-.row-note { flex-basis: 100%; margin: 0; color: var(--mute); font-size: 0.875rem; }
-.row-note.is-warn { color: var(--warn); }
-.row-note code, .notice code { font-family: ui-monospace, "SF Mono", Menlo, monospace; font-size: 0.8125rem; color: var(--ink); }
-
-.vitals {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0.375rem 1rem;
+  min-height: 3rem;
   margin: 0;
-  padding: 0.25rem 0.5rem 0.75rem;
+  padding: 0.75rem 1rem;
 }
-.vital { padding: 0.625rem 0.75rem; min-width: 0; }
-.vital dt { font-size: 0.8125rem; color: var(--mute); }
-.vital dd { margin: 0.125rem 0 0; font-size: 1.0625rem; font-weight: 500; }
-.vital dd .unit { color: var(--mute); font-weight: 400; font-size: 0.875rem; margin-left: 0.125rem; }
-.vital.wide { grid-column: 1 / -1; }
-.vital dd .unit, .vital dd .nowrap { white-space: nowrap; }
-.vital dd.unknown { color: var(--faint); font-weight: 400; }
+.row + .row { border-top: 0.5px solid var(--sep); }
+.row-label { margin: 0; font-weight: 500; }
+.row > .row-note { flex-basis: 100%; margin: 0; color: var(--mute); font-size: 0.875rem; text-wrap: pretty; }
+.row-error { flex-basis: 100%; margin: 0; color: var(--err); font-size: 0.875rem; text-wrap: pretty; }
+.row-error p { margin: 0; }
+.row-error code, .row-note code { color: var(--ink); }
+.gaps { margin: 0.375rem 0 0; padding: 0; list-style: none; color: var(--ink); }
+.gaps li + li { margin-top: 0.375rem; }
+.gap-step { display: block; color: var(--mute); }
+.addr { display: grid; grid-template-columns: 2.5rem minmax(0, 1fr); align-items: baseline; }
+.addr-label { font-weight: 600; }
+.addr code { min-width: 0; overflow-wrap: normal; word-break: normal; user-select: all; -webkit-user-select: all; }
+.addr-part { display: inline-block; max-width: 100%; overflow-wrap: anywhere; }
+.note-warn { display: block; color: var(--warn); }
 
-#console-view { display: grid; gap: 0.75rem; }
+.threshold { display: flex; align-items: center; gap: 0.5rem; }
+.field-num { width: 4.5rem; text-align: right; }
+.unit-label { color: var(--mute); }
+.hb-actions { display: flex; gap: 0.5rem; margin-left: auto; }
+.hb-actions.is-off { display: none; }
+#heartbeat-state { min-width: 0; }
+.hb-host { color: var(--mute); font-weight: 400; }
+.hb-host code { font: inherit; }
+.hb-part { display: inline-block; max-width: 100%; }
+.hb-set { flex-basis: 100%; display: flex; gap: 0.5rem; }
+.hb-set .field { flex: 1 1 auto; min-width: 0; }
 
-/* View navigation: four quiet links under the status band. It stays in reach while a long list
-   scrolls; the open view is set in ink and weight, with a hairline the width of its label. */
-.views {
-  position: sticky;
-  top: 0;
-  z-index: 1;
-  display: flex;
-  gap: 0 clamp(0.75rem, 4.5vw, 2rem);
-  padding: 0 1.25rem;
-  background: var(--face);
-  border-top: 1px solid var(--edge);
-  /* At rest this lands on the next group's own hairline; once stuck it is the seam above the list. */
-  box-shadow: 0 1px 0 var(--edge-strong);
-}
-.view-link {
-  display: flex;
-  align-items: center;
-  justify-content: flex-start;
+.field {
+  width: 100%;
   min-height: 2.75rem;
-  color: var(--mute);
-  font-size: 0.9375rem;
-  font-weight: 500;
-  text-decoration: none;
-  border-radius: 10px;
-  transition: color 150ms ease-out;
+  padding: 0 0.875rem;
+  border: 1px solid transparent;
+  border-radius: 12px;
+  background: var(--fill);
+  caret-color: var(--blue);
 }
-.view-link { flex: none; }
-.view-link > span { position: relative; padding: 0.25rem 0; white-space: nowrap; }  /* a tab name never breaks mid-word */
-.view-link:hover { color: var(--ink); }
-.view-link[aria-current="page"] { color: var(--ink); font-weight: 600; }
-.view-link[aria-current="page"] > span::after {
+.field::placeholder { color: var(--mute); opacity: 1; }
+.field:focus-visible { outline: 3px solid color-mix(in srgb, var(--focus) 55%, transparent); outline-offset: 0; border-color: var(--focus); }
+.field[aria-invalid="true"] { border-color: var(--err); }
+.field:disabled { opacity: 0.5; }
+.field.select { width: auto; padding-right: 0.5rem; cursor: pointer; }
+
+.btn {
+  appearance: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 2.75rem;
+  padding: 0 1.25rem;
+  border: 0;
+  border-radius: 999px;
+  background: var(--btn-bg);
+  color: var(--on-blue);
+  font-weight: 600;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: opacity 150ms ease-out, transform 150ms ease-out;
+}
+.btn:active { transform: scale(0.97); }
+.btn:disabled { opacity: 0.45; cursor: default; transform: none; }
+.btn-quiet { background: var(--fill); color: var(--blue); padding: 0 1rem; font-size: 0.9375rem; }
+#heartbeat-clear, #logout-btn { color: var(--err); }
+.btn.btn-danger { background: var(--danger-bg); color: #fff; }
+
+.switch {
+  appearance: none;
+  flex: none;
+  position: relative;
+  width: 3.25rem;
+  height: 2rem;
+  margin: 0;
+  border-radius: 999px;
+  background: var(--fill);
+  cursor: pointer;
+  transition: background-color 200ms ease-out;
+}
+.switch::after {
   content: "";
   position: absolute;
-  left: 0;
-  right: 0;
-  bottom: -0.125rem;
-  height: 2px;
-  border-radius: 999px;
-  background: var(--ink);
+  top: 0.1875rem;
+  left: 0.1875rem;
+  width: 1.625rem;
+  height: 1.625rem;
+  border-radius: 50%;
+  background: #fff;
+  box-shadow: 0 2px 4px rgb(0 0 0 / 0.22);
+  transition: transform 220ms cubic-bezier(0.2, 0.8, 0.2, 1);
 }
-.view-link:focus-visible { outline-offset: -2px; }
-@media (prefers-reduced-motion: reduce) { .view-link { transition: none; } }
-.list-view { border-top: 1px solid var(--edge-strong); }
-/* A list's own trouble sits at the top of its view, inside the slab, next to what it describes. */
-.list-error, .list-stale { margin: 0; padding: 0.75rem 1.25rem; font-size: 0.9375rem; }
-.list-error { color: var(--err); display: grid; gap: 0.125rem; background: color-mix(in srgb, var(--err) 7%, var(--face)); }
-.list-error p { margin: 0; text-wrap: pretty; }
-.list-error [id$="-reason"] { color: var(--ink); }   /* only the headline is red; the Mac's reason reads as text */
-.list-error strong, .list-stale strong { font-weight: 600; }
+.switch:checked { background: var(--mint-hue); }
+.switch:checked::after { transform: translateX(1.25rem); }
+.switch:disabled { opacity: 0.45; cursor: default; }
+
+.list-view { display: grid; gap: 0.75rem; }
+.list-error, .list-stale { margin: 0; padding: 0.875rem 1rem; border-radius: var(--r-card); font-size: 0.9375rem; }
+.list-error { display: grid; gap: 0.125rem; background: var(--err-bg); color: var(--err); }
+.list-error p { margin: 0; }
+.list-error [id$="-reason"] { color: var(--ink); }
 .list-retry { color: var(--mute); font-size: 0.875rem; }
+.list-stale { background: var(--warn-bg); color: var(--warn); }
+.list-tools { display: grid; gap: 0.625rem; }
+.search-field { display: block; }
+.tools-row { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem 1.25rem; }
+.sort-field { color: var(--mute); font-size: 0.9375rem; }
+.toggle { display: flex; align-items: center; gap: 0.625rem; min-height: 2.75rem; cursor: pointer; font-size: 0.9375rem; }
+.tools-note { margin: 0 0.25rem; color: var(--mute); font-size: 0.8125rem; }
+.segmented { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 2px; margin: 0; padding: 3px; border: 0; border-radius: 12px; background: var(--fill); }
+.segmented label { position: relative; display: flex; }
+.segmented input { position: absolute; inset: -3px 0; opacity: 0; margin: 0; cursor: pointer; }
+.segmented span { flex: 1; display: flex; align-items: center; justify-content: center; min-height: 2.375rem; padding: 0 0.5rem; border-radius: 9px; color: var(--mute); font-size: 0.875rem; font-weight: 600; text-align: center; transition: background-color 160ms ease-out, color 160ms ease-out; }
+.segmented input:checked + span { background: var(--card); color: var(--ink); box-shadow: 0 1px 3px rgb(0 0 0 / 0.14); }
+.segmented input:focus-visible + span { outline: 3px solid var(--focus); outline-offset: 1px; }
+
+.list-body:not(:empty) { border-radius: var(--r-card); background: var(--card); box-shadow: var(--shadow); overflow: hidden; }
 .list-stale:not([hidden]) ~ .list-body .fig, .list-error:not([hidden]) ~ .list-body .fig,
 .list-stale:not([hidden]) ~ .list-body .port-reach { color: var(--mute); }
-.list-stale { color: var(--warn); background: color-mix(in srgb, var(--warn) 8%, var(--face)); }
-@media (prefers-color-scheme: light) { .list-stale { color: color-mix(in srgb, var(--warn) 82%, #000); } }
-/* Port filter: three native radios drawn as one machined segmented control.
-   Outer height matches the 2.75rem search field: 2.25rem segments + 2 × 0.1875rem padding + 2px border.
-   Each radio's hit area reaches over the padding and border, so a tap target stays 2.75rem tall. */
-.segmented { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 0.1875rem; margin: 0; padding: 0.1875rem; border: 1px solid color-mix(in srgb, var(--mute) 80%, var(--face)); border-radius: 12px; background: var(--track); }
-.segmented label { position: relative; display: flex; }
-.segmented input { position: absolute; opacity: 0; inset: calc(-0.1875rem - 1px) 0; margin: 0; cursor: pointer; }
-.segmented span { flex: 1; display: flex; align-items: center; justify-content: center; min-height: 2.25rem; padding: 0 0.5rem; border-radius: 9px; color: var(--mute); font-size: 0.875rem; font-weight: 500; text-align: center; transition: background-color 150ms ease-out, color 150ms ease-out; }
-.segmented input:checked + span { background: var(--chip); color: var(--ink); font-weight: 600; box-shadow: 0 0 0 1px var(--edge-strong), 0 1px 2px rgb(0 0 0 / 0.18); }
-.segmented input:focus-visible + span { outline: 2px solid var(--focus); outline-offset: 1px; }
-.segmented label:hover input:not(:checked) + span { color: var(--ink); }
-@media (prefers-reduced-motion: reduce) { .segmented span { transition: none; } }
-.tools-note { margin: 0; color: var(--mute); font-size: 0.8125rem; }
-/* Ports view rows: number, protocol and holder on one line; reach beneath. Rows always wrap. */
-.list-head.port-head, .port-main { display: grid; grid-template-columns: 4.25rem 2.75rem minmax(0, 1fr); gap: 0 0.75rem; align-items: baseline; }
-.port { padding: 0.625rem 1.25rem; border-top: 1px solid var(--edge); }
-.port-num { font-weight: 600; }
-.port-proto { color: var(--mute); font-size: 0.8125rem; font-weight: 500; }
-.port-holder { min-width: 0; overflow-wrap: anywhere; }
-.port-holder.is-quiet { color: var(--mute); }
-.holder-link { color: inherit; text-decoration: underline; text-decoration-color: color-mix(in srgb, var(--ink) 60%, transparent); text-underline-offset: 0.2em; text-decoration-thickness: 1px; padding: 0.625rem 0; margin: -0.625rem 0; }  /* the padding widens the tap area, not the line */
-.holder-link:hover { text-decoration-color: var(--ink); }
-.port-reach { display: block; margin: 0.125rem 0 0 8.5rem; color: var(--mute); font-size: 0.8125rem; }
-.port-reach.is-network { color: var(--ink); }
-
-/* Processes view: local filters, then the list. Figures sit in two right-aligned columns. */
-.list-tools { display: grid; gap: 0.625rem; padding: 0.875rem 1.25rem 1rem; }
-.list-error:not([hidden]) ~ .list-tools, .list-stale:not([hidden]) ~ .list-tools { border-top: 1px solid var(--edge); }
-.search-field { display: block; }
-.field[type="search"] { min-height: 2.75rem; }
-.tools-row { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem 1.25rem; }
-.sort-field { color: var(--mute); font-size: 0.875rem; }
-.field.select { width: auto; min-height: 2.75rem; padding: 0 0.75rem; cursor: pointer; }
-.toggle { display: flex; align-items: center; gap: 0.625rem; min-height: 2.75rem; cursor: pointer; }
-.list-body:not(:empty) { border-top: 1px solid var(--edge-strong); }
-.list-head, .proc-main {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) 4.75rem 4.75rem;
-  gap: 0 0.75rem;
-  align-items: baseline;
-}
+.list-head, .proc-main { display: grid; grid-template-columns: minmax(0, 1fr) 4.75rem 4.75rem; gap: 0 0.75rem; align-items: baseline; }
 .list-head {
-  padding: 0.625rem 1.25rem 0.5rem;
-  font-size: 0.6875rem;
-  font-weight: 600;
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
+  padding: 0.75rem 1rem 0.5rem;
   color: var(--mute);
+  font-size: 0.75rem;
+  font-weight: 600;
+  background: var(--fill-2);
 }
-.list-head .fig { line-height: 1.25; justify-self: end; white-space: nowrap; }  /* its note may reach left, over the short Name label */
-.list-head .fig small { display: block; font-size: inherit; font-weight: 500; letter-spacing: 0.04em; text-transform: none; color: var(--faint); }
+.list-head .fig { justify-self: end; line-height: 1.25; white-space: nowrap; }
+.list-head .fig small { display: block; font-size: inherit; font-weight: 500; color: var(--faint); }
+.list-head .fig.is-sorted { color: var(--ink); }
+.list-head .fig.is-sorted .h-label::after { content: " ↓"; }
+.list-head.is-held .fig.is-sorted { color: var(--mute); }
+.list-head.is-held .fig.is-sorted .h-label::after { content: " · held"; font-weight: 500; }
+.list-head .h-name { grid-column: 1; }
 .proc-list { list-style: none; margin: 0; padding: 0; }
-.proc { border-top: 1px solid var(--edge); }
-/* Each entry is one quiet button; the open one sits on the slab's second face, its name in full. */
+.proc { border-top: 0.5px solid var(--sep); }
 .proc-head {
   appearance: none;
   display: block;
   width: 100%;
   margin: 0;
-  padding: 0.625rem 1.25rem;
+  padding: 0.6875rem 1rem;
   border: 0;
-  border-radius: 0;
   background: transparent;
   text-align: left;
   cursor: pointer;
   transition: background-color 150ms ease-out;
 }
 .proc-head:hover { background: color-mix(in srgb, var(--ink) 4%, transparent); }
-.proc-head:focus-visible { outline-offset: -2px; }
-.proc.is-open > .proc-head { background: var(--face-2); }
-.proc-name { font-weight: 500; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; padding-left: 0.9375rem; text-indent: -0.9375rem; }  /* a wrapped name hangs past its chevron */
+.proc-head:focus-visible { outline-offset: -3px; }
+.proc.is-open > .proc-head, .proc-detail { background: var(--fill-2); }
+.proc-name { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 600; padding-left: 0.9375rem; text-indent: -0.9375rem; }
 .proc-name::before {
   content: "";
   display: inline-block;
   width: 0.4375rem;
   height: 0.4375rem;
   margin: 0 0.5rem 0.125rem 0;
-  border-right: 1.5px solid var(--mute);
-  border-bottom: 1.5px solid var(--mute);
+  border-right: 1.75px solid var(--faint);
+  border-bottom: 1.75px solid var(--faint);
   transform: rotate(-45deg);
-  transition: transform 150ms ease-out;
+  transition: transform 160ms ease-out;
 }
-.proc.is-open > .proc-head .proc-name { white-space: normal; overflow: visible; overflow-wrap: anywhere; }
+.proc.is-open > .proc-head .proc-name { white-space: normal; overflow: visible; }
 .proc.is-open > .proc-head .proc-name::before { transform: rotate(45deg); }
 .proc.is-ended > .proc-head .proc-name { color: var(--mute); }
-.proc-meta { display: block; }
-.proc-detail { background: var(--face-2); padding: 0 1.25rem 0.875rem; }
-.proc-loc { margin: 0; padding-top: 0.25rem; font-size: 0.8125rem; overflow-wrap: anywhere; display: grid; gap: 0.125rem; }
-.proc-loc-label { color: var(--mute); font-size: 0.6875rem; font-weight: 600; letter-spacing: 0.08em; text-transform: uppercase; }
+.proc-meta { display: block; margin: 0.125rem 0 0; color: var(--mute); font-size: 0.8125rem; }
+.proc-meta .part { white-space: nowrap; }
+.proc-meta .m-ports { white-space: normal; }
+.proc-meta .part:not([hidden]):has(~ .part:not([hidden]))::after { content: " ·"; color: var(--faint); }
+.proc-detail { padding: 0 1rem 0.875rem; }
+.proc-loc { margin: 0; padding-top: 0.25rem; display: grid; gap: 0.125rem; font-size: 0.8125rem; }
+.proc-loc-label { color: var(--mute); font-size: 0.75rem; font-weight: 600; }
 .proc-loc .is-quiet, .proc-loc.is-quiet { color: var(--mute); }
-.proc-path { overflow-wrap: normal; word-break: normal; }
 .proc-loc .proc-path { overflow-wrap: anywhere; }
-/* On the open row's second face the quiet ink steps up to keep its contrast. */
-.proc.is-open > .proc-head .fig.is-quiet { color: var(--mute); }
-/* An open group's own processes: an inset list on the second face. */
-.proc-detail > .proc-list { border: 1px solid var(--edge-strong); border-radius: 10px; background: var(--face); overflow: hidden; }
+.proc-detail > .proc-list { border-radius: 12px; background: var(--card); overflow: hidden; }
 .proc-detail > .proc-list > .proc:first-child { border-top: 0; }
 .proc-detail .proc-head { padding: 0.5rem 0.75rem; }
 .proc-detail .proc-detail { padding: 0 0.75rem 0.75rem; }
-/* Inside the inset the figures narrow, so a helper's name keeps room to be read. */
 .proc-detail .proc-main { grid-template-columns: minmax(0, 1fr) 4rem 4rem; gap: 0 0.5rem; }
-@media (prefers-reduced-motion: reduce) { .proc-head, .proc-name::before { transition: none; } }
 .fig { text-align: right; overflow-wrap: normal; }
 .fig.is-quiet { color: var(--faint); }
-.proc-meta { margin: 0.125rem 0 0; color: var(--mute); font-size: 0.8125rem; }
-.list-note { margin: 0; padding: 0.875rem 1.25rem; color: var(--mute); font-size: 0.9375rem; border-top: 1px solid var(--edge); }
+.list-note { margin: 0; padding: 0.875rem 1rem; color: var(--mute); font-size: 0.9375rem; border-top: 0.5px solid var(--sep); }
 .list-note:first-child { border-top: 0; }
 .list-note.is-ink { color: var(--ink); }
-.list-note:focus-visible { outline-offset: -2px; }
-.list-note + .list-head { border-top: 1px solid var(--edge); }
-.proc-meta .part { white-space: nowrap; overflow-wrap: normal; }
-.proc-meta .m-ports { white-space: normal; }  /* many ports wrap between ports, never past 360 px */
-.proc-meta .part:not([hidden]):has(~ .part:not([hidden]))::after { content: " ·"; color: var(--faint); }  /* the dot ends a line, never starts one */
+.list-note .btn { margin-top: 0.625rem; display: flex; }
 .wide-only { display: none; }
-.list-head .h-name { grid-column: 1; }
+.list-head.port-head, .port-main { display: grid; grid-template-columns: 4.25rem 2.75rem minmax(0, 1fr); gap: 0 0.75rem; align-items: baseline; }
+.port { padding: 0.6875rem 1rem; border-top: 0.5px solid var(--sep); }
+.port-num { font-weight: 650; }
+.port-proto { color: var(--mute); font-size: 0.8125rem; font-weight: 600; text-transform: uppercase; }
+.port-holder { min-width: 0; }
+.port-holder.is-quiet { color: var(--mute); }
+.holder-link { color: var(--blue); text-decoration: none; padding: 0.625rem 0; margin: -0.625rem 0; }
+.holder-link:hover { text-decoration: underline; text-underline-offset: 0.2em; }
+.port-reach { display: block; margin: 0.125rem 0 0 7.75rem; color: var(--mute); font-size: 0.8125rem; }
+.port-reach.is-network { color: var(--teal-ink); font-weight: 600; }
 
-/* From 800 px: the lists widen to a 60rem slab and each entry is one row of aligned columns. */
+.login { display: grid; justify-items: center; gap: 1rem; width: min(24rem, 100%); margin: 12vh auto 0; padding: 2rem 1.5rem 1.5rem; border-radius: 28px; background: var(--card); box-shadow: var(--shadow); text-align: center; }
+.login-icon { width: 4.5rem; height: 4.5rem; }
+.login .name { font-size: 1.75rem; }
+.login label { display: grid; gap: 0.375rem; width: 100%; text-align: left; font-size: 0.875rem; font-weight: 600; color: var(--mute); }
+.login .btn { width: 100%; }
+.hint { margin: -0.375rem 0 0; color: var(--mute); font-size: 0.8125rem; }
+.hint code { color: var(--ink); }
+.login-msg { margin: 0; color: var(--err); font-size: 0.9375rem; }
+.login-msg:empty { display: none; }
+.login-msg.is-warn { color: var(--warn); }
+.login-msg.is-info { color: var(--ink); }
+
+.dialog { width: min(20rem, calc(100% - 2.5rem)); padding: 1.25rem 1.25rem 1rem; border: 0; border-radius: 22px; background: var(--card); color: var(--ink); box-shadow: 0 20px 60px -10px rgb(0 0 0 / 0.45); text-align: center; }
+.dialog::backdrop { background: rgb(0 0 0 / 0.4); }
+.dialog-title { margin: 0 0 0.375rem; font-size: 1.0625rem; font-weight: 650; }
+.dialog-text { margin: 0 0 1.25rem; color: var(--mute); font-size: 0.9375rem; }
+.dialog-actions { display: grid; gap: 0.5rem; }
+.dialog-actions .btn { width: 100%; }
+
+@media (min-width: 700px) {
+  main { padding-left: max(2rem, env(safe-area-inset-left)); padding-right: max(2rem, env(safe-area-inset-right)); }
+  .views { position: static; margin: 0; padding: 0; background: none; justify-self: start; width: 24rem; }
+  .face { width: 8rem; }
+  .tiles { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .details { grid-template-columns: repeat(2, minmax(0, 1fr)); align-items: start; }
+  .details .details-title { grid-row: 1; }
+  .readings { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+  .settings-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); column-gap: 1rem; align-items: start; }
+  .settings-grid > .section:only-child, .settings-grid > .wide-section { grid-column: 1 / -1; }
+}
 @media (min-width: 800px) {
-  main[data-width="wide"] { max-width: 60rem; }
-  main[data-width="wide"] .list-tools { grid-template-columns: minmax(0, 1fr) auto; align-items: center; column-gap: 1.25rem; }
-  main[data-width="wide"] .list-tools > .tools-row:last-child, main[data-width="wide"] .tools-note { grid-column: 1 / -1; }
-  main[data-width="wide"] .segmented { min-width: 18rem; }
   .wide-only { display: block; }
   #processes-view .list-head, #processes-view .proc-head {
     display: grid;
-    /* Name keeps at least 9rem at 800 px; the rest of the room goes two to one to Name and Ports. */
     grid-template-columns: minmax(9rem, 2fr) 5rem 5.5rem 6.5rem minmax(4.5rem, 1fr) 5.5rem 5rem;
     gap: 0 0.625rem;
     align-items: baseline;
@@ -373,198 +601,60 @@ main {
   #processes-view .h-ports, #processes-view .m-ports { grid-column: 5; }
   #processes-view .proc-head .fig:nth-child(2), #processes-view .list-head .fig:nth-child(2) { grid-column: 6; }
   #processes-view .proc-head .fig:nth-child(3), #processes-view .list-head .fig:nth-child(3) { grid-column: 7; }
-  #processes-view .list-head > * { grid-row: 1; }
-  #processes-view .proc-head > * > * { grid-row: 1; }
+  #processes-view .list-head > *, #processes-view .proc-head > * > * { grid-row: 1; }
   #processes-view .proc-meta .part { color: var(--mute); font-size: 0.875rem; white-space: normal; overflow-wrap: anywhere; }
   #processes-view .proc-meta .part::after { content: none; }
-  /* The column head names it on screen; a screen reader still hears "PID" and "running". */
   #processes-view .proc-meta .lbl { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
-  /* An open group's processes run edge to edge with the same padding, so their cells sit under the heads;
-     only the name steps in. */
   #processes-view .proc-detail:has(> .proc-list) { padding-left: 0; padding-right: 0; }
-  #processes-view .proc-detail > .proc-list { border-radius: 0; border-left: 0; border-right: 0; }
-  #processes-view .proc-detail .proc-head { padding-left: 1.25rem; padding-right: 1.25rem; }
+  #processes-view .proc-detail > .proc-list { border-radius: 0; }
+  #processes-view .proc-detail .proc-head { padding-left: 1rem; padding-right: 1rem; }
   #processes-view .proc-detail .proc-name { margin-left: 1rem; }
-  #processes-view .proc-detail .proc-detail { padding: 0 1.25rem 0.75rem 2.25rem; }
-  #processes-view .m-ports { white-space: normal; }
+  #processes-view .proc-detail .proc-detail { padding: 0 1rem 0.75rem 2rem; }
   .list-head.port-head, .port { display: grid; grid-template-columns: 5rem 4rem minmax(0, 1fr) 12rem; gap: 0 0.75rem; align-items: baseline; }
   .port-main { display: contents; }
   .port-reach { margin: 0; }
+  .list-tools { grid-template-columns: minmax(0, 1fr) auto; align-items: center; column-gap: 1.25rem; }
+  .list-tools > .tools-row:last-child, .tools-note { grid-column: 1 / -1; }
+  .segmented { min-width: 20rem; }
 }
-.list-head .fig.is-sorted { color: var(--ink); }
-.list-head .fig.is-sorted .h-label::after { content: " ↓"; }
-/* While an entry is open the order is held, so the column no longer claims to sort it. */
-.list-head.is-held .fig.is-sorted { color: var(--mute); }
-.list-head.is-held .fig.is-sorted .h-label::after { content: " · held"; text-transform: none; letter-spacing: 0; font-weight: 500; }
-.list-note .btn { margin-top: 0.625rem; display: block; }
-.list-error:not([hidden]) ~ .list-body:not(:empty), .list-stale:not([hidden]) ~ .list-body:not(:empty) { border-top: 1px solid var(--edge); }
-
-/* Switches: the standard checkbox, drawn as a machined toggle. */
-.switch {
-  appearance: none;
-  flex: none;
-  position: relative;
-  width: 3.125rem;
-  height: 1.875rem;
-  margin: 0;
-  border-radius: 999px;
-  background: var(--face-2);
-  box-shadow: 0 0 0 1px var(--edge-strong) inset;
-  cursor: pointer;
-  transition: background-color 200ms ease-out, opacity 150ms ease-out;
+@media (min-width: 1100px) {
+  main { padding-top: 2rem; }
+  #console-view { gap: 2rem; }
+  .top { grid-template-columns: auto minmax(0, 1fr) auto; column-gap: 1.5rem; }
+  .title-row { grid-column: 1 / -1; }
+  .face { width: 9rem; }
+  .state strong { font-size: 1.875rem; }
+  .state { font-size: 1.3125rem; }
+  .tiles { grid-template-columns: repeat(6, minmax(0, 1fr)); }
+  .tile { min-height: 9.5rem; }
+  .settings-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .settings-grid > .wide-section { grid-column: span 2; }
 }
-.switch::after {
-  content: "";
-  position: absolute;
-  top: 0.1875rem;
-  left: 0.1875rem;
-  width: 1.5rem;
-  height: 1.5rem;
-  border-radius: 50%;
-  background: var(--mute);
-  box-shadow: 0 1px 2px rgb(0 0 0 / 0.35);
-  transition: transform 200ms cubic-bezier(0.2, 0.8, 0.2, 1), background-color 200ms ease-out;
-}
-.switch:checked { background: var(--ink); box-shadow: none; }
-.switch:checked::after { transform: translateX(1.25rem); background: var(--face); }
-.switch:disabled { opacity: 0.4; cursor: default; }
-.switch[aria-busy="true"] { cursor: progress; }
-@media (prefers-reduced-motion: reduce) { .switch, .switch::after { transition: none; } }
-
-.row-error { flex-basis: 100%; margin: 0; color: var(--err); font-size: 0.875rem; }
-.row-error p { margin: 0; }
-/* The 422 `missing` list: the refusal in red, each gap and its next step in ordinary ink. */
-.gaps { margin: 0.375rem 0 0; padding: 0; list-style: none; color: var(--ink); }
-.gaps li + li { margin-top: 0.375rem; }
-.gap-step { display: block; color: var(--mute); }
-.row-note, .row-error { overflow-wrap: anywhere; text-wrap: pretty; }
-/* Remote access addresses: one per line, the label in its own column so a wrapped address keeps its left edge;
-   each dot-separated part moves to the next line whole, so a break never lands at a hyphen in the name. */
-.note-warn { display: block; }
-.addr { display: grid; grid-template-columns: 2.75rem minmax(0, 1fr); align-items: baseline; }
-.addr code { min-width: 0; overflow-wrap: normal; word-break: normal; user-select: all; -webkit-user-select: all; }
-.addr-part { display: inline-block; max-width: 100%; overflow-wrap: anywhere; }  /* wraps inside only when one part is wider than the line */
-.note-warn { color: var(--warn); }
-.row-error code { font-family: ui-monospace, "SF Mono", Menlo, monospace; font-size: 0.8125rem; color: var(--ink); }
-/* Heartbeat: the field takes the line, Save beside it; the two other actions on their own line. */
-.hb-set { flex-basis: 100%; display: flex; flex-wrap: wrap; align-items: center; gap: 0.375rem; margin-top: 0.375rem; }
-/* Wide enough for the whole placeholder; on a narrow phone Save moves under the field rather than clip it. */
-.hb-set .field { flex: 1 1 16.5rem; min-width: min(16.5rem, 100%); min-height: 2.25rem; }
-.hb-set .btn, .hb-actions .btn { flex: none; white-space: nowrap; }
-.hb-actions { flex: none; display: flex; gap: 0.625rem; margin-left: auto; }
-.hb-actions.is-off { visibility: hidden; }  /* keeps its place, so turning the heartbeat on moves nothing */
-/* On a phone the actions take a line of their own, so while off that reserved line would show as an empty gap. */
-@media (max-width: 30rem) { .hb-actions.is-off { display: none; } }
-#heartbeat-state { min-width: 0; }
-/* The host breaks only after a dot, like the remote access addresses, never at a hyphen in the name. */
-.hb-host { font-weight: 400; color: var(--mute); }
-.hb-host code { font: inherit; overflow-wrap: anywhere; }  /* anywhere only for one label longer than the line */
-.hb-part { display: inline-block; max-width: 100%; }  /* moves to the next line whole; wraps inside only when one part is wider than the line */
-.field[aria-invalid="true"] { border-color: var(--err); }
-@media (pointer: coarse) {
-  .hb-set .field, .hb-set .btn, .threshold .field { min-height: 2.75rem; }
-}
-.threshold { flex: none; display: flex; align-items: center; gap: 0.375rem; }
-.threshold .btn { flex: none; white-space: nowrap; }
-.field:disabled { opacity: 0.45; }
-.field-num { width: 4.5rem; min-height: 2.25rem; text-align: right; padding: 0 0.625rem; }
-.unit-label { color: var(--mute); margin-right: 0.375rem; }
-.btn.btn-danger { background: var(--err); color: var(--on-err); }  /* .btn.btn- so it wins over .btn, set later */
-
-.dialog {
-  width: min(24rem, calc(100% - 2rem));
-  padding: 1.25rem;
-  color: var(--ink);
-}
-.dialog::backdrop { background: rgb(0 0 0 / 0.55); }
-.dialog-title { margin: 0 0 0.5rem; font-size: 1.0625rem; font-weight: 600; }
-.dialog-text { margin: 0 0 1.25rem; color: var(--mute); }
-.dialog-actions { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 0.5rem; }
-.dialog-actions .btn-quiet { min-height: 2.75rem; font-size: 1rem; padding: 0 1.25rem; }
-
-.stale {
-  margin: 0;
-  padding: 0.75rem 1.25rem;
-  border: 1px solid color-mix(in srgb, var(--warn) 45%, transparent);
-  border-radius: var(--radius);
-  background: color-mix(in srgb, var(--warn) 12%, var(--face));
-  color: var(--warn);
-  font-size: 0.9375rem;
-}
-.stale strong { font-weight: 600; }
-/* The light amber is tuned for the slab; on the banner's own tint it needs a little more depth to read. */
-@media (prefers-color-scheme: light) { .stale { color: color-mix(in srgb, var(--warn) 82%, #000); } }
-
-.notice { margin: 0; padding: 0.875rem 1.25rem; color: var(--warn); font-size: 0.9375rem; border-top: 1px solid var(--edge-strong); }
-.notice-link { color: var(--ink); text-decoration: underline; text-decoration-color: color-mix(in srgb, var(--ink) 60%, transparent); text-underline-offset: 0.2em; text-decoration-thickness: 1px; white-space: nowrap; padding: 0.75rem 0; margin: -0.75rem 0; }  /* the padding widens the tap area, not the line */
-.notice-link:hover { text-decoration-color: var(--ink); }
-
-button, input, select { font: inherit; color: inherit; }
-.btn {
-  appearance: none;
-  border: 0;
-  border-radius: 999px;
-  min-height: 2.75rem;
-  padding: 0 1.25rem;
-  background: var(--btn);
-  color: var(--btn-ink);
-  font-weight: 600;
-  cursor: pointer;
-  transition: opacity 150ms ease-out, transform 150ms ease-out;
-}
-.btn:active { transform: scale(0.98); }
-.btn:disabled { opacity: 0.45; cursor: default; transform: none; }
-.btn-quiet {
-  background: transparent;
-  color: var(--mute);
-  border: 1px solid color-mix(in srgb, var(--mute) 80%, var(--face));
-  min-height: 2.25rem;
-  padding: 0 0.875rem;
-  font-weight: 500;
-  font-size: 0.875rem;
-}
-.btn-quiet:hover { color: var(--ink); }
-@media (pointer: coarse) { .btn-quiet { min-height: 2.75rem; } }  /* after the base rule, so it wins on a touch screen */
-.field {
-  width: 100%;
-  min-height: 2.875rem;
-  padding: 0 0.875rem;
-  border: 1px solid var(--edge-strong);
-  border-radius: 10px;
-  background: var(--field);
-  caret-color: var(--ink);
-  /* The outline carries the field (non-text contrast 3:1 on the slab). */
-  border-color: color-mix(in srgb, var(--mute) 80%, var(--face));
-}
-.field::placeholder { color: var(--faint); opacity: 1;
-}
-
-.login { padding: 1.5rem 1.25rem 1.25rem; display: grid; gap: 1rem; }
-.login-head { display: flex; align-items: center; gap: 0.875rem; }
-.login label { display: grid; gap: 0.375rem; font-size: 0.875rem; color: var(--mute); }
-.login .btn { width: 100%; }
-.hint { margin: -0.5rem 0 0; font-size: 0.8125rem; color: var(--faint); }
-.hint code { font-family: ui-monospace, "SF Mono", Menlo, monospace; font-size: 0.8125rem; color: var(--mute); }
-.login-msg { margin: 0; font-size: 0.9375rem; color: var(--err); }
-.login-msg:empty { display: none; }
-.login-msg.is-warn { color: var(--warn); }
-.login-msg.is-info { color: var(--ink); }
-
-.sr-only {
-  position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px;
-  overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0;
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { transition: none !important; }
+  .face .eye, .face.boop .bob, .bob, .zzz path { animation: none; }
+  .zzz path { opacity: 0.7; }
+  .zzz path:nth-child(1) { transform: translate(0, 8px) scale(0.7); }
+  .zzz path:nth-child(3) { transform: translate(8px, -16px); }
+  .face { --tilt: 0deg !important; --lx: 0px !important; --ly: 0px !important; }
+  .tile:active, .btn:active { transform: none; }
 }
 </style>
 </head>
 <body>
+<svg class="sprite" aria-hidden="true" width="0" height="0" style="position:absolute">
+<symbol id="g-awake" viewBox="0 6 120 110"><defs><linearGradient id="g-awake-rg340" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#55575e"/><stop offset="1" stop-color="#222326"/></linearGradient><clipPath id="g-awake-rc341"><path d="M52 22C84 20 113 40 113 68C113 90 94 100 62 100C26 100 7 91 7 67C7 42 26 24 52 22Z"/></clipPath></defs><ellipse cx="60" cy="101" rx="44" ry="4.5" fill="#000" fill-opacity=".28"/><path d="M52 22C84 20 113 40 113 68C113 90 94 100 62 100C26 100 7 91 7 67C7 42 26 24 52 22Z" fill="url(#g-awake-rg340)"/><g clip-path="url(#g-awake-rc341)"><path d="M-5 62L20 30L52 12L74 30L38 44Z" fill="#fff" fill-opacity=".07"/><path d="M74 30L104 26L125 60L98 52Z" fill="#fff" fill-opacity=".04"/><g transform="rotate(6 60 64)"><path d="M-10 79H39L46 72L53 80L60 72L67 80L74 72L81 79H130V140H-10Z" fill="#000" fill-opacity=".2"/><path d="M-10 79H39L46 72L53 80L60 72L67 80L74 72L81 79H130" stroke="#ffffff" stroke-opacity=".22" stroke-width="9.6" stroke-linecap="round" stroke-linejoin="round" fill="none"/><path d="M-10 79H39L46 72L53 80L60 72L67 80L74 72L81 79H130" stroke="#ffffff" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" fill="none"/></g></g><g transform="rotate(6 60 64)"><defs><radialGradient id="g-awake-rh342"><stop offset="0" stop-color="#ffffff" stop-opacity="0.6"/><stop offset="1" stop-color="#ffffff" stop-opacity="0"/></radialGradient></defs><circle cx="41" cy="54" r="20.7" fill="url(#g-awake-rh342)"/><circle cx="41" cy="54" r="9" fill="#ffffff"/><path d="M70 56H88" stroke="#ffffff" stroke-opacity=".22" stroke-width="12" stroke-linecap="round" stroke-linejoin="round" fill="none"/><path d="M70 56H88" stroke="#ffffff" stroke-width="5" stroke-linecap="round" stroke-linejoin="round" fill="none"/></g></symbol>
+<symbol id="g-asleep" viewBox="0 6 120 110"><defs><linearGradient id="g-asleep-rg343" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#55575e"/><stop offset="1" stop-color="#222326"/></linearGradient><clipPath id="g-asleep-rc344"><path d="M52 22C84 20 113 40 113 68C113 90 94 100 62 100C26 100 7 91 7 67C7 42 26 24 52 22Z"/></clipPath></defs><ellipse cx="60" cy="101" rx="44" ry="4.5" fill="#000" fill-opacity=".28"/><path d="M52 22C84 20 113 40 113 68C113 90 94 100 62 100C26 100 7 91 7 67C7 42 26 24 52 22Z" fill="url(#g-asleep-rg343)"/><g clip-path="url(#g-asleep-rc344)"><path d="M-5 62L20 30L52 12L74 30L38 44Z" fill="#fff" fill-opacity=".07"/><path d="M74 30L104 26L125 60L98 52Z" fill="#fff" fill-opacity=".04"/><g transform="rotate(6 60 64)"><path d="M-10 79H39L46 72L53 80L60 72L67 80L74 72L81 79H130V140H-10Z" fill="#000" fill-opacity=".2"/><path d="M-10 79H39L46 72L53 80L60 72L67 80L74 72L81 79H130" stroke="#5d5f65" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" fill="none"/></g></g><g transform="rotate(6 60 64)"><path d="M32 55H50" stroke="#8b8d93" stroke-width="5" stroke-linecap="round" stroke-linejoin="round" fill="none"/><path d="M70 56H88" stroke="#8b8d93" stroke-width="5" stroke-linecap="round" stroke-linejoin="round" fill="none"/></g></symbol>
+<symbol id="g-alert" viewBox="0 6 120 110"><defs><linearGradient id="g-alert-rg345" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#55575e"/><stop offset="1" stop-color="#222326"/></linearGradient><clipPath id="g-alert-rc346"><path d="M52 22C84 20 113 40 113 68C113 90 94 100 62 100C26 100 7 91 7 67C7 42 26 24 52 22Z"/></clipPath></defs><ellipse cx="60" cy="101" rx="44" ry="4.5" fill="#000" fill-opacity=".28"/><path d="M52 22C84 20 113 40 113 68C113 90 94 100 62 100C26 100 7 91 7 67C7 42 26 24 52 22Z" fill="url(#g-alert-rg345)"/><g clip-path="url(#g-alert-rc346)"><path d="M-5 62L20 30L52 12L74 30L38 44Z" fill="#fff" fill-opacity=".07"/><path d="M74 30L104 26L125 60L98 52Z" fill="#fff" fill-opacity=".04"/><g transform="rotate(6 60 64)"><path d="M-10 79H39L46 72L53 80L60 72L67 80L74 72L81 79H130V140H-10Z" fill="#000" fill-opacity=".2"/><path d="M-10 79H39L46 72L53 80L60 72L67 80L74 72L81 79H130" stroke="#ffb340" stroke-opacity=".22" stroke-width="9.6" stroke-linecap="round" stroke-linejoin="round" fill="none"/><path d="M-10 79H39L46 72L53 80L60 72L67 80L74 72L81 79H130" stroke="#ffb340" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" fill="none"/></g></g><g transform="rotate(6 60 64)"><defs><radialGradient id="g-alert-rh347"><stop offset="0" stop-color="#ffb340" stop-opacity="0.6"/><stop offset="1" stop-color="#ffb340" stop-opacity="0"/></radialGradient></defs><circle cx="41" cy="54" r="20.7" fill="url(#g-alert-rh347)"/><circle cx="41" cy="54" r="9" fill="#ffb340"/><defs><radialGradient id="g-alert-rh348"><stop offset="0" stop-color="#ffb340" stop-opacity="0.6"/><stop offset="1" stop-color="#ffb340" stop-opacity="0"/></radialGradient></defs><circle cx="79" cy="56" r="20.7" fill="url(#g-alert-rh348)"/><circle cx="79" cy="56" r="9" fill="#ffb340"/></g></symbol>
+<symbol id="g-face" viewBox="0 0 240 240"><defs><linearGradient id="g-face-rg338" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#44464d"/><stop offset="1" stop-color="#18191c"/></linearGradient><clipPath id="g-face-rt339"><rect x="12" y="12" width="216" height="216" rx="50"/></clipPath></defs><rect x="12" y="12" width="216" height="216" rx="50" fill="url(#g-face-rg338)"/><g clip-path="url(#g-face-rt339)"><g transform="translate(120 120) scale(1.9) translate(-60 -66)"><g transform="rotate(6 60 64)"><path d="M-10 79H39L46 72L53 80L60 72L67 80L74 72L81 79H130V200H-10Z" fill="#000" fill-opacity=".28"/><path d="M-10 79H39L46 72L53 80L60 72L67 80L74 72L81 79H130" stroke="#ffffff" stroke-opacity=".22" stroke-width="9.6" stroke-linecap="round" stroke-linejoin="round" fill="none"/><path d="M-10 79H39L46 72L53 80L60 72L67 80L74 72L81 79H130" stroke="#ffffff" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" fill="none"/></g></g></g><rect x="13" y="13" width="214" height="214" rx="49" fill="none" stroke="#fff" stroke-opacity=".12" stroke-width="2"/><g transform="translate(120 120) scale(1.9) translate(-60 -66)"><g transform="rotate(6 60 64)"><defs><radialGradient id="g-face-rh337"><stop offset="0" stop-color="#ffffff" stop-opacity="0.6"/><stop offset="1" stop-color="#ffffff" stop-opacity="0"/></radialGradient></defs><circle cx="41" cy="54" r="20.7" fill="url(#g-face-rh337)"/><circle cx="41" cy="54" r="9" fill="#ffffff"/><path d="M70 56H88" stroke="#ffffff" stroke-opacity=".22" stroke-width="12" stroke-linecap="round" stroke-linejoin="round" fill="none"/><path d="M70 56H88" stroke="#ffffff" stroke-width="5" stroke-linecap="round" stroke-linejoin="round" fill="none"/></g></g></symbol>
+<symbol id="g-mark" viewBox="5 19 110 83"><mask id="g-mark-m"><path fill="#fff" d="M52 22C84 20 113 40 113 68C113 90 94 100 62 100C26 100 7 91 7 67C7 42 26 24 52 22Z"/><g transform="rotate(6 60 64)" stroke="#000" stroke-linecap="round" stroke-linejoin="round" fill="none"><circle cx="41" cy="54" r="9" fill="#000" stroke="none"/><path stroke-width="5" d="M70 56H88"/><path stroke-width="3.6" d="M-10 79H39L46 72L53 80L60 72L67 80L74 72L81 79H130"/></g></mask><rect x="5" y="19" width="110" height="83" fill="currentColor" mask="url(#g-mark-m)"/></symbol>
+</svg>
 <main>
-  <!-- Signed-out view: asks for the owner password. -->
-  <section class="slab" id="login-view" hidden aria-labelledby="login-title">
+  <section id="login-view" hidden aria-labelledby="login-title">
     <form class="login" id="login-form" novalidate>
-      <div class="login-head">
-        <span class="led" aria-hidden="true"></span>
-        <h1 class="name" id="login-title">Golem</h1>
-      </div>
+      <svg class="login-icon" aria-hidden="true"><use href="#g-face"/></svg>
+      <span class="led" aria-hidden="true"></span>
+      <h1 class="name" id="login-title">Golem</h1>
       <p class="login-msg" id="login-msg" role="alert"></p>
       <label>Owner password
         <input class="field" id="password" type="password" name="password" autocomplete="current-password" required aria-describedby="password-hint">
@@ -574,130 +664,181 @@ button, input, select { font: inherit; color: inherit; }
     </form>
   </section>
 
-  <!-- Signed-in view: the status report. -->
   <div id="console-view" hidden>
     <p class="sr-only" id="live" aria-live="polite"></p>
 
-    <!-- Shown after a failed poll; the age counts up every second. -->
-    <p class="stale" id="stale" hidden><strong>Out of date</strong> — last updated <span id="stale-age">0</span>&nbsp;s ago</p>
-
-    <div class="slab">
     <header class="top">
-      <span class="led" id="led" aria-hidden="true"></span>
-      <h1 class="name">Golem</h1>
-      <p class="age" id="age" hidden></p>
-      <p class="state" id="state-line">Connecting…</p>
-      <p class="glance" id="glance" hidden></p>
+      <div class="title-row">
+        <h1 class="name">Golem</h1>
+        <p class="age" id="age" hidden></p>
+      </div>
+      <div class="face" aria-hidden="true">
+        <span class="led" id="led"></span>
+        <div class="bob">
+        <svg class="face-awake" viewBox="0 6 120 110"><defs><linearGradient id="hf-rg" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#55575e"/><stop offset="1" stop-color="#222326"/></linearGradient><clipPath id="hf-rc"><path d="M52 22C84 20 113 40 113 68C113 90 94 100 62 100C26 100 7 91 7 67C7 42 26 24 52 22Z"/></clipPath><radialGradient id="hf-rh"><stop offset="0" stop-color="#ffffff" stop-opacity="0.6"/><stop offset="1" stop-color="#ffffff" stop-opacity="0"/></radialGradient></defs><ellipse cx="60" cy="101" rx="44" ry="4.5" fill="#000" fill-opacity=".22"/><path d="M52 22C84 20 113 40 113 68C113 90 94 100 62 100C26 100 7 91 7 67C7 42 26 24 52 22Z" fill="url(#hf-rg)"/><g clip-path="url(#hf-rc)"><path d="M-5 62L20 30L52 12L74 30L38 44Z" fill="#fff" fill-opacity=".07"/><path d="M74 30L104 26L125 60L98 52Z" fill="#fff" fill-opacity=".04"/><g transform="rotate(6 60 64)"><path d="M-10 79H39L46 72L53 80L60 72L67 80L74 72L81 79H130V140H-10Z" fill="#000" fill-opacity=".2"/><path d="M-10 79H39L46 72L53 80L60 72L67 80L74 72L81 79H130" stroke="#fff" stroke-opacity=".22" stroke-width="9.6" stroke-linecap="round" stroke-linejoin="round" fill="none"/><path d="M-10 79H39L46 72L53 80L60 72L67 80L74 72L81 79H130" stroke="#fff" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" fill="none"/></g></g><g transform="rotate(6 60 64)"><g class="look"><g class="eye"><circle cx="41" cy="54" r="20.7" fill="url(#hf-rh)"/><circle cx="41" cy="54" r="9" fill="#fff"/></g><path d="M70 56H88" stroke="#fff" stroke-opacity=".22" stroke-width="12" stroke-linecap="round" fill="none"/><path d="M70 56H88" stroke="#fff" stroke-width="5" stroke-linecap="round" fill="none"/></g></g></svg>
+        <svg class="face-asleep" viewBox="0 6 120 110"><use href="#g-asleep"/></svg>
+        <svg class="face-alert" viewBox="0 6 120 110"><use href="#g-alert"/></svg>
+        </div>
+        <svg class="zzz" viewBox="0 0 40 56"><path d="M4 44h8l-8 8h8"/><path d="M14 30h10l-10 10h10"/><path d="M24 12h12L24 24h12"/></svg>
+      </div>
+      <div class="hero">
+        <p class="state" id="state-line">Connecting…</p>
+        <p class="glance" id="glance" hidden></p>
+      </div>
     </header>
 
-    <!-- View navigation: the status band above stays put; only what is below it changes. -->
+    <p class="stale" id="stale" hidden><strong>Out of date.</strong> Last updated <span id="stale-age">0</span>&nbsp;s ago.</p>
+    <div class="notice skew" id="skew" role="note" aria-labelledby="skew-title" hidden>
+      <p><strong id="skew-title">Versions differ</strong><span id="skew-installed"></span></p>
+      <p id="skew-versions"></p>
+      <p>On the Mac, run again: <code>sudo /opt/homebrew/bin/golem install</code></p>
+    </div>
+
     <nav class="views" aria-label="Views">
-      <a class="view-link" href="#overview" data-view-link="overview"><span>Overview</span></a>
-      <a class="view-link" href="#processes" data-view-link="processes"><span>Processes</span></a>
-      <a class="view-link" href="#ports" data-view-link="ports"><span>Ports</span></a>
-      <a class="view-link" href="#settings" data-view-link="settings"><span>Settings</span></a>
+      <div class="views-track">
+        <a class="view-link" href="#overview" data-view-link="overview">Home</a>
+        <a class="view-link" href="#processes" data-view-link="processes">Processes</a>
+        <a class="view-link" href="#ports" data-view-link="ports">Ports</a>
+        <a class="view-link" href="#settings" data-view-link="settings">Settings</a>
+      </div>
     </nav>
 
-    <!-- No element carries the id `overview`, `processes`, `ports` or `settings`, so following a link never scrolls. -->
-    <section id="overview-view" data-view="overview" aria-label="Overview">
-    <p class="notice" id="reset-note" hidden>Settings were reset after the stored state could not be read. <a class="notice-link" href="#settings">Review settings</a></p>
-    <section class="group" aria-labelledby="load-title">
-      <h2 class="group-title" id="load-title">Load</h2>
-      <dl class="vitals" id="vitals-load"></dl>
-    </section>
-    <section class="group" aria-labelledby="power-title">
-      <h2 class="group-title" id="power-title">Power</h2>
-      <dl class="vitals" id="vitals-power"></dl>
-    </section>
+    <section id="overview-view" data-view="overview" aria-label="Home">
+      <p class="notice" id="reset-note" hidden>Settings were reset after the stored state could not be read. <a class="notice-link" href="#settings">Review settings</a></p>
+
+      <section class="section" aria-labelledby="controls-title">
+        <h2 class="section-title" id="controls-title">Controls</h2>
+        <div class="tiles">
+          <div class="tile" data-tint="sky">
+            <span class="glyph" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M3.5 15.5h17"/><path d="M5 15.5l1.2-3.2a1.5 1.5 0 0 1 1.4-1h8.8a1.5 1.5 0 0 1 1.4 1l1.2 3.2"/><path d="M15.5 5.5a3 3 0 1 0 3 3.6 2.4 2.4 0 0 1-3-3.6Z"/></svg></span>
+            <span class="tile-state" aria-hidden="true"></span>
+            <label class="tile-name" for="mode-switch">Headless Mode</label>
+            <input class="tile-hit" id="mode-switch" type="checkbox" role="switch" data-control aria-describedby="mode-note mode-error">
+            <p class="row-note" id="mode-note">Awake with the lid closed.</p>
+            <p class="row-error" id="mode-error" role="alert" hidden></p>
+            <p class="row-note row-extra" id="left-unchanged" hidden></p>
+          </div>
+          <section id="prot-group" aria-labelledby="prot-title">
+            <h3 class="sr-only" id="prot-title">Protections</h3>
+            <div class="tile" data-tint="lav" data-protection="display">
+              <span class="glyph" aria-hidden="true"><svg viewBox="0 0 24 24"><rect x="3" y="4.5" width="18" height="12" rx="2"/><path d="M9 20h6M12 16.5V20"/><path d="M8 13l8-5"/></svg></span>
+              <span class="tile-state" aria-hidden="true"></span>
+              <label class="tile-name" for="prot-display">Dark display</label>
+              <input class="tile-hit" id="prot-display" type="checkbox" role="switch" data-control aria-describedby="prot-display-note prot-display-error">
+              <p class="row-note" id="prot-display-note"></p>
+              <p class="row-error" id="prot-display-error" role="alert" hidden></p>
+            </div>
+            <div class="tile" data-tint="mint" data-protection="input">
+              <span class="glyph" aria-hidden="true"><svg viewBox="0 0 24 24"><rect x="2.5" y="6.5" width="19" height="11" rx="2"/><path d="M6 10h.01M9.5 10h.01M13 10h.01M16.5 10h.01M8 14h8"/></svg></span>
+              <span class="tile-state" aria-hidden="true"></span>
+              <label class="tile-name" for="prot-input">Block input</label>
+              <input class="tile-hit" id="prot-input" type="checkbox" role="switch" data-control aria-describedby="prot-input-note prot-input-error">
+              <p class="row-note" id="prot-input-note"></p>
+              <p class="row-error" id="prot-input-error" role="alert" hidden></p>
+            </div>
+            <div class="tile" data-tint="peach" data-protection="mic">
+              <span class="glyph" aria-hidden="true"><svg viewBox="0 0 24 24"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5.5 11a6.5 6.5 0 0 0 13 0M12 17.5V21"/></svg></span>
+              <span class="tile-state" aria-hidden="true"></span>
+              <label class="tile-name" for="prot-mic">Mute mic</label>
+              <input class="tile-hit" id="prot-mic" type="checkbox" role="switch" data-control aria-describedby="prot-mic-note prot-mic-error">
+              <p class="row-note" id="prot-mic-note"></p>
+              <p class="row-error" id="prot-mic-error" role="alert" hidden></p>
+            </div>
+          </section>
+          <div class="tile is-wide" data-tint="teal">
+            <span class="glyph" aria-hidden="true"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5"/><path d="M3.5 12h17M12 3.5c2.4 2.3 3.5 5.2 3.5 8.5s-1.1 6.2-3.5 8.5M12 3.5C9.6 5.8 8.5 8.7 8.5 12s1.1 6.2 3.5 8.5"/></svg></span>
+            <span class="tile-state" aria-hidden="true"></span>
+            <label class="tile-name" for="remote-switch">Remote access</label>
+            <input class="tile-hit" id="remote-switch" type="checkbox" role="switch" data-control aria-describedby="remote-note remote-error">
+            <p class="row-note" id="remote-note">Reach this Mac from anywhere over Tailscale.</p>
+            <div class="row-error" id="remote-error" role="alert" hidden></div>
+          </div>
+        </div>
+      </section>
+
+      <section class="section" aria-labelledby="readings-title">
+        <h2 class="section-title" id="readings-title">Readings</h2>
+        <div class="readings" id="readings">
+          <div class="reading" data-hue="sky" data-key="cpu">
+            <p class="reading-name">CPU</p>
+            <p class="reading-value is-unknown" data-value>Unknown</p>
+            <p class="reading-sub" data-sub></p>
+            <svg class="spark" viewBox="0 0 100 40" preserveAspectRatio="none" aria-hidden="true"><path class="area"/><path class="line"/></svg>
+          </div>
+          <div class="reading" data-hue="lav" data-key="mem">
+            <p class="reading-name">Memory</p>
+            <p class="reading-value is-unknown" data-value>Unknown</p>
+            <p class="reading-sub" data-sub></p>
+            <svg class="spark" viewBox="0 0 100 40" preserveAspectRatio="none" aria-hidden="true"><path class="area"/><path class="line"/></svg>
+          </div>
+          <div class="reading" data-hue="peach" data-key="temp">
+            <p class="reading-name">Temperature</p>
+            <p class="reading-value is-unknown" data-value>Unknown</p>
+            <p class="reading-sub" data-sub></p>
+            <svg class="spark" viewBox="0 0 100 40" preserveAspectRatio="none" aria-hidden="true"><path class="area"/><path class="line"/></svg>
+          </div>
+          <div class="reading" data-hue="mint" data-key="power">
+            <p class="reading-name">Power</p>
+            <p class="reading-value is-unknown" data-value>Unknown</p>
+            <p class="reading-sub" data-sub></p>
+            <svg class="spark" viewBox="0 0 100 40" preserveAspectRatio="none" aria-hidden="true"><path class="area"/><path class="line"/></svg>
+          </div>
+        </div>
+        <div class="details">
+          <section aria-labelledby="load-title">
+            <h3 class="details-title" id="load-title">Load</h3>
+            <div class="group-list"><dl class="vitals" id="vitals-load"></dl></div>
+          </section>
+          <section aria-labelledby="power-title">
+            <h3 class="details-title" id="power-title">Power</h3>
+            <div class="group-list"><dl class="vitals" id="vitals-power"></dl></div>
+          </section>
+        </div>
+      </section>
     </section>
 
     <section id="settings-view" data-view="settings" aria-label="Settings" hidden>
-    <section class="group" aria-labelledby="session-title">
-      <h2 class="group-title" id="session-title">Session</h2>
-      <div class="row">
-        <p class="row-label">Signed in</p>
-        <button class="btn btn-quiet" id="logout-btn" type="button">Sign out</button>
+      <div class="settings-grid">
+        <section class="section" id="battery-group" aria-labelledby="sleep-title">
+          <h2 class="section-title" id="sleep-title">Battery</h2>
+          <form class="group-list row" id="threshold-form" novalidate>
+            <label class="row-label" for="threshold">Sleep when battery reaches</label>
+            <span class="threshold">
+              <input class="field field-num" id="threshold" type="number" inputmode="numeric" min="5" max="50" step="1" required data-control="threshold" aria-describedby="threshold-note threshold-error"><span class="unit-label" aria-hidden="true">%</span>
+              <button class="btn btn-quiet" id="threshold-save" type="submit" data-control="threshold">Save</button>
+            </span>
+            <p class="row-note" id="threshold-note">From 5 to 50 %, while Headless Mode is on and the Mac runs on battery.</p>
+            <p class="row-error" id="threshold-error" role="alert" hidden></p>
+          </form>
+        </section>
+
+        <section class="section" aria-labelledby="heartbeat-title">
+          <h2 class="section-title" id="heartbeat-title">Heartbeat</h2>
+          <form class="group-list row heartbeat" id="heartbeat-form" novalidate>
+            <p class="row-label" id="heartbeat-state">Off</p>
+            <span class="hb-actions" id="heartbeat-actions">
+              <button class="btn btn-quiet" id="heartbeat-test" type="button" data-control="heartbeat">Send test</button>
+              <button class="btn btn-quiet" id="heartbeat-clear" type="button" data-control="heartbeat">Remove</button>
+            </span>
+            <p class="row-note" id="heartbeat-note">Pings your monitoring service every 5 minutes while the Mac is awake.</p>
+            <span class="hb-set">
+              <label class="sr-only" for="heartbeat-url">Heartbeat URL</label>
+              <input class="field" id="heartbeat-url" type="url" inputmode="url" placeholder="Paste your Heartbeat URL" autocomplete="off" spellcheck="false" autocapitalize="off" data-control="heartbeat" aria-describedby="heartbeat-note heartbeat-error">
+              <button class="btn btn-quiet" id="heartbeat-save" type="submit" data-control="heartbeat">Add</button>
+            </span>
+            <p class="row-note" id="heartbeat-result" role="status" hidden></p>
+            <p class="row-error" id="heartbeat-error" role="alert" hidden></p>
+          </form>
+        </section>
+
+        <section class="section" aria-labelledby="session-title">
+          <h2 class="section-title" id="session-title">Session</h2>
+          <div class="group-list row">
+            <p class="row-label">Signed in</p>
+            <button class="btn btn-quiet" id="logout-btn" type="button">Sign out</button>
+          </div>
+        </section>
       </div>
-    </section>
-
-    <section class="group" aria-labelledby="mode-title">
-      <h2 class="group-title" id="mode-title">Headless Mode</h2>
-      <div class="row master">
-        <label class="row-label" for="mode-switch">Headless Mode</label>
-        <input class="switch" id="mode-switch" type="checkbox" role="switch" data-control aria-describedby="mode-note mode-error">
-        <p class="row-note" id="mode-note">Keeps the Mac awake with the lid closed.</p>
-        <p class="row-error" id="mode-error" role="alert" hidden></p>
-        <p class="row-note" id="left-unchanged" hidden></p>
-      </div>
-    </section>
-
-    <!-- Remote access: reaching this Mac through the owner's Tailscale network. -->
-    <section class="group" aria-labelledby="remote-title">
-      <h2 class="group-title" id="remote-title">Remote access</h2>
-      <div class="row remote">
-        <label class="row-label" for="remote-switch">Remote access</label>
-        <input class="switch" id="remote-switch" type="checkbox" role="switch" data-control aria-describedby="remote-note remote-error">
-        <p class="row-note" id="remote-note">Reach this page and SSH from anywhere over Tailscale.</p>
-        <div class="row-error" id="remote-error" role="alert" hidden></div>
-      </div>
-    </section>
-
-    <!-- Heartbeat: the masked host only; the saved URL never comes back, so changing it means pasting the whole new one. -->
-    <section class="group" aria-labelledby="heartbeat-title">
-      <h2 class="group-title" id="heartbeat-title">Heartbeat</h2>
-      <form class="row heartbeat" id="heartbeat-form" novalidate>
-        <p class="row-label" id="heartbeat-state">Heartbeat: off</p>
-        <span class="hb-actions" id="heartbeat-actions">
-          <button class="btn btn-quiet" id="heartbeat-test" type="button" data-control="heartbeat">Send test</button>
-          <button class="btn btn-quiet" id="heartbeat-clear" type="button" data-control="heartbeat">Remove</button>
-        </span>
-        <p class="row-note" id="heartbeat-note">Pings your monitoring service every 5 minutes while the Mac is awake.</p>
-        <span class="hb-set">
-          <label class="sr-only" for="heartbeat-url">Heartbeat URL</label>
-          <input class="field" id="heartbeat-url" type="url" inputmode="url" placeholder="Paste your Heartbeat URL" autocomplete="off" spellcheck="false" autocapitalize="off" data-control="heartbeat" aria-describedby="heartbeat-note heartbeat-error">
-          <button class="btn btn-quiet" id="heartbeat-save" type="submit" data-control="heartbeat">Add</button>
-        </span>
-        <p class="row-note" id="heartbeat-result" role="status" hidden></p>
-        <p class="row-error" id="heartbeat-error" role="alert" hidden></p>
-      </form>
-    </section>
-
-    <section class="group" id="prot-group" aria-labelledby="prot-title">
-      <h2 class="group-title" id="prot-title">Protections</h2>
-      <div id="protections">
-        <div class="row" data-protection="display">
-          <label class="row-label" for="prot-display">Display</label>
-          <input class="switch" id="prot-display" type="checkbox" role="switch" data-control aria-describedby="prot-display-note prot-display-error">
-          <p class="row-note" id="prot-display-note"></p>
-          <p class="row-error" id="prot-display-error" role="alert" hidden></p>
-        </div>
-        <div class="row" data-protection="input">
-          <label class="row-label" for="prot-input">Input</label>
-          <input class="switch" id="prot-input" type="checkbox" role="switch" data-control aria-describedby="prot-input-note prot-input-error">
-          <p class="row-note" id="prot-input-note"></p>
-          <p class="row-error" id="prot-input-error" role="alert" hidden></p>
-        </div>
-        <div class="row" data-protection="mic">
-          <label class="row-label" for="prot-mic">Microphone</label>
-          <input class="switch" id="prot-mic" type="checkbox" role="switch" data-control aria-describedby="prot-mic-note prot-mic-error">
-          <p class="row-note" id="prot-mic-note"></p>
-          <p class="row-error" id="prot-mic-error" role="alert" hidden></p>
-        </div>
-      </div>
-    </section>
-
-    <section class="group" id="battery-group" aria-labelledby="sleep-title">
-      <h2 class="group-title" id="sleep-title">Battery</h2>
-      <form class="row" id="threshold-form" novalidate>
-        <label class="row-label" for="threshold">Sleep when battery reaches</label>
-        <span class="threshold">
-          <input class="field field-num" id="threshold" type="number" inputmode="numeric" min="5" max="50" step="1" required data-control="threshold" aria-describedby="threshold-note threshold-error"><span class="unit-label" aria-hidden="true">%</span>
-          <button class="btn btn-quiet" id="threshold-save" type="submit" data-control="threshold">Save</button>
-        </span>
-        <p class="row-note" id="threshold-note">From 5 to 50 %, while Headless Mode is on and the Mac runs on battery.</p>
-        <p class="row-error" id="threshold-error" role="alert" hidden></p>
-      </form>
-    </section>
     </section>
 
     <section class="list-view" id="processes-view" data-view="processes" aria-label="Processes" hidden>
@@ -705,8 +846,7 @@ button, input, select { font: inherit; color: inherit; }
         <p role="alert"><strong>Cannot read the list.</strong> <span id="processes-reason"></span></p>
         <p class="list-retry"><span id="processes-error-age"></span>Trying again.</p>
       </div>
-      <p class="list-stale" id="processes-stale" hidden><strong>Out of date</strong> — the process list was last updated <span id="processes-stale-age">0</span>&nbsp;s ago.<span id="processes-stale-cause"></span></p>
-      <!-- Local filters: they send nothing, so they stay usable while the status poll is out of date. -->
+      <p class="list-stale" id="processes-stale" hidden><strong>Out of date.</strong> The process list was last updated <span id="processes-stale-age">0</span>&nbsp;s ago.<span id="processes-stale-cause"></span></p>
       <div class="list-tools" role="search" aria-label="Processes">
         <label class="search-field"><span class="sr-only">Search processes</span>
           <input class="field" id="proc-search" type="search" placeholder="Search name, PID or location" autocomplete="off" spellcheck="false" autocapitalize="off">
@@ -722,12 +862,13 @@ button, input, select { font: inherit; color: inherit; }
       </div>
       <div class="list-body" id="processes-body"></div>
     </section>
+
     <section class="list-view" id="ports-view" data-view="ports" aria-label="Ports" hidden>
       <div class="list-error" id="ports-error" hidden>
         <p role="alert"><strong>Cannot read the list.</strong> <span id="ports-reason"></span></p>
         <p class="list-retry"><span id="ports-error-age"></span>Trying again.</p>
       </div>
-      <p class="list-stale" id="ports-stale" hidden><strong>Out of date</strong> — the port list was last updated <span id="ports-stale-age">0</span>&nbsp;s ago.<span id="ports-stale-cause"></span></p>
+      <p class="list-stale" id="ports-stale" hidden><strong>Out of date.</strong> The port list was last updated <span id="ports-stale-age">0</span>&nbsp;s ago.<span id="ports-stale-cause"></span></p>
       <div class="list-tools" role="search" aria-label="Ports">
         <label class="search-field"><span class="sr-only">Search ports</span>
           <input class="field" id="port-search" type="search" placeholder="Search port number or holder" autocomplete="off" spellcheck="false" autocapitalize="off" inputmode="search">
@@ -742,32 +883,163 @@ button, input, select { font: inherit; color: inherit; }
       </div>
       <div class="list-body" id="ports-body"></div>
     </section>
-    </div>
   </div>
 
-  <!-- A 409 asks before a change the daemon flagged; the title and text come from the command (see CONFIRM). -->
-  <dialog class="slab dialog" id="confirm-dialog" aria-labelledby="confirm-title" aria-describedby="confirm-text">
+  <dialog class="dialog" id="confirm-dialog" aria-labelledby="confirm-title" aria-describedby="confirm-text">
     <form method="dialog">
-      <h2 class="dialog-title" id="confirm-title">Turn off headless mode?</h2>
+      <h2 class="dialog-title" id="confirm-title">Turn off Headless Mode?</h2>
       <p class="dialog-text" id="confirm-text"></p>
       <div class="dialog-actions">
-        <button class="btn btn-quiet" value="cancel" id="confirm-cancel" autofocus>Cancel</button>
         <button class="btn btn-danger" value="confirm" id="confirm-ok">Turn off anyway</button>
+        <button class="btn btn-quiet" value="cancel" id="confirm-cancel" autofocus>Cancel</button>
       </div>
     </form>
   </dialog>
 </main>
+<script>
+(() => {
+  const KEEP_MS = 30 * 60 * 1000;
+  const hist = { cpu: [], mem: [], temp: [], power: [] };
+  let seen = null;
+  const cards = {};
+  for (const c of document.querySelectorAll(".reading")) cards[c.dataset.key] = c;
 
+  const current = () => { try { return typeof report === "undefined" ? null : report; } catch (_) { return null; } };
+  const isStale = () => { try { return typeof stale !== "undefined" && stale; } catch (_) { return false; } };
+
+  function show(key, value, unit, sub, warn) {
+    const card = cards[key];
+    const v = card.querySelector("[data-value]");
+    const s = card.querySelector("[data-sub]");
+    v.classList.toggle("is-unknown", value == null);
+    v.classList.toggle("is-text", value != null && unit == null && isNaN(+value));
+    if (value == null) v.textContent = "Unknown";
+    else if (unit == null) v.textContent = value;
+    else {
+      const u = document.createElement("span");
+      u.className = "u";
+      u.textContent = unit;
+      v.replaceChildren(String(value), u);
+    }
+    s.textContent = sub || "";
+    s.classList.toggle("is-warn", !!warn);
+  }
+
+  function spark(key, minRange) {
+    const pts = hist[key];
+    const svg = cards[key].querySelector(".spark");
+    svg.hidden = pts.length < 2;
+    if (pts.length < 2) return;
+    const t0 = pts[0].t, t1 = pts[pts.length - 1].t;
+    const vals = pts.map((p) => p.v);
+    let min = Math.min(...vals), max = Math.max(...vals);
+    if (max - min < minRange) { const mid = (max + min) / 2; min = mid - minRange / 2; max = mid + minRange / 2; }
+    const xy = pts.map((p) => [((p.t - t0) / Math.max(1, t1 - t0)) * 100, 36 - ((p.v - min) / (max - min)) * 30]);
+    const line = xy.map(([x, y], i) => `${i ? "L" : "M"}${x.toFixed(2)} ${y.toFixed(2)}`).join("");
+    svg.querySelector(".line").setAttribute("d", line);
+    svg.querySelector(".area").setAttribute("d", `${line}L100 40L0 40Z`);
+  }
+
+  const since = (key) => {
+    const a = hist[key];
+    if (!a.length) return "";
+    if (a[a.length - 1].t - a[0].t > KEEP_MS - 60000) return "Last 30 min";
+    return "Since " + new Date(a[0].t).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit", hour12: false });
+  };
+
+  function push(key, v, t) {
+    if (v == null) return;
+    const a = hist[key];
+    a.push({ t, v });
+    while (a.length && a[0].t < t - KEEP_MS) a.shift();
+  }
+
+  function tick() {
+    const s = current();
+    if (!s || s === seen) return;
+    seen = s;
+    const t = Date.now();
+    if (!isStale()) {
+      push("cpu", s.cpu_load_percent, t);
+      push("mem", s.memory_used_bytes == null ? null : s.memory_used_bytes / 1e9, t);
+      push("temp", s.temperature_c, t);
+      push("power", s.power_source === "battery" ? s.battery_percent : null, t);
+    }
+    show("cpu", s.cpu_load_percent == null ? null : Math.round(s.cpu_load_percent), "%", since("cpu"));
+    const gb = (b) => (b / 1e9).toFixed(1);
+    show("mem", s.memory_used_bytes == null ? null : gb(s.memory_used_bytes), "GB",
+      s.memory_total_bytes == null ? "" : `of ${gb(s.memory_total_bytes)} GB`);
+    const thermal = s.thermal_state ? s.thermal_state[0].toUpperCase() + s.thermal_state.slice(1) : "";
+    show("temp", s.temperature_c == null ? null : Math.round(s.temperature_c), "°C", thermal, s.thermal_state && s.thermal_state !== "nominal");
+    if (s.power_source === "battery") {
+      const low = s.battery_percent != null && s.battery_percent <= s.low_battery_threshold + 10;
+      show("power", s.battery_percent, s.battery_percent == null ? null : "%", "On battery", low);
+    } else {
+      show("power", "Power adapter", null, (s.hardware || {}).battery !== false && s.battery_health_percent != null ? `Battery health ${s.battery_health_percent} %` : "");
+    }
+    spark("cpu", 12);
+    spark("mem", 1);
+    spark("temp", 6);
+    spark("power", 10);
+  }
+  setInterval(tick, 1000);
+  new MutationObserver(tick).observe(document.getElementById("vitals-power"), { childList: true });
+
+  const stateLine = document.getElementById("state-line");
+  const splitState = () => {
+    const first = stateLine.querySelector("strong");
+    const rest = first && first.nextSibling;
+    if (!first || !rest || rest.nodeType !== 3 || !rest.data.startsWith(" · ")) return;
+    const span = document.createElement("span");
+    span.className = "state-rest";
+    span.textContent = rest.data.slice(3);
+    rest.replaceWith(span);
+  };
+  new MutationObserver(splitState).observe(stateLine, { childList: true });
+
+  const face = document.querySelector(".top .face");
+  const reduce = matchMedia("(prefers-reduced-motion: reduce)");
+  const boop = () => {
+    if (reduce.matches) return;
+    face.classList.remove("boop");
+    void face.offsetWidth;
+    face.classList.add("boop");
+  };
+  face.addEventListener("pointerdown", boop);
+  const clamp = (n) => Math.max(-1, Math.min(1, n));
+  document.addEventListener("pointermove", (e) => {
+    if (reduce.matches || e.pointerType !== "mouse") return;
+    const r = face.getBoundingClientRect();
+    const dx = clamp((e.clientX - (r.left + r.width / 2)) / 480);
+    const dy = clamp((e.clientY - (r.top + r.height / 2)) / 360);
+    face.style.setProperty("--tilt", `${dx * 6}deg`);
+    face.style.setProperty("--lx", `${dx * 3.5}px`);
+    face.style.setProperty("--ly", `${dy * 2.5}px`);
+  });
+  document.addEventListener("pointerleave", () => {
+    for (const v of ["--tilt", "--lx", "--ly"]) face.style.removeProperty(v);
+  });
+  let was = null;
+  new MutationObserver(() => {
+    const now = document.getElementById("led").dataset.state;
+    if (was === "idle" && now === "awake") boop();
+    was = now;
+  }).observe(document.getElementById("led"), { attributes: true, attributeFilter: ["data-state"] });
+  face.addEventListener("animationend", (e) => { if (e.animationName === "boop") face.classList.remove("boop"); });
+})();
+</script>
 <script>
 "use strict";
-// Plain JS; every value shown comes from the last status report.
+// Plain JavaScript with no build step. Everything shown comes from the daemon's latest status
+// report or list reply; the page keeps nothing of its own in browser storage.
 
 const POLL_TIMEOUT_MS = 2500;
 const POLL_GAP_MS = 2000;
 
 // list-logic start
-// Pure list logic for the Processes view and Ports view. No DOM here: the tests run this block in
-// JavaScriptCore, cut out of the bundled page between the two marker comments.
+// Pure list logic for the Processes and Ports views. Keep the DOM out of this block: the tests cut
+// it out of the page between these two marker comments and run it in JavaScriptCore. Do not rename
+// the markers.
 
 /** Sort orders of the "Sort by" menu. Figures and running time sort highest first, the rest ascending. */
 const SORTS = {
@@ -1071,14 +1343,14 @@ function heartbeatTestText(r) {
 // list-logic end
 
 // hardware-logic start
-// What the page shows from `report.hardware`. DOM-free, so the JavaScriptCore tests
-// evaluate it straight from this file. Each item is true (present), false (absent) or null
+// What the page shows from `report.hardware`. Like the list logic above, it stays DOM-free so the
+// JavaScriptCore tests can run it straight from this file. Each item is true (present), false (absent) or null
 // (unknown); a missing `hardware` key counts as all unknown. Only `false` hides anything.
 
 const PROTECTIONS = [
-  { key: "display", device: "built_in_display", name: "Display", what: "Built-in backlight kept dark" },
-  { key: "input", device: "built_in_input", name: "Input", what: "Built-in keyboard and trackpad ignored" },
-  { key: "mic", device: "built_in_mic", name: "Microphone", what: "Built-in microphone muted" },
+  { key: "display", device: "built_in_display", name: "Display", what: "Screen stays dark." },
+  { key: "input", device: "built_in_input", name: "Input", what: "Keyboard and trackpad ignored." },
+  { key: "mic", device: "built_in_mic", name: "Microphone", what: "Microphone muted." },
 ];
 
 /** False only when the hardware profile marks the battery absent. */
@@ -1088,7 +1360,7 @@ function hasBattery(hw) {
 
 /** The mode note: a Mac without a lid has none to close. */
 function modeNote(hw) {
-  return (hw || {}).lid === false ? "Keeps the Mac awake." : "Keeps the Mac awake with the lid closed.";
+  return (hw || {}).lid === false ? "Stays awake." : "Awake with the lid closed.";
 }
 
 /** The protections whose built-in device is not absent. */
@@ -1144,7 +1416,7 @@ async function retryMessage(res) {
       const hhmm = at.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit", hour12: false });
       return `Try again at ${hhmm}`;
     }
-  } catch (_) { /* fall through */ }
+  } catch (_) { /* no readable retry time: use the general message */ }
   return "Too many attempts. Try again in a few minutes.";
 }
 
@@ -1158,7 +1430,7 @@ function sessionEnded() {
   if (resumeView !== "overview") $("login-msg").textContent += ` ${VIEW_LABELS[resumeView]} will reopen.`;
 }
 
-/** A 401 on any call shows the login form. */
+/** Back to the sign-in form, with an optional message: after a 401, a 429 or signing out. Clears everything the session held. */
 function signedOut(message, tone) {
   stopPolling();
   session += 1;
@@ -1298,8 +1570,10 @@ function tickAge() {
 /** While out of date, the state line says it is the last known state rather than implying it is current. */
 function markStateLine() {
   if (!report) return;
-  $("state-line").innerHTML = (stale ? "Last known: " : "") + stateLine(report);
+  $("state-line").innerHTML = (stale ? '<span class="sr-only">Last known: </span>' : "") + stateLine(report);
   $("state-line").classList.toggle("is-stale", stale);
+  // An out-of-date report cannot vouch for the versions either; the stale banner already says so.
+  $("skew").hidden = stale || report.version_skew !== true;
 }
 
 /** A poll succeeded: drop the banner and give the controls back. */
@@ -1338,12 +1612,11 @@ const fmt = {
   },
 };
 
-/** The note under a protection's switch: what it does, or why it is not doing it. */
+/** The note under a protection's switch: what it does, or why it is not doing it. The badge carries on, off and
+ *  standby (on, waiting for Headless Mode). */
 function protectionNote(p, what) {
   if (p.enabled && p.active && !p.applied) return { text: `Not applied: ${p.reason || "macOS did not allow it."}`, warn: true };
-  if (p.enabled && !p.active) return { text: `${what}. Engages when Headless Mode is on.`, warn: false };
-  if (p.enabled) return { text: `${what}. Applied.`, warn: false };
-  return { text: `${what}. Off.`, warn: false };
+  return { text: what, warn: false, standby: p.enabled && !p.active };
 }
 
 function vital(label, value, unknownText, wide) {
@@ -1371,9 +1644,18 @@ function vital(label, value, unknownText, wide) {
   return wrap;
 }
 
+/** Adds a line to the live region's message, so two changes in one report are both announced. */
+function say(text) {
+  const live = $("live");
+  live.textContent = live.dataset.at === String(reportAt) && live.textContent ? `${live.textContent} ${text}` : text;
+  live.dataset.at = String(reportAt);
+}
+
 function render(s, at) {
   const wasMode = report ? report.headless_mode : null;
   const wasRemote = report && report.remote_access ? report.remote_access.on : null;
+  const wasSkew = report ? report.version_skew === true : false;
+  const wasVersions = report ? $("skew-installed").textContent + $("skew-versions").textContent : "";
   report = s;
   reportAt = at;
 
@@ -1382,7 +1664,7 @@ function render(s, at) {
   const glance = [
     s.power_source === "battery" ? (s.battery_percent == null ? "On battery" : `Battery ${s.battery_percent} %`) : "On power adapter",
     s.cpu_load_percent == null ? null : `CPU ${Math.round(s.cpu_load_percent)} %`,
-    s.thermal_state ? s.thermal_state[0].toUpperCase() + s.thermal_state.slice(1) : null,
+    s.thermal_state ? `Thermal ${s.thermal_state}` : null,
   ].filter(Boolean);
   $("glance").replaceChildren(...glance.map((t, i) => {
     const part = document.createElement("span");
@@ -1401,16 +1683,26 @@ function render(s, at) {
   $("glance").hidden = glance.length === 0;
 
   $("reset-note").hidden = !s.state_reset;
+  // The daemon judges skew; the page only shows its verdict. An older daemon sends neither key.
+  const skew = s.version_skew === true;
+  const v = s.versions || {};
+  // Homebrew's version is what is installed, so it leads; the running parts follow. Each part keeps its
+  // version on its line, and a wrap carries the "·" to the start of the next line, as the glance line does.
+  const name = (part, ver) => `${part}\u00a0${ver == null ? "unknown" : ver}`;
+  const running = [name("daemon", v.daemon), name("agent", v.agent)];
+  setText("skew-installed", v.homebrew == null ? "" : ` — installed\u00a0${v.homebrew}`);
+  setText("skew-versions", "Running " + running.join(" ·\u00a0"));
+  const versionsText = $("skew-installed").textContent + $("skew-versions").textContent;
   renderControls(s);
 
+  const guard = s.last_guard_sleep
+    ? [fmt.when(new Date(s.last_guard_sleep.at)), ` at ${s.last_guard_sleep.battery_percent} %`]
+    : null;
   const power = s.power_source === "battery"
     ? (s.battery_percent == null ? "Battery" : ["Battery " + s.battery_percent, "%"])
     : "Power adapter";
   const mem = s.memory_used_bytes == null || s.memory_total_bytes == null ? null
     : [`${fmt.gb(s.memory_used_bytes)} of ${fmt.gb(s.memory_total_bytes)}`, "GB"];
-  const guard = s.last_guard_sleep
-    ? [fmt.when(new Date(s.last_guard_sleep.at)), ` at ${s.last_guard_sleep.battery_percent} %`]
-    : null;
   $("vitals-load").replaceChildren(
     vital("CPU load", fmt.pct(s.cpu_load_percent)),
     vital("Memory", mem),
@@ -1429,9 +1721,17 @@ function render(s, at) {
 
   tickAge();
   if (wasMode !== null && wasMode !== s.headless_mode) {
-    $("live").textContent = s.headless_mode ? "Headless Mode is on." : "Headless Mode is off.";
+    say(s.headless_mode ? "Headless Mode is on." : "Headless Mode is off.");
   } else if (wasRemote !== null && s.remote_access && wasRemote !== s.remote_access.on) {
-    $("live").textContent = s.remote_access.on ? "Remote access is on." : "Remote access is off.";
+    say(s.remote_access.on ? "Remote access is on." : "Remote access is off.");
+  }
+  // Said on its own turn so a mode change in the same report cannot swallow it.
+  if (skew && (!wasSkew || versionsText !== wasVersions)) {
+    const heard = [v.homebrew == null ? null : `installed ${v.homebrew}`, `running ${running.join(", ")}`]
+      .filter(Boolean).join("; ").replaceAll("\u00a0", " ");
+    say(`Versions differ: ${heard}. On the Mac, run the install command again.`);
+  } else if (!skew && wasSkew) {
+    say("Versions match again.");
   }
 }
 
@@ -1457,7 +1757,7 @@ function syncDisabled() {
   syncPendingNotes();
 }
 
-const REMOTE_NOTE = "Reach this page and SSH from anywhere over Tailscale.";
+const REMOTE_NOTE = "Reach this Mac from anywhere over Tailscale.";
 const REMOTE_OFF = { on: false, ssh_reachable: false, web_reachable: false, reason: null, web_console_url: null, ssh_host: null };
 const GAP_NAMES = {
   tailscale_not_installed: "Tailscale is not installed",
@@ -1483,9 +1783,13 @@ function addrLine(label, value) {
   return line;
 }
 
-/** The remote access note: the addresses while reachable, otherwise what is wrong; amber only on what is wrong. */
-function remoteNote(r) {
+/** The remote access note: the tailnet addresses while reachable, the local ones while off, otherwise what is wrong;
+ *  amber only on what is wrong. */
+function remoteNote(r, local) {
   const reason = withCode(r.reason == null ? "reason unknown" : r.reason);
+  if (!r.on && r.reason == null && local && local.local_host) {
+    return { parts: [addrLine("SSH", local.local_host), addrLine("Page", local.local_web_url)], warn: false };
+  }
   if (!r.on) return r.reason == null ? { parts: [REMOTE_NOTE], warn: false } : { parts: ["Couldn't finish turning off: ", ...reason], warn: true };
   if (!r.ssh_reachable) return { parts: ["Not reachable from outside yet: ", ...reason], warn: true };
   const ssh = addrLine("SSH", r.ssh_host);
@@ -1505,7 +1809,7 @@ function drawRemoteNote() {
     return;
   }
   const r = (report && report.remote_access) || REMOTE_OFF;
-  const n = remoteNote(r);
+  const n = remoteNote(r, report);
   note.replaceChildren(...n.parts);
   note.classList.toggle("is-warn", n.warn);
 }
@@ -1545,6 +1849,7 @@ function renderControls(s) {
     const el = $(`prot-${p.key}-note`);
     el.textContent = note.text;
     el.classList.toggle("is-warn", note.warn);
+    el.classList.toggle("is-standby", !!note.standby);
   }
   if (!pending.has("threshold") && !thresholdDirty) $("threshold").value = s.low_battery_threshold;
   drawHardware(s.hardware);
@@ -1586,7 +1891,7 @@ function showError(id, text, missing) {
 
 /** What the 409 dialog says for each command; anything else asks with the lid wording. */
 const CONFIRM = {
-  set_mode: { title: "Turn off headless mode?", text: "Turning headless mode off with the lid closed will put this Mac to sleep, and you will not be able to reach it until it wakes." },
+  set_mode: { title: "Turn off Headless Mode?", text: "Turning Headless Mode off with the lid closed will put this Mac to sleep, and you will not be able to reach it until it wakes." },
   clear_heartbeat: { title: "Remove the Heartbeat URL?", text: "Heartbeats stop. This page never shows the saved URL, so turning them back on means pasting the whole URL again.", ok: "Remove" },
   set_remote_access: { title: "Turn off remote access?", text: "New connections over Tailscale will be refused, and the web console's Tailscale address will stop working. SSH sessions already open stay connected until they end." },
 };
@@ -1715,20 +2020,18 @@ let heartbeatAction = null;   // "save" | "clear" | "test" while one is pending
 function drawHeartbeat(h) {
   h = h || { on: false, host: null, last_success_at: null };
   const state = $("heartbeat-state");
-  const words = heartbeatState(h);
   if (h.on && h.host != null && h.host !== "(hidden)") {
     const host = el("span", "hb-host");
     const code = el("code");
     const parts = String(h.host).split(/(?<=\.)/);
     parts.forEach((part, i) => {
       if (i) code.append(document.createElement("wbr"));
-      // The brackets travel with the first and last parts, so neither sits alone on a line.
-      code.append(el("span", "hb-part", (i === 0 ? "(" : "") + part + (i === parts.length - 1 ? ")" : "")));
+      code.append(el("span", "hb-part", part));
     });
     host.append(code);
-    state.replaceChildren("Heartbeat: on ", host);
+    state.replaceChildren("Sending to ", host);
   } else {
-    state.textContent = `Heartbeat: ${words}`;
+    state.textContent = h.on ? "On" : "Off";
   }
   $("heartbeat-url").placeholder = h.on ? "Paste a new URL" : "Paste your Heartbeat URL";
   $("heartbeat-save").textContent = h.on ? "Replace" : "Add";

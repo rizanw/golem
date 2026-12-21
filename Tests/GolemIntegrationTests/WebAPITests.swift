@@ -159,7 +159,7 @@ struct WebLoginTests {
 
     @Test func passwordChangeOverTheSocketEndsWebSessions() throws {
         let dir = FileManager.default.temporaryDirectory.appendingPathComponent("web-\(UUID().uuidString)")
-        let sock = "/tmp/hm-\(UUID().uuidString.prefix(8)).sock"
+        let sock = "/tmp/golem-\(UUID().uuidString.prefix(8)).sock"
         let store = StateStore(directory: dir)
         try store.saveOwner(uid: getuid())
         try store.savePassword(OwnerPassword.hash(WebRig.password, salt: OwnerPassword.newSalt(), rounds: 1_000))
@@ -498,11 +498,13 @@ extension WebCommandTests {
         #expect(html.contains(#"id="remote-error""#))
         #expect(html.contains(#"command: "set_remote_access""#))
         #expect(html.contains("reply && reply.missing"))
-        // In the settings view, below the headless mode row, not in the status band.
+        // A Controls tile after the headless mode tile, not in the status band.
+        let band = try #require(html.range(of: "</header>"))
+        let controls = try #require(html.range(of: #"id="controls-title""#))
         let mode = try #require(html.range(of: #"id="mode-switch""#))
         let remote = try #require(html.range(of: #"id="remote-switch""#))
-        let settings = try #require(html.range(of: #"id="settings-view""#))
-        #expect(settings.upperBound < mode.lowerBound && mode.upperBound < remote.lowerBound)
+        #expect(band.upperBound < controls.lowerBound && controls.upperBound < mode.lowerBound
+                && mode.upperBound < remote.lowerBound)
     }
 
     /// The 409 dialog takes its title from the command; the lid wording stays for `set_mode`.
@@ -510,7 +512,7 @@ extension WebCommandTests {
         let rig = try WebRig()
         let html = String(decoding: try RawHTTP.request(rig.port, "GET", "/").body, as: UTF8.self)
         #expect(html.contains(#"set_remote_access: { title: "Turn off remote access?""#))
-        #expect(html.contains(#"set_mode: { title: "Turn off headless mode?""#))
+        #expect(html.contains(#"set_mode: { title: "Turn off Headless Mode?""#))
         #expect(html.contains("ask(body.command, reply.warning)"))
         #expect(html.contains("$(\"confirm-text\").textContent = warning || words.text"))
         #expect(html.contains("sendOnce(group, { ...body, confirm: true }, errorId)"))
@@ -626,18 +628,18 @@ struct WebHeartbeatTests {
         #expect(rig.store.heartbeat == Self.secretURL)
     }
 
-    /// The page's heartbeat row: under remote access in the settings view, an
+    /// The page's heartbeat row: in the settings view after Battery and before Session, an
     /// empty URL field, Add, Remove and Send test in one control group, and no way to ask for the full URL.
     @Test func servedPageHasTheHeartbeatRow() throws {
         let rig = try WebRig()
         let html = String(decoding: try RawHTTP.request(rig.port, "GET", "/").body, as: UTF8.self)
         let settings = try #require(html.range(of: #"id="settings-view""#))
-        let remote = try #require(html.range(of: #"id="remote-switch""#))
+        let battery = try #require(html.range(of: #"id="sleep-title""#))
         let row = try #require(html.range(of: #"id="heartbeat-form""#))
         let session = try #require(html.range(of: #"id="session-title""#))
-        #expect(settings.upperBound < session.lowerBound && session.upperBound < remote.lowerBound
-                && remote.upperBound < row.lowerBound)
-        #expect(html.contains(#"id="heartbeat-state">Heartbeat: off</p>"#))
+        #expect(settings.upperBound < battery.lowerBound && battery.upperBound < row.lowerBound
+                && row.upperBound < session.lowerBound)
+        #expect(html.contains(#"id="heartbeat-state">Off</p>"#))
         let field = try #require(html.range(of: #"<input class="field" id="heartbeat-url"[^>]*>"#, options: .regularExpression))
         #expect(!html[field].contains("value="))
         for id in ["heartbeat-url", "heartbeat-save", "heartbeat-test", "heartbeat-clear"] {

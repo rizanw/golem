@@ -76,6 +76,10 @@ public struct StatusReport: Codable, Equatable, Sendable {
     public var versions: Versions
     /// Whether the running parts disagree on their version, as the daemon judged it.
     public var versionSkew: Bool
+    /// The Mac's Bonjour name on the local network (`name.local`), nil when it has none.
+    public var localHost: String?
+    /// This web console's address on the local network, nil when the Mac has no Bonjour name.
+    public var localWebURL: String?
 
     public init(
         schemaVersion: Int = StatusReport.currentSchemaVersion,
@@ -98,7 +102,9 @@ public struct StatusReport: Codable, Equatable, Sendable {
         heartbeat: HeartbeatStatus = .off,
         hardware: HardwareProfile = .unknown,
         versions: Versions = Versions(),
-        versionSkew: Bool = false
+        versionSkew: Bool = false,
+        localHost: String? = nil,
+        localWebURL: String? = nil
     ) {
         self.schemaVersion = schemaVersion
         self.headlessMode = headlessMode
@@ -121,6 +127,8 @@ public struct StatusReport: Codable, Equatable, Sendable {
         self.hardware = hardware
         self.versions = versions
         self.versionSkew = versionSkew
+        self.localHost = localHost
+        self.localWebURL = localWebURL
     }
 
     /// Splits a power state into the report's source and battery percent. A Mac with no battery
@@ -155,6 +163,8 @@ public struct StatusReport: Codable, Equatable, Sendable {
         case hardware
         case versions
         case versionSkew = "version_skew"
+        case localHost = "local_host"
+        case localWebURL = "local_web_url"
     }
 
     /// A report from an older daemon has no `hardware`, `versions` or `version_skew` key; they decode as
@@ -182,6 +192,8 @@ public struct StatusReport: Codable, Equatable, Sendable {
         hardware = try c.decodeIfPresent(HardwareProfile.self, forKey: .hardware) ?? .unknown
         versions = try c.decodeIfPresent(Versions.self, forKey: .versions) ?? Versions()
         versionSkew = try c.decodeIfPresent(Bool.self, forKey: .versionSkew) ?? false
+        localHost = try c.decodeIfPresent(String.self, forKey: .localHost)
+        localWebURL = try c.decodeIfPresent(String.self, forKey: .localWebURL)
     }
 
     public func encode(to encoder: Encoder) throws {
@@ -207,6 +219,8 @@ public struct StatusReport: Codable, Equatable, Sendable {
         try c.encode(hardware, forKey: .hardware)
         try c.encode(versions, forKey: .versions)
         try c.encode(versionSkew, forKey: .versionSkew)
+        try c.encode(localHost, forKey: .localHost)
+        try c.encode(localWebURL, forKey: .localWebURL)
     }
 }
 
