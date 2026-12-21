@@ -110,7 +110,7 @@ struct ActivityAPITests {
 
     /// A real process started with options: neither the options nor their values reach the reply.
     @Test func noStartOptionsInAReply() async throws {
-        let marker = "hm-secret-\(UUID().uuidString.prefix(8))"
+        let marker = "golem-secret-\(UUID().uuidString.prefix(8))"
         // Spawned with no inherited descriptors, so other tests' connections are not held open.
         let child = try #require(ChildProcess.spawn("/bin/sh", ["-c", "sleep 30 # --token=\(marker)", marker]))
         defer { kill(child, SIGKILL); var st: Int32 = 0; waitpid(child, &st, 0) }

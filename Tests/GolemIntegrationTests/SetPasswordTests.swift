@@ -10,7 +10,7 @@ private struct ListenerFailure: Error, CustomStringConvertible {
 
 /// A socket server and Controller on a private queue, with `onPasswordChanged` recorded.
 private final class PasswordRig: @unchecked Sendable {
-    let path = "/tmp/hm-\(UUID().uuidString.prefix(8)).sock"
+    let path = "/tmp/golem-\(UUID().uuidString.prefix(8)).sock"
     let queue = DispatchQueue(label: "test.password")
     let store = FakeStore()
     let server: IPCServer

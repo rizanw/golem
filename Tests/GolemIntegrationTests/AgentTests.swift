@@ -205,7 +205,7 @@ private func waitUntil(_ timeout: TimeInterval = 5, _ cond: () -> Bool) -> Bool 
 @Suite("Agent over the socket", .serialized)
 struct AgentSocketTests {
     @Test func engagesRestoresAndReconnects() throws {
-        let path = "/tmp/hm-\(UUID().uuidString.prefix(8)).sock"
+        let path = "/tmp/golem-\(UUID().uuidString.prefix(8)).sock"
         let queue = DispatchQueue(label: "test.daemon")
         let store = FakeStore()
         store.owner = getuid()

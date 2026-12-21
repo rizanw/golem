@@ -10,7 +10,7 @@ import GolemSystem
 /// sides and the 300 s timer are fakes, so no test waits five minutes.
 private final class EndToEndRig {
     let dir = FileManager.default.temporaryDirectory.appendingPathComponent("hb-e2e-\(UUID().uuidString)")
-    let sock = "/tmp/hm-e2e-\(UUID().uuidString.prefix(8)).sock"
+    let sock = "/tmp/golem-e2e-\(UUID().uuidString.prefix(8)).sock"
     let queue = DispatchQueue(label: "test.e2e")
     let hbQueue = DispatchQueue(label: "test.e2e.heartbeat")
     let wake = FakeWake()

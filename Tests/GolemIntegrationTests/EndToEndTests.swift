@@ -11,7 +11,7 @@ import GolemSystem
 struct EndToEndTests {
     private final class Rig {
         let dir = FileManager.default.temporaryDirectory.appendingPathComponent("e2e-\(UUID().uuidString)")
-        let sock = "/tmp/hm-e2e-\(UUID().uuidString.prefix(8)).sock"
+        let sock = "/tmp/golem-e2e-\(UUID().uuidString.prefix(8)).sock"
         let queue = DispatchQueue(label: "test.e2e")
         let power = FakePowerControl()
         let store: StateStore

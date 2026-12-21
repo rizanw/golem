@@ -16,7 +16,7 @@ final class FakeWake: WakeNotifying {
 
 private final class DaemonRig {
     let dir = FileManager.default.temporaryDirectory.appendingPathComponent("daemon-\(UUID().uuidString)")
-    let sock = "/tmp/hm-\(UUID().uuidString.prefix(8)).sock"
+    let sock = "/tmp/golem-\(UUID().uuidString.prefix(8)).sock"
     let queue = DispatchQueue(label: "test.daemon")
     let power = FakePowerControl()
     let source: FakePowerSource
@@ -111,7 +111,7 @@ struct DaemonStartTests {
         let store = StateStore(directory: dir)
         try store.saveOwner(uid: getuid())
         let q = DispatchQueue(label: "t")
-        let sock = "/tmp/hm-\(UUID().uuidString.prefix(8)).sock"
+        let sock = "/tmp/golem-\(UUID().uuidString.prefix(8)).sock"
         let d = Daemon(store: store, power: FakePowerControl(), source: FakePowerSource(), wake: FakeWake(),
                        socketPath: sock, queue: q,
                        tailscale: FakeTailscale(), filter: FakePacketFilter(), log: { _ in })

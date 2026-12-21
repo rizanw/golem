@@ -145,7 +145,7 @@ struct RemoteAccessServiceTests {
 /// A daemon with fake adapters, for the wiring tests.
 private final class RemoteRig {
     let dir = FileManager.default.temporaryDirectory.appendingPathComponent("remote-\(UUID().uuidString)")
-    let sock = "/tmp/hm-\(UUID().uuidString.prefix(8)).sock"
+    let sock = "/tmp/golem-\(UUID().uuidString.prefix(8)).sock"
     let queue = DispatchQueue(label: "test.remote.daemon")
     let tailscale: FakeTailscale
     let filter = FakePacketFilter()
