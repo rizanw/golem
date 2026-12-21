@@ -77,6 +77,28 @@ Golem runs as root and changes power and firewall settings, so reviewers take ex
 - the web console's authentication, sessions and request checks;
 - anything that could lock the owner out of a Mac they cannot physically reach.
 
+## The website
+
+The site at [golem.rzndwb.xyz](https://golem.rzndwb.xyz) lives in `site/` and is built from `docs/` and `README.md`. To work on it, use the Node version in `site/.nvmrc`:
+
+```sh
+cd site
+npm ci
+npm run dev      # local preview
+npm run build    # the same build the publish workflow runs
+```
+
+The `Site` workflow (`.github/workflows/site.yml`) builds the site on every pull request and on every push to `main`. Only a push to `main` deploys it. If the build or the deploy fails, the last good version stays live.
+
+### One-time GitHub Pages setup
+
+The workflow can't change these settings, so a maintainer sets them once:
+
+1. In the repository's **Settings → Pages**, set **Source** to **GitHub Actions**.
+2. In the same page, set **Custom domain** to `golem.rzndwb.xyz`. Don't add a `CNAME` file to the repo; `deploy-pages` ignores it.
+3. At the DNS provider for `rzndwb.xyz`, add the record `CNAME golem → rizanw.github.io`.
+4. Once GitHub has checked the domain and issued the certificate, turn on **Enforce HTTPS**, so plain HTTP redirects to HTTPS.
+
 ## Licensing of contributions
 
 By submitting a contribution, you agree that it is licensed under the project's [license](LICENSE).
