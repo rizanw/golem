@@ -1,0 +1,147 @@
+name: Release
+
+# Only a pushed vX.Y.Z tag starts a release. No pull_request or workflow_dispatch trigger,
+# so a fork's pull request never runs this workflow or reaches its secrets.
+on:
+  push:
+    tags: ['v[0-9]+.[0-9]+.[0-9]+']
+
+permissions:
+  contents: read
+
+concurrency:
+  group: release
+  cancel-in-progress: false
+
+jobs:
+  # The tag glob cannot say "nothing after the patch number"; version.sh can.
+  guard:
+    runs-on: ubuntu-latest
+    outputs:
+      version: ${{ steps.version.outputs.version }}
+    steps:
+      - uses: actions/checkout@v7
+      - id: version
+        run: echo "version=$(scripts/version.sh tag "$GITHUB_REF_NAME")" >> "$GITHUB_OUTPUT"
+
+  test:
+    needs: guard
+    runs-on: macos-26
+    steps:
+      - uses: actions/checkout@v7
+      - run: swift test
+
+  # Holds the release certificate. The release environment has the Maintainer as its
+  # required reviewer, so nothing below runs until the Maintainer approves this run.
+  release:
+    needs: [guard, test]
+    runs-on: macos-26
+    environment: release
+    permissions:
+      contents: write
+    outputs:
+      sha256: ${{ steps.package.outputs.sha256 }}
+    env:
+      VERSION: ${{ needs.guard.outputs.version }}
+    steps:
+      - uses: actions/checkout@v7
+
+      # A temporary keychain with a random password, unlocked, on the search list and with
+      # its key partition list set, so codesign never prompts.
+      - name: Import the release certificate
+        env:
+          RELEASE_P12: ${{ secrets.RELEASE_P12 }}
+          RELEASE_P12_PASSWORD: ${{ secrets.RELEASE_P12_PASSWORD }}
+        run: |
+          keychain="$RUNNER_TEMP/golem-release.keychain-db"
+          p12="$RUNNER_TEMP/golem-release.p12"
+          password="$(openssl rand -hex 24)"
+          echo "::add-mask::$password"
+          printf '%s' "$RELEASE_P12" | base64 --decode > "$p12"
+          security create-keychain -p "$password" "$keychain"
+          security set-keychain-settings "$keychain"
+          security unlock-keychain -p "$password" "$keychain"
+          security import "$p12" -k "$keychain" -P "$RELEASE_P12_PASSWORD" -T /usr/bin/codesign >/dev/null
+          rm -f "$p12"
+          security set-key-partition-list -S apple-tool:,apple:,codesign: -s -k "$password" "$keychain" >/dev/null
+          # shellcheck disable=SC2046
+          security list-keychains -d user -s "$keychain" $(security list-keychains -d user | tr -d '"')
+          identities="$(security find-identity -p codesigning "$keychain" | grep -c '^ *[0-9][0-9]*)' || true)"
+          [[ "$identities" == 1 ]] || { echo "expected one identity in the .p12, found $identities" >&2; exit 1; }
+          cn="$(security find-identity -p codesigning "$keychain" | sed -n 's/^ *1) [0-9A-F]* "\(.*\)".*/\1/p')"
+          [[ -n "$cn" ]] || { echo "no certificate name in the .p12" >&2; exit 1; }
+          {
+            echo "GOLEM_KEYCHAIN=$keychain"
+            echo "GOLEM_KEYCHAIN_PASSWORD=$password"
+            echo "GOLEM_LOCAL_CERT_CN=$cn"
+          } >> "$GITHUB_ENV"
+
+      # build.sh takes its self-signed path with the temporary keychain: codesign --timestamp=none.
+      - name: Build and sign
+        run: GOLEM_VERSION="$VERSION" scripts/build.sh
+
+      # Guards against build.sh creating a fresh certificate instead of finding the release one.
+      - name: Check the signing certificate
+        run: |
+          expected="$(sed -n 's/.*static let sha256 = "\([0-9a-f]*\)".*/\1/p' Sources/GolemCore/SignaturePolicy.swift)"
+          [[ ${#expected} == 64 ]] || { echo "ReleaseCertificate.sha256 is not set" >&2; exit 1; }
+          for t in golemd golem GolemAgent.app; do
+            dir="$(mktemp -d)"
+            codesign -d --extract-certificates="$dir/cert" "dist/$t" 2>/dev/null
+            actual="$(shasum -a 256 "$dir/cert0" | cut -d' ' -f1)"
+            [[ "$actual" == "$expected" ]] || { echo "$t is signed with $actual, not the release certificate" >&2; exit 1; }
+            if grep -q '^Timestamp=' <<<"$(codesign -dvv "dist/$t" 2>&1)"; then
+              echo "$t carries a timestamp" >&2; exit 1
+            fi
+          done
+
+      - id: package
+        name: Package
+        run: |
+          tarball="golem-$VERSION-arm64.tar.gz"
+          tar -czf "$tarball" -C dist .
+          shasum -a 256 "$tarball" > "$tarball.sha256"
+          echo "sha256=$(cut -d' ' -f1 "$tarball.sha256")" >> "$GITHUB_OUTPUT"
+
+      # A draft first, published as the last step, so a failure leaves at most a draft.
+      - name: Publish the release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          tarball="golem-$VERSION-arm64.tar.gz"
+          gh release create "$GITHUB_REF_NAME" --draft --verify-tag --title "Golem $VERSION" \
+            --generate-notes "$tarball" "$tarball.sha256"
+          gh release edit "$GITHUB_REF_NAME" --draft=false
+
+      - name: Remove the temporary keychain
+        if: always()
+        run: |
+          security delete-keychain "$RUNNER_TEMP/golem-release.keychain-db" 2>/dev/null || true
+          rm -f "$RUNNER_TEMP/golem-release.p12"
+
+  # Runs only after the release is published. TAP_TOKEN lives only in the tap environment.
+  formula:
+    needs: [guard, release]
+    runs-on: ubuntu-latest
+    environment: tap
+    env:
+      VERSION: ${{ needs.guard.outputs.version }}
+      SHA256: ${{ needs.release.outputs.sha256 }}
+    steps:
+      - uses: actions/checkout@v7
+      - name: Update the tap
+        env:
+          TAP_TOKEN: ${{ secrets.TAP_TOKEN }}
+        run: |
+          [[ "$SHA256" =~ ^[0-9a-f]{64}$ ]] || { echo "bad SHA-256 \"$SHA256\"" >&2; exit 1; }
+          git clone --depth 1 "https://x-access-token:$TAP_TOKEN@github.com/rizanw/homebrew-tap.git" "$RUNNER_TEMP/tap"
+          mkdir -p "$RUNNER_TEMP/tap/Formula"
+          sed -e "s/@VERSION@/$VERSION/g" -e "s/@SHA256@/$SHA256/g" packaging/golem.rb \
+            > "$RUNNER_TEMP/tap/Formula/golem.rb"
+          cd "$RUNNER_TEMP/tap"
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add Formula/golem.rb
+          if git diff --cached --quiet; then echo "the tap already has golem $VERSION"; exit 0; fi
+          git commit -m "golem $VERSION"
+          git push origin HEAD
