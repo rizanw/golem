@@ -59,7 +59,7 @@ To point the CLI at a daemon you started yourself, without installing it, set `G
 
 - Keep each pull request focused on one change.
 - Make sure `swift build` and `swift test` pass.
-- When you change a command, a default or anything Golem does to the system, update the matching page in `docs/` and the same section of `README.md`. The install snippet and the Mac support table live in `docs/install.md` and `docs/what-golem-changes.md`; copy any change to them into the README word for word, because the site build checks that the copies match.
+- When you change a command, a default or anything Golem does to the system, update the page in `docs/` that describes it. The install snippet and the Mac support table live in `docs/install.md` and `docs/what-golem-changes.md`; copy any change to them into the README word for word, because the site build checks that the copies match.
 - Write commit messages in the [Conventional Commits](https://www.conventionalcommits.org) style used in the history, with a scope where it helps:
   - `feat(remote): ...`
   - `fix(uninstall): ...`
@@ -79,7 +79,7 @@ Golem runs as root and changes power and firewall settings, so reviewers take ex
 
 ## The website
 
-The site at [golem.rzndwb.xyz](https://golem.rzndwb.xyz) lives in `site/` and is built from `docs/` and `README.md`. To work on it, use the Node version in `site/.nvmrc`:
+The site at [golem.rzndwb.xyz](https://golem.rzndwb.xyz) lives in `site/` and is built from `docs/`. To work on it, use the Node version in `site/.nvmrc`:
 
 ```sh
 cd site
