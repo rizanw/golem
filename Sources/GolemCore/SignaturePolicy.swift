@@ -25,9 +25,8 @@ public enum SignatureVerdict: Equatable, Sendable {
 
 /// The certificate every release is signed with.
 public enum ReleaseCertificate {
-    /// SHA-256 of the release certificate, lowercase hex with no separators. Empty until the certificate
-    /// is made, so every build installs with the warning until then.
-    public static let sha256 = ""
+    /// SHA-256 of the release certificate, lowercase hex with no separators.
+    public static let sha256 = "1e5df57b7f3c232869219dfa5556287e37e2fb39495014e06ffa8a9cc7611af3"
 }
 
 /// The programs install copies, each of which must be signed.
