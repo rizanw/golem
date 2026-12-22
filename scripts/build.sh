@@ -13,7 +13,8 @@
 #   bundle's own Info.plist.
 #
 # Signing:
-#   - GOLEM_SIGN_IDENTITY set: sign with that identity (Developer ID name or SHA-1 hash).
+#   - GOLEM_SIGN_IDENTITY set: sign with that identity (Developer ID name or SHA-1 hash),
+#     with an Apple timestamp. GOLEM_KEYCHAIN, when set, names the keychain that holds it.
 #   - otherwise: create a local self-signed code-signing certificate once, in a dedicated
 #     keychain, and reuse it on every later build so the designated requirement stays
 #     stable and the Input Monitoring grant survives rebuilds.
@@ -154,6 +155,10 @@ if [[ -n "${GOLEM_SIGN_IDENTITY:-}" ]]; then
     IDENTITY="$GOLEM_SIGN_IDENTITY"
     log "signing with GOLEM_SIGN_IDENTITY"
     TIMESTAMP_ARGS=(--timestamp)
+    # Only an explicit GOLEM_KEYCHAIN: $KEYCHAIN always has the local default.
+    if [[ -n "${GOLEM_KEYCHAIN:-}" ]]; then
+        KEYCHAIN_ARGS=(--keychain "$GOLEM_KEYCHAIN")
+    fi
 else
     ensure_keychain
     IDENTITY="$(local_identity_hash)"
