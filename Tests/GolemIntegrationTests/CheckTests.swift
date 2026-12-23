@@ -214,7 +214,9 @@ struct CheckTests {
             fromPropertyList: ["lastUser": "loggedIn"], format: .xml, options: 0))
         let unknown = try tempFile(try PropertyListSerialization.data(
             fromPropertyList: ["autoLoginUser": "no-such-user-\(UUID().uuidString.prefix(6))"], format: .xml, options: 0))
-        defer { [withUser, without, unknown].forEach { unlink($0) } }
+        // Typed: Swift 6.3 infers the literal's element type from unlink's pointer parameter.
+        let files: [String] = [withUser, without, unknown]
+        defer { files.forEach { unlink($0) } }
         #expect(Probes(loginWindowPlist: withUser).autoLoginUID() == me)
         #expect(Probes(loginWindowPlist: without).autoLoginUID() == nil)
         #expect(Probes(loginWindowPlist: unknown).autoLoginUID() == nil)
