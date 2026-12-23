@@ -24,18 +24,24 @@ jobs:
       - id: version
         run: echo "version=$(scripts/version.sh tag "$GITHUB_REF_NAME")" >> "$GITHUB_OUTPUT"
 
+  # Locally build and tests take a few minutes; the limit stops a hung runner from
+  # holding the release for GitHub's six-hour default.
   test:
     needs: guard
     runs-on: macos-26
+    timeout-minutes: 30
     steps:
       - uses: actions/checkout@v7
-      - run: swift test
+      - run: swift --version
+      - run: swift build --build-tests
+      - run: swift test --skip-build
 
   # Holds the release certificate. The release environment has the Maintainer as its
   # required reviewer, so nothing below runs until the Maintainer approves this run.
   release:
     needs: [guard, test]
     runs-on: macos-26
+    timeout-minutes: 30
     environment: release
     permissions:
       contents: write
