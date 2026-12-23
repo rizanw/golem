@@ -29,7 +29,16 @@ export default defineConfig({
       favicon: '/favicon.svg',
       // iOS home screen icon. public/favicon.ico is not linked: browsers that cannot take
       // the SVG tab icon ask for /favicon.ico by themselves, and the SVG stays the first icon.
-      head: [{ tag: 'link', attrs: { rel: 'apple-touch-icon', href: '/apple-touch-icon.png' } }],
+      // The share card for every page; Starlight already sets title, description and
+      // twitter:card=summary_large_image, but no image of its own.
+      head: [
+        { tag: 'link', attrs: { rel: 'apple-touch-icon', href: '/apple-touch-icon.png' } },
+        { tag: 'meta', attrs: { property: 'og:image', content: 'https://golem.rzndwb.xyz/og.png' } },
+        { tag: 'meta', attrs: { property: 'og:image:width', content: '1280' } },
+        { tag: 'meta', attrs: { property: 'og:image:height', content: '640' } },
+        { tag: 'meta', attrs: { property: 'og:image:alt', content: 'Golem: a tireless worker for your Mac.' } },
+        { tag: 'meta', attrs: { name: 'twitter:image', content: 'https://golem.rzndwb.xyz/og.png' } },
+      ],
       // The Markdown pages live in ../docs, outside src/content/docs, so Starlight's asides and
       // heading links must be told where they are.
       markdown: { headingLinks: true, processedDirs: ['../docs'] },

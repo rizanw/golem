@@ -1,0 +1,4 @@
+User-agent: *
+Allow: /
+
+Sitemap: https://golem.rzndwb.xyz/sitemap-index.xml
