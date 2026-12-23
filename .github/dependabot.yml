@@ -1,0 +1,30 @@
+# Weekly update pull requests, grouped per ecosystem. Security fixes come on their
+# own, as soon as an advisory lands, whatever this schedule says.
+version: 2
+updates:
+  # Workflows use major version tags; this offers the next major when it ships.
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: weekly
+    groups:
+      actions:
+        patterns: ['*']
+        update-types: [minor, patch]
+
+  - package-ecosystem: npm
+    directory: /site
+    schedule:
+      interval: weekly
+    groups:
+      site:
+        patterns: ['*']
+        update-types: [minor, patch]
+
+  - package-ecosystem: swift
+    directory: /
+    schedule:
+      interval: weekly
+    groups:
+      swift:
+        patterns: ['*']

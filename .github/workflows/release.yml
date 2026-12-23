@@ -21,6 +21,8 @@ jobs:
       version: ${{ steps.version.outputs.version }}
     steps:
       - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
       - id: version
         run: echo "version=$(scripts/version.sh tag "$GITHUB_REF_NAME")" >> "$GITHUB_OUTPUT"
 
@@ -32,6 +34,8 @@ jobs:
     timeout-minutes: 30
     steps:
       - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
       - run: swift --version && sysctl -n hw.ncpu
       - run: swift build --build-tests
       # One test at a time: many tests block while they wait on GCD queues, and run in
@@ -53,6 +57,8 @@ jobs:
       VERSION: ${{ needs.guard.outputs.version }}
     steps:
       - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
 
       # A temporary keychain with a random password, unlocked, on the search list and with
       # its key partition list set, so codesign never prompts.
@@ -137,6 +143,8 @@ jobs:
       SHA256: ${{ needs.release.outputs.sha256 }}
     steps:
       - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
       - name: Update the tap
         env:
           TAP_TOKEN: ${{ secrets.TAP_TOKEN }}
