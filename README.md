@@ -61,16 +61,20 @@ On a MacBook, Golem goes all the way: lid shut, screen dark, keys dead, quietly 
 
 <!-- golem:install -->
 ```sh
-/bin/bash -c "$(curl -fsSL https://raw.githubusercontent.com/rizanw/golem/main/scripts/install.sh)"
+brew install rizanw/tap/golem
+sudo /opt/homebrew/bin/golem install
 ```
 <!-- /golem:install -->
 
-Read the [install guide](https://golem.rzndwb.xyz/install/) before you run it. It explains what the script does, how to build Golem by hand and how code signing works.
+The first command downloads a prebuilt, signed release; the second installs it and starts Golem. Read the [install guide](https://golem.rzndwb.xyz/install/) for what each step does. To upgrade, run `brew upgrade golem` and then the second command again. To remove Golem, run `sudo golem uninstall` before `brew uninstall golem` ([details](https://golem.rzndwb.xyz/uninstall/)).
 
 ## Documentation
 
 The full documentation lives at [golem.rzndwb.xyz](https://golem.rzndwb.xyz).
 
-- **Get started:** [Requirements](https://golem.rzndwb.xyz/requirements/), [Install](https://golem.rzndwb.xyz/install/), [First run](https://golem.rzndwb.xyz/first-run/)
-- **Use:** [Usage](https://golem.rzndwb.xyz/usage/), [Web console](https://golem.rzndwb.xyz/web-console/), [Remote access](https://golem.rzndwb.xyz/remote-access/), [Heartbeat](https://golem.rzndwb.xyz/heartbeat/)
-- **Reference:** [What Golem changes on your Mac](https://golem.rzndwb.xyz/what-golem-changes/), [Known limitations](https://golem.rzndwb.xyz/known-limitations/), [Uninstall](https://golem.rzndwb.xyz/uninstall/), [Web console security](https://golem.rzndwb.xyz/web-console-security/)
+- **Overview:** [What's Golem](https://golem.rzndwb.xyz/what-is-golem/), [Requirements](https://golem.rzndwb.xyz/requirements/), [Install](https://golem.rzndwb.xyz/install/), [First run](https://golem.rzndwb.xyz/first-run/)
+- **Features:** [Headless mode](https://golem.rzndwb.xyz/headless-mode/), [Protections](https://golem.rzndwb.xyz/protections/), [Battery guard](https://golem.rzndwb.xyz/battery-guard/)
+- **Remote:** [Remote access](https://golem.rzndwb.xyz/remote-access/), [Web console](https://golem.rzndwb.xyz/web-console/), [Heartbeat](https://golem.rzndwb.xyz/heartbeat/)
+- **Maintain:** [Upgrade](https://golem.rzndwb.xyz/upgrade/), [Uninstall](https://golem.rzndwb.xyz/uninstall/), [Running unattended](https://golem.rzndwb.xyz/running-unattended/)
+- **Reference:** [CLI commands](https://golem.rzndwb.xyz/cli/), [Scripts and exit codes](https://golem.rzndwb.xyz/exit-codes/), [What Golem changes on your Mac](https://golem.rzndwb.xyz/what-golem-changes/), [Known limitations](https://golem.rzndwb.xyz/known-limitations/)
+- **Security & Privacy:** [Web console security](https://golem.rzndwb.xyz/web-console-security/), [Release certificate](https://golem.rzndwb.xyz/release-certificate/)

@@ -1,41 +1,24 @@
 ---
 title: "Install"
-group: Get started
-order: 2
+group: Overview
+order: 3
 ---
 
-Golem builds from source on your Mac. One command does it all:
+Golem installs with [Homebrew](https://brew.sh) in two steps:
 
 <!-- golem:install -->
 ```sh
-/bin/bash -c "$(curl -fsSL https://raw.githubusercontent.com/rizanw/golem/main/scripts/install.sh)"
+brew install rizanw/tap/golem
+sudo /opt/homebrew/bin/golem install
 ```
 <!-- /golem:install -->
 
-Run it from your own account, not from a root shell. The script asks for your password when it reaches `sudo`, and Golem remembers whoever ran `sudo` as the **owner**: the one person allowed to control it.
+The first command downloads a prebuilt, signed release of Golem. It only puts files in Homebrew's own folder and changes nothing on your Mac yet.
 
-[`scripts/install.sh`](https://github.com/rizanw/golem/blob/main/scripts/install.sh) is short, and it's worth reading before you run it. It checks that the Mac is Apple Silicon on macOS 26 or later and that Swift 6 is installed (Xcode or the Command Line Tools; run `xcode-select --install` if you have neither). Then it clones Golem into a temporary folder, builds it with `scripts/build.sh`, runs `sudo golem install` and deletes the folder. The first build takes a few minutes.
+The second command is the one that installs Golem. It checks that every program is signed with the Golem release certificate, copies them to `/Library/Application Support/Golem`, links `/usr/local/bin/golem` and starts the daemon and the agent. Run it from your own account with `sudo`, not from a root shell: Golem remembers whoever ran `sudo` as the **owner**, the one person allowed to control it. It needs no screen and works over SSH, whether or not anyone is logged in.
 
-Run the same command again to update. `golem install` replaces the program files and keeps your state and settings. To build a tag or another branch, set `GOLEM_REF`, for example `GOLEM_REF=v0.2.0` before the command.
+Use the full `/opt/homebrew/bin/golem` path. Once Golem is installed, a plain `sudo golem` finds the installed copy in `/usr/local/bin`, and that copy refuses to install over itself.
 
-## Build it yourself
+Next, follow [First run](./first-run.md): allow Input Monitoring once, then turn headless mode on. To move to a newer release later, see [Upgrade](./upgrade.md).
 
-If you'd rather run each step by hand:
-
-```sh
-git clone https://github.com/rizanw/golem.git
-cd golem
-./scripts/build.sh
-sudo ./dist/golem install
-```
-
-`scripts/build.sh` builds a release and puts `golemd`, `golem`, `GolemAgent.app` and the launchd files in `dist/`. Run the last command from your own account with `sudo`, not from a root shell.
-
-## Code signing
-
-macOS links the Input Monitoring permission to the app's signature. If the signature changed on every build, you would have to grant the permission again each time, so `build.sh` never signs ad hoc. You have two options:
-
-- **Let the build handle it (the default).** On the first build, `build.sh` creates a self-signed certificate called `Golem Local Signing` in its own keychain, `~/Library/Keychains/golem-signing.keychain-db`, and reuses it from then on. Your Input Monitoring grant survives every rebuild. The keychain has a known password (`golem-local`; set `GOLEM_KEYCHAIN_PASSWORD` to change it) so the build also works over SSH. It holds nothing but this one certificate.
-- **Use your own identity.** Set `GOLEM_SIGN_IDENTITY` to a Developer ID name or its SHA-1 hash.
-
-A few other variables tune the build: `GOLEM_VERSION` (default `0.1.0`), `GOLEM_DIST` (the output folder), `GOLEM_LOCAL_CERT_CN` and `GOLEM_KEYCHAIN`.
+Want to build Golem from source instead? See [Building from source](https://github.com/rizanw/golem/blob/main/CONTRIBUTING.md#building-from-source) in the contributor guide.

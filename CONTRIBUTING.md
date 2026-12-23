@@ -11,7 +11,7 @@ Thanks for wanting to help. Bug reports, fixes, documentation and features are a
 
 ## Development setup
 
-You need an Apple Silicon Mac with macOS 26 or 27 and a Swift 6 toolchain (Xcode 16 or later, or the Command Line Tools).
+You need an Apple Silicon Mac with macOS 26 or 27 and Xcode 26 or later (Swift 6.2). The Command Line Tools from the same release work too. This is the only place Golem needs a Swift toolchain: people who install it with Homebrew get a prebuilt release.
 
 ```sh
 git clone https://github.com/rizanw/golem.git
@@ -46,14 +46,31 @@ The tests don't need root and never touch your system settings: the integration 
 
 Every behaviour change comes with new or updated tests.
 
-## Trying a build on your Mac
+## Building from source
+
+To run your own build on your Mac instead of a Homebrew release, you need the same toolchain as above: Xcode 26 or later (Swift 6.2), or its Command Line Tools.
 
 ```sh
+git clone https://github.com/rizanw/golem.git
+cd golem
 ./scripts/build.sh
 sudo ./dist/golem install
 ```
 
+`scripts/build.sh` builds a release and puts `golemd`, `golem`, `GolemAgent.app` and the launchd files in `dist/`. Run the install from your own account with `sudo`, not from a root shell: Golem remembers whoever ran `sudo` as the owner. If Golem from Homebrew is already installed, your build replaces it; run `sudo /opt/homebrew/bin/golem install` to go back.
+
 To point the CLI at a daemon you started yourself, without installing it, set `GOLEM_SOCKET` to that daemon's socket path. Before you install on your own Mac, read [What Golem changes on your Mac](docs/what-golem-changes.md).
+
+### Code signing
+
+macOS links the Input Monitoring permission to the app's signature. If the signature changed on every build, you would have to grant the permission again each time, so `build.sh` never signs ad hoc. You have two options:
+
+- **Let the build handle it (the default).** On the first build, `build.sh` creates a self-signed certificate called `Golem Local Signing` in its own keychain, `~/Library/Keychains/golem-signing.keychain-db`, and reuses it from then on. Your Input Monitoring grant survives every rebuild. The keychain has a known password (`golem-local`; set `GOLEM_KEYCHAIN_PASSWORD` to change it) so the build also works over SSH. It holds nothing but this one certificate. This fixed password covers local builds only; releases are signed in CI with a separate certificate.
+- **Use your own identity.** Set `GOLEM_SIGN_IDENTITY` to a Developer ID name or its SHA-1 hash.
+
+Either way, your build is not signed with the release certificate, so `golem install` warns you and macOS asks for Input Monitoring again when you switch between a Homebrew release and your own build.
+
+A few other variables tune the build: `GOLEM_VERSION` (default: the newest `v*` tag with `-dev` appended), `GOLEM_DIST` (the output folder), `GOLEM_LOCAL_CERT_CN` and `GOLEM_KEYCHAIN`.
 
 ## Pull requests
 

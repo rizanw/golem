@@ -99,7 +99,7 @@ test('every docs page has an edit link to its Markdown file on GitHub', async ({
 test('a page with no headings has no "On this page" list; a page with headings keeps it', async ({ page }) => {
   await page.goto('/remote-access/');
   await expect(page.locator('starlight-toc, mobile-starlight-toc')).toHaveCount(0);
-  await page.goto('/install/');
+  await page.goto('/uninstall/');
   await expect(page.locator('starlight-toc, mobile-starlight-toc')).not.toHaveCount(0);
 });
 

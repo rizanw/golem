@@ -1,7 +1,7 @@
 ---
 title: "Web console security"
-group: Reference
-order: 30
+group: Security & Privacy
+order: 50
 ---
 
 On your local network, `golemd` serves the web console on port 8420 over **plain HTTP**. That was a deliberate trade-off. This page covers what is protected, what is still exposed, and how to close the gap.

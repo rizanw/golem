@@ -1,7 +1,7 @@
 ---
 title: "Heartbeat"
-group: Use
-order: 13
+group: Remote
+order: 22
 ---
 
 A Mac in a drawer can't tell you when it stops working. A heartbeat can: Golem pings an uptime service regularly, and the service alerts you when the pings stop.

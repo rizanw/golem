@@ -1,7 +1,7 @@
 ---
 title: "First run"
-group: Get started
-order: 3
+group: Overview
+order: 4
 ---
 
 Golem is installed. Three steps get it to work, and you need the screen for only the first one.
@@ -23,6 +23,6 @@ Golem is installed. Three steps get it to work, and you need the screen for only
 
 4. If you like, [set a web console password](./web-console.md), [turn on remote access](./remote-access.md) and [add a heartbeat](./heartbeat.md).
 
-## Coming back after a power cut
+## Next
 
-If the Mac should start up and get back to work with nobody around, turn on automatic login for the owner. There's a catch: FileVault doesn't allow automatic login, so `golem check` warns you when FileVault is on. You have to pick between recovering unattended and encrypting the disk. Choose whichever matters more for this machine.
+To have the Mac come back by itself after a power cut, read [Running unattended](./running-unattended.md). For every command, see [CLI commands](./cli.md).

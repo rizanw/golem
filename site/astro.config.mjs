@@ -12,6 +12,8 @@ const pages = readPages(fileURLToPath(new URL('../docs', import.meta.url)));
 
 export default defineConfig({
   site: 'https://golem.rzndwb.xyz',
+  // Renamed pages keep their old address working.
+  redirects: { '/usage/': '/cli/' },
   markdown: {
     // Our plugins run before Starlight's, which turn the alert directives into asides.
     processor: unified({

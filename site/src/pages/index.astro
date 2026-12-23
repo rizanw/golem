@@ -92,9 +92,9 @@ const frontmatter = {
           <p class="hero-name" aria-hidden="true">Golem</p>
           <p class="hero-promise">A tireless worker for your Mac.</p>
           <div class="hero-install" id="install">
-            <Code code={installCode} lang={installLang || 'sh'} title="Install from source" wrap />
+            <Code code={installCode} lang={installLang || 'sh'} title="Install with Homebrew" wrap />
           </div>
-          <p class="hero-install-note"><a href="/install/">What the script does, or build it by hand</a></p>
+          <p class="hero-install-note"><a href="/install/">What each step does</a></p>
         </div>
         <div class="golem">
           <Picture
@@ -147,7 +147,7 @@ const frontmatter = {
       <svg class="edge" viewBox="0 0 1440 60" preserveAspectRatio="none" aria-hidden="true"><path fill="currentColor" d={edges.bedrock}></path></svg>
       <div class="wrap">
         <div class="next">
-          <a class="dig" href="/requirements/">Read the docs <span aria-hidden="true">→</span></a>
+          <a class="dig" href="/what-is-golem/">Read the docs <span aria-hidden="true">→</span></a>
           <a href={repository}>Repository</a>
           <a href={`${repository}/discussions`}>Discussions</a>
         </div>
@@ -477,7 +477,7 @@ const frontmatter = {
   .hero-install .expressive-code .ec-line span {
     color: var(--earth);
   }
-  /* The one-line installer wraps, URL included, so the whole command shows before you copy it. */
+  /* The install commands wrap, so each whole command shows before you copy it. */
   .hero-install .expressive-code .ec-line .code {
     overflow-wrap: anywhere;
   }

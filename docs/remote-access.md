@@ -1,7 +1,7 @@
 ---
 title: "Remote access"
-group: Use
-order: 12
+group: Remote
+order: 20
 ---
 
 Remote access lets you reach the Mac from anywhere, not only from your home network. Golem does this through Tailscale, so install Tailscale, sign in and connect first. If something is missing, `golem remote on` stops and tells you what.

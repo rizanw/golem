@@ -98,7 +98,7 @@ test('the install snippet is the docs/install.md region, and the copy button cop
   await expect(live.locator('.feedback')).toBeVisible();
 });
 
-test('the install command wraps inside its box, and a link explains what it runs', async ({ page }) => {
+test('the install command wraps inside its box, and a link explains each step', async ({ page }) => {
   await page.goto('/');
   const pre = hero(page).locator('.hero-install pre');
   const [client, scroll, frame] = await pre.evaluate((el) => [el.clientWidth, el.scrollWidth, el.parentElement!.clientWidth]);
@@ -106,7 +106,7 @@ test('the install command wraps inside its box, and a link explains what it runs
   expect(scroll).toBeLessThanOrEqual(client);
   // The pre fills its frame; the page's own `.wrap` column class must not reach it.
   expect(frame - client).toBeLessThanOrEqual(4);
-  const note = hero(page).getByRole('link', { name: 'What the script does, or build it by hand' });
+  const note = hero(page).getByRole('link', { name: 'What each step does' });
   await expect(note).toBeInViewport();
   await expect(note).toHaveAttribute('href', '/install/');
 });
@@ -250,7 +250,7 @@ test('the page links to the docs, the repository and Discussions', async ({ page
   await expect(next.getByRole('link', { name: 'Repository' })).toHaveAttribute('href', 'https://github.com/rizanw/golem');
   await expect(next.getByRole('link', { name: 'Discussions' })).toHaveAttribute('href', 'https://github.com/rizanw/golem/discussions');
   const docs = next.getByRole('link', { name: 'Read the docs' });
-  await expect(docs).toHaveAttribute('href', '/requirements/');
+  await expect(docs).toHaveAttribute('href', '/what-is-golem/');
   await docs.click();
-  await expect(page.getByRole('heading', { level: 1 })).toHaveText('Requirements');
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText("What's Golem");
 });

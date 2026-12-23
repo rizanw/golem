@@ -1,10 +1,10 @@
 ---
-title: "Usage"
-group: Use
-order: 10
+title: "CLI commands"
+group: Reference
+order: 40
 ---
 
-You control everything with the `golem` command. Here is the full list.
+You control everything with the `golem` command. Run `golem help` or `golem <command> --help` for the same list in the terminal.
 
 | Command | What it does |
 |---|---|
@@ -17,21 +17,7 @@ You control everything with the `golem` command. Here is the full list.
 | `golem remote <on\|off> [--yes]` | Allows or blocks SSH from your tailnet, and publishes or withdraws the console. |
 | `golem heartbeat show\|set <url>\|clear\|test` | Manages the heartbeat URL. |
 | `golem check [--json]` | Lists what Golem still needs on this Mac. |
-| `sudo golem install` | Installs Golem from the build output. |
-| `sudo golem uninstall [--yes]` | Turns headless mode off and removes Golem. |
+| `sudo /opt/homebrew/bin/golem install` | Installs or upgrades Golem from the Homebrew package. |
+| `sudo golem uninstall [--yes] [--purge]` | Turns headless mode off and removes Golem. `--purge` also deletes settings and logs. |
 
-## Confirmations and scripts
-
-A few commands could leave you unable to reach the Mac, so in a terminal they stop and ask `Continue? [y/N]`. In a script nobody is there to answer, so pass `--yes`. Without it, the command exits with code 4 and does nothing.
-
-## Exit codes
-
-| Code | Meaning |
-|---|---|
-| `0` | Success |
-| `1` | Failure |
-| `2` | Usage error |
-| `3` | The daemon isn't running |
-| `4` | Confirmation needed |
-| `5` | The web console failed to start |
-| `6` | Remote access is blocked because Tailscale isn't set up |
+Each feature page explains its commands in more detail: [headless mode](./headless-mode.md), [protections](./protections.md), [battery guard](./battery-guard.md), [remote access](./remote-access.md), [web console](./web-console.md) and [heartbeat](./heartbeat.md). For scripts, see [Scripts and exit codes](./exit-codes.md).

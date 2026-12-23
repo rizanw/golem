@@ -1,7 +1,7 @@
 ---
 title: "What Golem changes on your Mac"
 group: Reference
-order: 20
+order: 42
 ---
 
 ## What Golem does on each Mac
@@ -54,4 +54,4 @@ Golem runs as root and changes power and firewall settings, so you deserve to kn
 
 ### When you uninstall it
 
-[Uninstalling](./uninstall.md) removes everything above and clears the firewall anchor.
+[Uninstalling](./uninstall.md) turns headless mode off, clears the firewall anchor and removes the programs, the command link, both launchd files and the control socket. Your settings in `/Library/Application Support/Golem/` and the daemon log stay, unless you add `--purge`.

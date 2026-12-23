@@ -1,7 +1,7 @@
 ---
 title: "Known limitations"
 group: Reference
-order: 21
+order: 43
 ---
 
 Golem works around a few things macOS doesn't make easy. Here is where it falls short, so none of it catches you by surprise.

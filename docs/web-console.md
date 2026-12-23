@@ -1,7 +1,7 @@
 ---
 title: "Web console"
-group: Use
-order: 11
+group: Remote
+order: 21
 ---
 
 The web console is a small page for checking on the Mac and changing its settings from your phone or another computer. It stays off until you give it a password:
