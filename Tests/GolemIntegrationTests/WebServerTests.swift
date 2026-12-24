@@ -287,6 +287,12 @@ struct WebServerTests {
         #expect(!html.contains("\"schema_version\":"))
     }
 
+    /// An app on another port must not show the signed-in console in a frame.
+    @Test func pageRefusesToBeFramed() throws {
+        let rig = try WebRig()
+        #expect(try RawHTTP.request(rig.port, "GET", "/").headers["content-security-policy"] == "frame-ancestors 'none'")
+    }
+
     /// A phone saving the console to its home screen gets the Golem icon, without signing in.
     @Test func touchIconIsPublicAndLinkedFromThePage() throws {
         let rig = try WebRig()
@@ -307,7 +313,7 @@ struct WebServerTests {
         #expect(html.contains(#"name="viewport" content="width=device-width"#))
         #expect(html.contains(#"id="login-form""#))
         #expect(html.contains(#"type="password""#))
-        #expect(html.contains(#"fetch("/api/status""#))
+        #expect(html.contains(#"apiFetch("/api/status""#))
         #expect(html.contains("POLL_TIMEOUT_MS = 2500"))
         #expect(html.contains("POLL_GAP_MS = 2000"))
         #expect(html.contains(#"postJSON("/api/logout", {})"#))
@@ -357,7 +363,11 @@ struct WebServerTests {
         let signedOut = try #require(html.range(of: "function signedOut("))
         let body = html[signedOut.lowerBound...].prefix(900)
         #expect(body.contains("stopListPolling();") && body.contains("clearLists();") && body.contains("viewState = null;"))
-        #expect(!html.contains("localStorage") && !html.contains("sessionStorage"))
+        // Browser storage is named once, for the token store; only the store writes to it, under one key.
+        #expect(html.contains("const tokens = makeTokenStore(browserStorage());"))
+        #expect(html.components(separatedBy: "localStorage").count == 2)
+        #expect(html.components(separatedBy: ".setItem(").count == 2)
+        #expect(!html.contains("sessionStorage") && !html.contains("document.cookie"))
     }
 
     /// Four views under one status band, the Overview opened at sign-in.
@@ -531,20 +541,20 @@ struct WebServerTests {
         #expect(rig.queue.sync { rig.controller.state.headlessMode } == false)
     }
 
-    @Test func badOrForeignCookieGets401() throws {
+    @Test func badOrForeignTokenGets401() throws {
         let rig = try WebRig()
-        for cookie in ["Cookie: hm_session=AAAA", "Cookie: other=1", "Cookie: hm_session=not*base64"] {
-            #expect(try RawHTTP.request(rig.port, "GET", "/api/status", headers: [cookie]).status == 401)
+        for header in [bearer("AAAA"), bearer(""), "Authorization: Bearer", bearer("not*base64")] {
+            #expect(try RawHTTP.request(rig.port, "GET", "/api/status", headers: [header]).status == 401)
         }
     }
 
     @Test func passwordChangeEndsSessions() throws {
         let rig = try WebRig()
         let token = rig.session()
-        #expect(try RawHTTP.request(rig.port, "GET", "/api/status", headers: ["Cookie: hm_session=\(token)"]).status != 401)
+        #expect(try RawHTTP.request(rig.port, "GET", "/api/status", headers: [bearer(token)]).status != 401)
         let next = OwnerPassword.hash("another long password", salt: OwnerPassword.newSalt(), rounds: 1_000)
         try rig.queue.sync { try rig.web.passwordChanged(next) }
-        #expect(try RawHTTP.request(rig.port, "GET", "/api/status", headers: ["Cookie: hm_session=\(token)"]).status == 401)
+        #expect(try RawHTTP.request(rig.port, "GET", "/api/status", headers: [bearer(token)]).status == 401)
     }
 
     @Test func passwordChangedStartsAStoppedServer() throws {

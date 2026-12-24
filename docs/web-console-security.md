@@ -10,13 +10,13 @@ On your local network, `golemd` serves the web console on port 8420 over **plain
 
 - **Nothing works without the password.** Every `/api/*` route except `/api/login` answers 401 until you sign in, on every interface: LAN, Tailscale or any other. The page shell at `/` contains no status.
 - **Guessing is slow.** After five wrong passwords in a row from one IP address, that address is locked out for five minutes.
-- **Other websites can't use your session.** The session cookie is `HttpOnly; SameSite=Strict`. Every POST must be `Content-Type: application/json`, and a request with a cross-origin `Origin` gets 403. A page open in another tab can't drive the console through your browser.
+- **Other websites and other apps on the Mac can't use your session.** The console's page keeps a session token in the browser's local storage, which only pages from the console's own address and port can read, and sends it in an `Authorization` header. No other page can show the console in a frame. Every POST must be `Content-Type: application/json`, and a request with a cross-origin `Origin` gets 403. A page open in another tab can't drive the console through your browser.
 - **Sessions don't last forever.** They end after 7 idle days, when you sign out, when the password changes and when the daemon restarts.
 - **The password itself is never stored.** Only a PBKDF2-HMAC-SHA256 hash is kept, in `/Library/Application Support/Golem/web-password.json`, mode 0600, owned by root.
 
 ## What is still exposed: your home network
 
-Over plain HTTP, the password (when you sign in) and the session cookie (on every request) cross the network unencrypted. **Anyone who can capture traffic on the same network** can read them, then control Golem until that session ends. That could be:
+Over plain HTTP, the password (when you sign in) and the session token (on every request) cross the network unencrypted. **Anyone who can capture traffic on the same network** can read them, then control Golem until that session ends. That could be:
 
 - another device or person on the same Wi-Fi, including guests;
 - anyone nearby, if the Wi-Fi is open or uses WEP;
@@ -25,6 +25,15 @@ Over plain HTTP, the password (when you sign in) and the session cookie (on ever
 Such an attacker can do only what the console can do: read the status, turn headless mode and the protections on or off, and change the battery guard threshold. They can't change the password, run commands or read files.
 
 They can, however, read both activity lists without signing in, just by watching the replies the console sends to your browser. The process list shows the installed software, program paths and the user names programs run as. The port list shows which ports are open and which program holds each one. Together they are a map of what to attack on the Mac. **Tailscale prevents this:** over a Tailscale address the replies are encrypted end to end, so nothing on the home network can read them.
+
+## Why a token and not a cookie?
+
+Browsers don't keep cookies separate by port. A session cookie for the console would also go to every other port on the Mac, so any app you opened there, from the console's **Open** link or by typing its address, would receive it and could control Golem with it. The browser never sends the token anywhere by itself: only the console's page does, and only to the console.
+
+This has two costs, which we accept:
+
+- **A script running in the console's page could read the token.** An `HttpOnly` cookie would have prevented that.
+- **The token stays on the device after the browser closes.** Anyone who can use that browser can open the console until the session ends. Sign out when you finish on a device you share.
 
 ## How to close the gap
 

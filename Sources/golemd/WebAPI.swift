@@ -27,6 +27,12 @@ struct APIError: Encodable {
     var error: String
 }
 
+/// The reply to a sign-in. The page sends the token back in `Authorization: Bearer`, never as a cookie:
+/// a browser sends cookies to every port of a host, so any app on this Mac would receive it.
+struct APISession: Encodable {
+    var token: String
+}
+
 private struct LoginBody: Decodable {
     var password: String
 }
@@ -42,7 +48,7 @@ extension WebServer {
 
     // MARK: /api/login
 
-    /// `POST /api/login {"password":"…"}` → 204 + cookie | 401 | 429 `{"retry_at":…}`.
+    /// `POST /api/login {"password":"…"}` → 200 `{"token":"…"}` | 401 | 429 `{"retry_at":…}`.
     /// A locked device, or one with a login already being verified, gets 429 before the password is checked.
     func login(_ req: HTTPRequest, device: String, respond: @escaping (HTTPResponse) -> Void) {
         guard req.method == "POST" else { return respond(.empty(405)) }
@@ -69,13 +75,9 @@ extension WebServer {
                 throttle.record(device, success: ok, now: now)
                 guard ok else { return respond(.empty(401)) }
                 let token = sessions.create(generation: record.generation, now: now, token: WebSessions.newToken())
-                respond(HTTPResponse(status: 204, headers: [("Set-Cookie", Self.sessionCookieHeader(token))]))
+                respond(Self.json(200, APISession(token: token)))
             }
         }
-    }
-
-    static func sessionCookieHeader(_ token: String) -> String {
-        "\(sessionCookie)=\(token); HttpOnly; SameSite=Strict; Path=/"
     }
 
     // MARK: Signed-in routes
@@ -87,7 +89,7 @@ extension WebServer {
         case "/api/logout":
             guard req.method == "POST" else { return .empty(405) }
             sessions.end(token)
-            return HTTPResponse(status: 204, headers: [("Set-Cookie", "\(Self.sessionCookie)=; HttpOnly; SameSite=Strict; Path=/; Max-Age=0")])
+            return .empty(204)
         case "/api/status":
             guard req.method == "GET" else { return .empty(405) }
             return statusResponse(200)

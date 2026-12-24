@@ -1031,10 +1031,54 @@ body:has(#stale:not([hidden])) .spark { filter: grayscale(1); opacity: 0.5; }
 <script>
 "use strict";
 // Plain JavaScript with no build step. Everything shown comes from the daemon's latest status
-// report or list reply; the page keeps nothing of its own in browser storage.
+// report or list reply; the session token is all the page keeps in browser storage.
 
 const POLL_TIMEOUT_MS = 2500;
 const POLL_GAP_MS = 2000;
+
+// session-logic start
+// Where the session token lives, and how it goes with each request. DOM-free like the list logic
+// below: the tests cut this block out between its markers and run it with a fake storage and `fetch`.
+
+const TOKEN_KEY = "golem_session";
+
+/** Keeps the session token in `storage`, shared by every console tab, or in this tab's memory when
+    the storage is missing or refuses. Read on every `get`, so a sign-in in another tab counts here. */
+function makeTokenStore(storage) {
+  let memory = null;   // set only while the storage has refused this tab's token
+  const attempt = (use) => { try { return use(storage); } catch (_) { return null; } };
+  return {
+    get() {
+      return memory ?? attempt((s) => s.getItem(TOKEN_KEY));
+    },
+    set(token) {
+      memory = null;
+      try {
+        storage.setItem(TOKEN_KEY, token);
+      } catch (_) {
+        memory = token;
+        attempt((s) => s.removeItem(TOKEN_KEY));   // an older token must not outlive this one
+      }
+    },
+    /** Forgets `sent` only if it is still the kept token: a late reply cannot undo a newer sign-in. */
+    drop(sent) {
+      if (memory === sent) memory = null;
+      attempt((s) => { if (s.getItem(TOKEN_KEY) === sent) s.removeItem(TOKEN_KEY); });
+    },
+  };
+}
+
+/** `fetch` with the token from `tokens` in the Authorization header; a 401 drops the token it sent. */
+async function apiFetch(path, init = {}) {
+  const sent = tokens.get();
+  const headers = { ...init.headers };
+  if (sent) headers.Authorization = `Bearer ${sent}`;
+  const res = await fetch(path, { ...init, headers });
+  if (sent && res.status === 401) tokens.drop(sent);
+  return res;
+}
+
+// session-logic end
 
 // list-logic start
 // Pure list logic for the Processes and Ports views. Keep the DOM out of this block: the tests cut
@@ -1384,6 +1428,13 @@ function stateLine(s) {
 // hardware-logic end
 
 const $ = (id) => document.getElementById(id);
+
+/** Null when the browser blocks storage: even naming it can throw. */
+function browserStorage() {
+  try { return window.localStorage; } catch (_) { return null; }
+}
+
+const tokens = makeTokenStore(browserStorage());
 const view = { login: $("login-view"), console: $("console-view") };
 
 let report = null;        // last good status report
@@ -1395,16 +1446,21 @@ let lastGoodAt = 0;       // Date.now() when the last poll succeeded
 let staleTicker = null;   // 1 s interval that counts the banner up
 let ageTicker = null;     // 1 s interval that keeps "Updated N s ago" true
 
-/** POST JSON; the daemon refuses any POST without Content-Type: application/json. */
-function postJSON(path, body, signal) {
-  return fetch(path, {
+/** The options of a JSON POST; the daemon refuses any POST without Content-Type: application/json. */
+function jsonPost(body, signal) {
+  return {
     method: "POST",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify(body),
     credentials: "same-origin",
     cache: "no-store",
     signal,
-  });
+  };
+}
+
+/** POST JSON with the session token. */
+function postJSON(path, body, signal) {
+  return apiFetch(path, jsonPost(body, signal));
 }
 
 /** "Try again at HH:MM" from a 429 `{"retry_at": ISO-8601}`, in local time. */
@@ -1485,7 +1541,7 @@ async function poll() {
   const ctl = new AbortController();
   const timeout = setTimeout(() => ctl.abort(), POLL_TIMEOUT_MS);
   try {
-    const res = await fetch("/api/status", { credentials: "same-origin", cache: "no-store", signal: ctl.signal });
+    const res = await apiFetch("/api/status", { credentials: "same-origin", cache: "no-store", signal: ctl.signal });
     if (res.status === 401) return sessionEnded();
     if (res.status === 429) return signedOut(await retryMessage(res), "warn");
     if (!res.ok) throw new Error(`status ${res.status}`);
@@ -2122,7 +2178,7 @@ const LIST_GAP_MS = 500;
 const LIST_MAX_AGE_MS = 5000;   // older than this, the list is out of date
 const LIST_PATHS = { processes: "/api/processes", ports: "/api/ports" };
 
-/** Per-view state, made at sign-in and dropped at sign-out; nothing goes to browser storage. */
+/** Per-view state, made at sign-in and dropped at sign-out; none of it goes to browser storage. */
 function newViewState() {
   return {
     processes: { search: "", sort: "cpu", grouped: true, showSystem: false, open: null, scrollY: 0 },
@@ -2192,7 +2248,7 @@ async function pollList() {
   const started = Date.now();
   const list = lists[name];
   try {
-    const res = await fetch(LIST_PATHS[name], { credentials: "same-origin", cache: "no-store", signal: ctl.signal });
+    const res = await apiFetch(LIST_PATHS[name], { credentials: "same-origin", cache: "no-store", signal: ctl.signal });
     if (!current()) return;
     if (res.status === 401) return sessionEnded();
     if (res.status === 429) return signedOut(await retryMessage(res), "warn");
@@ -2894,8 +2950,11 @@ $("login-form").addEventListener("submit", async (e) => {
   btn.disabled = true;
   btn.textContent = "Signing in…";
   try {
-    const res = await postJSON("/api/login", { password });
-    if (res.status === 204) {
+    // Not through apiFetch: a wrong password's 401 must not drop another tab's live session.
+    const res = await fetch("/api/login", jsonPost({ password }));
+    const reply = res.status === 200 ? await res.json().catch(() => null) : null;
+    if (reply && reply.token) {
+      tokens.set(reply.token);
       msg.textContent = "";
       $("password").value = "";
       $("state-line").textContent = "Connecting…";
@@ -2932,9 +2991,11 @@ $("logout-btn").addEventListener("click", async () => {
   const btn = $("logout-btn");
   btn.disabled = true;
   try {
+    const sent = tokens.get();
     const res = await postJSON("/api/logout", {});
     resumeView = null;
     if (res.status === 204 || res.status === 401) {
+      tokens.drop(sent);
       history.replaceState(null, "", "#overview");
       signedOut("Signed out.", "info");
     }
@@ -2946,7 +3007,7 @@ $("logout-btn").addEventListener("click", async () => {
   }
 });
 
-// The cookie is HttpOnly, so the first poll is how the page learns whether it is signed in.
+// A stored token may have ended, so the first poll is how the page learns whether it is signed in.
 startPolling();
 </script>
 </body>

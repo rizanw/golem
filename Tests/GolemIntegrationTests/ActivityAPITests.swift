@@ -176,15 +176,18 @@ extension HTTPResponse {
 extension WebRig {
     /// Sends one request through the router on `queue` and awaits its reply.
     func route(_ method: String, _ path: String, token: String?, body: String = "") async -> HTTPResponse {
-        let req = request(method, path, token: token, body: body)
-        return await withCheckedContinuation { c in
+        await route(request(method, path, token: token, body: body))
+    }
+
+    func route(_ req: HTTPRequest) async -> HTTPResponse {
+        await withCheckedContinuation { c in
             queue.async { [web] in web.route(req, device: "127.0.0.1") { c.resume(returning: $0) } }
         }
     }
 
     func request(_ method: String, _ path: String, token: String?, body: String = "") -> HTTPRequest {
         var headers = [HTTPHeader(name: "host", value: "127.0.0.1:8420")]
-        if let token { headers.append(HTTPHeader(name: "cookie", value: "hm_session=\(token)")) }
+        if let token { headers.append(HTTPHeader(name: "authorization", value: "Bearer \(token)")) }
         if method != "GET" { headers.append(HTTPHeader(name: "content-type", value: "application/json")) }
         return HTTPRequest(method: method, target: path, headers: headers, body: Data(body.utf8))
     }

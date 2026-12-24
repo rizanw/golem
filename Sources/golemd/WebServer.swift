@@ -57,7 +57,6 @@ final class WebServer: @unchecked Sendable {
     static let port: UInt16 = 8420
     static let maxConnections = 32
     static let readTimeout: TimeInterval = 10
-    static let sessionCookie = "hm_session"
 
     let controller: Controller
     /// Gathers the process and listening-port lists, on its own queue.
@@ -407,31 +406,33 @@ final class WebServer: @unchecked Sendable {
         return "\(h.trimmingCharacters(in: CharacterSet(charactersIn: "[]"))):\(u.port ?? 80)"
     }
 
-    /// The session token from the `Cookie` header when `WebSessions.touch` accepts it.
+    /// The session token from the `Authorization` header when `WebSessions.touch` accepts it.
     func validSession(_ req: HTTPRequest) -> String? {
-        guard let record, let token = Self.cookie(Self.sessionCookie, in: req) else { return nil }
+        guard let record, let token = Self.bearerToken(in: req) else { return nil }
         return sessions.touch(token, generation: record.generation, now: clock()) ? token : nil
     }
 
-    static func cookie(_ name: String, in req: HTTPRequest) -> String? {
-        for header in req.headers where header.name == "cookie" {
-            for part in header.value.split(separator: ";") {
-                let kv = part.trimmingCharacters(in: .whitespaces)
-                if kv.hasPrefix(name + "=") { return String(kv.dropFirst(name.count + 1)) }
-            }
-        }
-        return nil
+    /// The token of `Authorization: Bearer <token>`. The scheme name is matched in any case, as HTTP asks.
+    static func bearerToken(in req: HTTPRequest) -> String? {
+        guard let value = req.header("authorization") else { return nil }
+        let parts = value.split(separator: " ", maxSplits: 1)
+        guard parts.count == 2, parts[0].lowercased() == "bearer" else { return nil }
+        return parts[1].trimmingCharacters(in: .whitespaces)
     }
 
     /// `GET /` without a session: the page shell, which embeds no status. The page is
-    /// `Web/index.html`, compiled into the binary with `.embedInCode`.
+    /// `Web/index.html`, compiled into the binary with `.embedInCode`. No page may show it in a frame:
+    /// an app on another port could otherwise trick the Owner into clicking the signed-in console.
     static let page = HTTPResponse(
         status: 200,
-        headers: [("Content-Type", "text/html; charset=utf-8"), ("Cache-Control", "no-store")],
+        headers: [
+            ("Content-Type", "text/html; charset=utf-8"), ("Cache-Control", "no-store"),
+            ("Content-Security-Policy", "frame-ancestors 'none'"),
+        ],
         body: Data(PackageResources.index_html))
 
     /// The home screen icon a phone uses when the console is saved to it. It is public, like the page
-    /// shell: it carries no status, and iOS fetches it without the session cookie.
+    /// shell: it carries no status, and iOS fetches it without the session token.
     static let touchIcon = HTTPResponse(
         status: 200,
         headers: [("Content-Type", "image/png"), ("Cache-Control", "public, max-age=86400")],
