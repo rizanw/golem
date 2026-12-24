@@ -112,7 +112,8 @@ struct ActivityAPITests {
     @Test func noStartOptionsInAReply() async throws {
         let marker = "golem-secret-\(UUID().uuidString.prefix(8))"
         // Spawned with no inherited descriptors, so other tests' connections are not held open.
-        let child = try #require(ChildProcess.spawn("/bin/sh", ["-c", "sleep 30 # --token=\(marker)", marker]))
+        // bash itself, since /bin/sh starts another shell and changes name; two commands keep it from becoming sleep.
+        let child = try #require(ChildProcess.spawn("/bin/bash", ["-c", "sleep 30; : --token=\(marker)", marker]))
         defer { kill(child, SIGKILL); var st: Int32 = 0; waitpid(child, &st, 0) }
 
         let s = ActivitySampler(reader: ProcessReader(), catalog: FakeLaunchdCatalog())
@@ -121,7 +122,7 @@ struct ActivityAPITests {
         let text = String(decoding: r.body, as: UTF8.self)
         let reply = try WireJSON.decoder().decode(ProcessListReply.self, from: r.body)
         let row = try #require(reply.processes.first { $0.pid == child })
-        #expect(row.name == "sh")
+        #expect(row.name == "bash")
         #expect(!text.contains(marker))
         #expect(!text.contains("--token"))
         #expect(!text.contains("sleep 30"))
