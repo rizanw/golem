@@ -704,6 +704,15 @@ struct ControllerVersionTests {
         #expect(r.c.handle(.readiness, peer: owner) == .readiness(nil, daemonVersion: "1.2.3"))
     }
 
+    @Test func readinessLeavesOutADisconnectedAgent() {
+        let r = rig(homebrew: nil)
+        let info = AgentInfo(uid: 501, inputMonitoringGranted: false, version: "1.2.3")
+        _ = r.c.handle(.agentHello(info), peer: owner)
+        #expect(r.c.handle(.readiness, peer: owner) == .readiness(info, daemonVersion: "1.2.3"))
+        r.agent.agentConnected = false
+        #expect(r.c.handle(.readiness, peer: owner) == .readiness(nil, daemonVersion: "1.2.3"))
+    }
+
     @Test func statusFillsDaemonAgentAndHomebrewButNotCLI() {
         let r = rig(homebrew: "1.2.3")
         _ = r.c.handle(.agentHello(AgentInfo(uid: 501, inputMonitoringGranted: true, version: "1.2.3")), peer: owner)

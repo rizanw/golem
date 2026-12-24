@@ -248,6 +248,63 @@ struct AgentSocketTests {
         #expect(waitUntil { !display.engaged })
         #expect(waitUntil { queue.sync { store.saved?.deviceSnapshots } == [:] })
     }
+
+    @Test func permissionChangeIsReportedWithoutReconnecting() throws {
+        let path = "/tmp/golem-\(UUID().uuidString.prefix(8)).sock"
+        let queue = DispatchQueue(label: "test.daemon")
+        let store = FakeStore()
+        store.owner = getuid()
+        let power = FakePowerControl()
+        power.lid = .open
+        let server = IPCServer(path: path, queue: queue, log: { _ in })
+        let controller = Controller(store: store, power: power, source: FakePowerSource(.mains), agent: server, log: { _ in })
+        server.controller = controller
+        try queue.sync { try server.start() }
+
+        let granted = Flag()
+        let agent = Agent(path: path, retryInterval: 0.1, drivers: [.input: PermissionDriver(granted)],
+                          info: { AgentInfo(uid: getuid(), inputMonitoringGranted: granted.value) },
+                          access: { granted.value }, accessInterval: 0.05, log: { _ in })
+        agent.start()
+        defer { agent.stop(); queue.sync { server.stop() } }
+
+        func reported() -> Bool? {
+            guard case .readiness(let info, _) = queue.sync(execute: { controller.handle(.readiness, peer: .root) })
+            else { return nil }
+            return info?.inputMonitoringGranted
+        }
+        func inputApplied() -> Bool? { queue.sync { controller.statusReport().protections[.input]?.applied } }
+
+        #expect(waitUntil { reported() == false })
+        _ = queue.sync { controller.handle(.command(.setMode(true), confirm: false), peer: .root) }
+        #expect(waitUntil { queue.sync { controller.statusReport().protections[.input]?.reason } == "permission missing, run golem check" })
+
+        // Granting it is reported, and the input protection is applied without a wake or lid change.
+        granted.value = true
+        #expect(waitUntil { reported() == true })
+        #expect(waitUntil { inputApplied() == true })
+
+        granted.value = false
+        #expect(waitUntil { reported() == false })
+    }
+}
+
+private final class Flag: @unchecked Sendable {
+    private let lock = NSLock()
+    private var on = false
+    var value: Bool {
+        get { lock.withLock { on } }
+        set { lock.withLock { on = newValue } }
+    }
+}
+
+/// Engages only while the permission flag is on.
+private final class PermissionDriver: ProtectionDriver {
+    let granted: Flag
+    init(_ granted: Flag) { self.granted = granted }
+    func capture() -> Snapshot? { nil }
+    func engage() throws { guard granted.value else { throw InputError.permissionMissing } }
+    func restore(_ s: Snapshot?) {}
 }
 
 private final class FakeBacklight: Backlight {

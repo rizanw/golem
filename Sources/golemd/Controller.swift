@@ -118,7 +118,8 @@ final class Controller: @unchecked Sendable {
         case .status:
             return .ok(statusReport())
         case .readiness:
-            return .readiness(agentInfo, daemonVersion: daemonVersion)
+            // A disconnected agent's last answer is not current: its permission may have changed since.
+            return .readiness(agent?.agentConnected == true ? agentInfo : nil, daemonVersion: daemonVersion)
         case .command(.setRemoteAccess, _):
             // Answered asynchronously by `handleRemoteAccess`; the IPC server and WebAPI route it there.
             return .error(.system("set_remote_access must go through handleRemoteAccess"))

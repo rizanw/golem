@@ -49,6 +49,9 @@ final class Agent: @unchecked Sendable {
     let queue: DispatchQueue
     let reconciler: Reconciler
     let info: () -> AgentInfo
+    /// Whether Input Monitoring is granted now, read every `accessInterval`; nil never polls.
+    let access: (() -> Bool)?
+    let accessInterval: TimeInterval
     let log: (String) -> Void
 
     // Read and written only on `queue`.
@@ -57,6 +60,9 @@ final class Agent: @unchecked Sendable {
     private var stopped = false
     /// Set on each new session, because the daemon may have restarted and forgotten the last `agentState`.
     private var needsReport = false
+    /// The Input Monitoring value in the last hello, so a change is sent once.
+    private var reportedAccess: Bool?
+    private var accessTimer: DispatchSourceTimer?
     private var wake: WakeNotifying?
     private var lid: LidNotifying?
 
@@ -64,18 +70,21 @@ final class Agent: @unchecked Sendable {
          queue: DispatchQueue = DispatchQueue(label: "golem-agent.reconcile"),
          drivers: [Protection: ProtectionDriver],
          info: @escaping () -> AgentInfo = Agent.currentInfo,
+         access: (() -> Bool)? = nil, accessInterval: TimeInterval = 2,
          log: @escaping (String) -> Void = { FileHandle.standardError.write(Data(("golem-agent: " + $0 + "\n").utf8)) }) {
         self.path = path
         self.retryInterval = retryInterval
         self.queue = queue
         self.reconciler = Reconciler(drivers: drivers, log: log)
         self.info = info
+        self.access = access
+        self.accessInterval = accessInterval
         self.log = log
     }
 
     static func currentInfo() -> AgentInfo {
         AgentInfo(uid: getuid(),
-                  inputMonitoringGranted: IOHIDCheckAccess(kIOHIDRequestTypeListenEvent) == kIOHIDAccessTypeGranted,
+                  inputMonitoringGranted: HIDSeizer.accessGranted(),
                   hardware: HardwareReader().read(),
                   version: GolemVersion.current)
     }
@@ -96,6 +105,7 @@ final class Agent: @unchecked Sendable {
                 q.async { self.reapply(only: [p]) }
             }
         }
+        startAccessTimer()
         let t = Thread { [self] in connectLoop() }
         t.name = "golem-agent.connection"
         t.start()
@@ -105,8 +115,37 @@ final class Agent: @unchecked Sendable {
     func stop() {
         queue.sync {
             stopped = true
+            accessTimer?.cancel()
+            accessTimer = nil
             subscription?.shutdown()
         }
+    }
+
+    /// The owner can grant or revoke Input Monitoring at any time, and macOS sends no notice of it.
+    private func startAccessTimer() {
+        guard let access else { return }
+        queue.sync {
+            let t = DispatchSource.makeTimerSource(queue: queue)
+            t.schedule(deadline: .now() + accessInterval, repeating: accessInterval, leeway: .milliseconds(500))
+            t.setEventHandler { [weak self] in self?.accessChecked(access()) }
+            t.resume()
+            accessTimer = t
+        }
+    }
+
+    /// Sends a new hello when the permission changed, and retries the input protection once it is granted.
+    private func accessChecked(_ granted: Bool) {
+        guard let link = request, granted != reportedAccess else { return }
+        do {
+            let hello = info()
+            switch try link.send(.agentHello(hello)) {
+            case .desired: break
+            case .error(let e): throw AgentError.daemon(e)
+            default: throw AgentError.unexpectedReply
+            }
+            reportedAccess = hello.inputMonitoringGranted
+        } catch { return drop(error) }
+        if reportedAccess == true { reapply(only: [.input]) }
     }
 
     var connected: Bool { queue.sync { request != nil } }
@@ -130,7 +169,8 @@ final class Agent: @unchecked Sendable {
     /// One connected session. It never returns normally; it throws when either connection ends.
     private func session() throws {
         let req = try IPCClient(path: path)
-        switch try req.send(.agentHello(info())) {
+        let hello = info()
+        switch try req.send(.agentHello(hello)) {
         case .desired: break
         case .error(let e): throw AgentError.daemon(e)
         default: throw AgentError.unexpectedReply
@@ -141,6 +181,7 @@ final class Agent: @unchecked Sendable {
             request = req
             subscription = sub
             needsReport = true
+            reportedAccess = hello.inputMonitoringGranted
         }
         var next = try sub.subscribe()
         while true {
