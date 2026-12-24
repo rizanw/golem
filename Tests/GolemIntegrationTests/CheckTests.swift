@@ -159,6 +159,10 @@ struct CheckTests {
         #expect(Probes.daemon(socketPath: path) == (true, nil, "1.2.3"))
         let hello = AgentInfo(uid: me, inputMonitoringGranted: true, version: "1.2.3")
         _ = try IPCClient(path: path).send(.agentHello(hello))
+        // Current only while the agent's subscribe connection is open.
+        #expect(Probes.daemon(socketPath: path) == (true, nil, "1.2.3"))
+        let sub = try IPCClient(path: path)
+        _ = try sub.subscribe()
         #expect(Probes.daemon(socketPath: path) == (true, hello, "1.2.3"))
         // Another user's daemon refuses `readiness` but is still up.
         store.owner = me + 1

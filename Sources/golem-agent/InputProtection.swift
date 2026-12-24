@@ -119,7 +119,9 @@ final class HIDSeizer: InputSeizing, @unchecked Sendable {
         IOHIDManagerCancel(manager)
     }
 
-    func permitted() -> Bool {
+    func permitted() -> Bool { Self.accessGranted() }
+
+    static func accessGranted() -> Bool {
         IOHIDCheckAccess(kIOHIDRequestTypeListenEvent) == kIOHIDAccessTypeGranted
     }
 

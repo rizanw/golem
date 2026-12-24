@@ -13,6 +13,6 @@ let agent = Agent(drivers: [
     .display: DisplayProtection(),
     .input: InputProtection(),
     .mic: MicProtection(),
-])
+], access: HIDSeizer.accessGranted)
 agent.start(wake: SystemPowerEvents(), lid: ClamshellPoller())
 dispatchMain()
