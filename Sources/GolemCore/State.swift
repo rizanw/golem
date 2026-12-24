@@ -5,10 +5,22 @@ public enum Protection: String, CaseIterable, Codable, CodingKeyRepresentable, S
     case display, input, mic
 }
 
+/// One remapped key: HID usage page in the high 32 bits, usage in the low 32.
+public struct KeyMapping: Codable, Hashable, Sendable {
+    public let from: UInt64
+    public let to: UInt64
+    public init(from: UInt64, to: UInt64) {
+        self.from = from
+        self.to = to
+    }
+}
+
 /// A device setting captured before a protection engages, restored when it disengages.
 public enum Snapshot: Codable, Equatable, Sendable {
     case display(brightness: Float)
     case mic(muted: Bool, volume: Float)
+    /// The owner's own key mapping of the built-in keyboard, empty when there was none.
+    case input(keys: [KeyMapping])
 }
 
 public typealias DeviceSnapshots = [Protection: Snapshot]

@@ -29,8 +29,8 @@ enum InputError: Error, Equatable, CustomStringConvertible {
     case permissionMissing
     /// `device` names the refusing interface: registry ID and primary usage page/usage.
     case openFailed(IOReturn, device: String = "")
-    /// macOS refused every built-in device (`kIOReturnNotPrivileged` / `kIOReturnExclusiveAccess`), as on
-    /// Apple silicon MacBooks: the lock is not possible from user space.
+    /// macOS refused every built-in device (`kIOReturnNotPrivileged` / `kIOReturnExclusiveAccess`) and the
+    /// keyboard could not be locked by key mapping either.
     case notAllowedByMacOS
 
     var description: String {
@@ -60,27 +60,82 @@ func isBuiltInInput(builtIn: Bool?, usagePage: Int, usage: Int) -> Bool {
     }
 }
 
-/// Swallows every event from the built-in input. No snapshot: closing the devices restores
-/// them, and if the agent dies the kernel closes them, so a crash cannot leave the keyboard locked.
+/// The Touch Bar's virtual keyboard, which macOS does not let the agent seize.
+func isTouchBar(product: String?) -> Bool {
+    (product ?? "").replacingOccurrences(of: " ", with: "").localizedCaseInsensitiveContains("TouchBar")
+}
+
+/// Silences the built-in keyboard and trackpad. Devices are seized where macOS allows it; closing them restores
+/// them, and if the agent dies the kernel closes them. macOS lets only root seize a keyboard, so the
+/// keyboard is locked by mapping its keys to nothing instead. That mapping outlives the agent, so the
+/// owner's own mapping is captured first and the daemon stores it, as for the display and the mic.
 final class InputProtection: ProtectionDriver {
     let seizer: InputSeizing
-    init(seizer: InputSeizing = HIDSeizer()) { self.seizer = seizer }
+    let keyboard: KeyboardMapping
+    private var original: [KeyMapping]?
 
-    func capture() -> Snapshot? { nil }
-
-    func engage() throws {
-        guard seizer.permitted() else { throw InputError.permissionMissing }
-        let r = try seizer.seize()
-        // On Apple silicon the multitouch driver holds the trackpad, so the lock may cover only the keyboard.
-        if !r.refused.isEmpty {
-            guard r.held > 0 else { throw InputError.notAllowedByMacOS }
-            let open = r.notLocked
-            if !open.isEmpty { throw NothingToEngage("\(open.sorted().joined(separator: " and ")) held by macOS, not locked") }
-        }
-        if r.held == 0 { throw NothingToEngage.noBuiltInDevice }
+    init(seizer: InputSeizing = HIDSeizer(), keyboard: KeyboardMapping = SystemKeyboardMapping()) {
+        self.seizer = seizer
+        self.keyboard = keyboard
     }
 
-    func restore(_ s: Snapshot?) { seizer.release() }
+    /// Never nil on a Mac with a built-in keyboard, even without a mapping: only a stored snapshot makes a
+    /// later agent, or `golem uninstall`, unlock a keyboard this agent left locked.
+    func capture() -> Snapshot? {
+        if original == nil, let now = keyboard.read() {
+            original = KeyboardLock.isLock(now) ? [] : now
+        }
+        return original.map { .input(keys: $0) }
+    }
+
+    func engage() throws {
+        do {
+            guard seizer.permitted() else { throw InputError.permissionMissing }
+            let r = try seizer.seize()
+            let keyboardLocked = r.heldKinds.contains("keyboard") || lockKeyboard()
+            if r.held == 0, !keyboardLocked {
+                throw r.refused.isEmpty ? NothingToEngage.noBuiltInDevice : InputError.notAllowedByMacOS
+            }
+            var open = r.notLocked
+            if keyboardLocked { open.remove("keyboard") }
+            if !open.isEmpty { throw NothingToEngage("\(open.sorted().joined(separator: " and ")) held by macOS, not locked") }
+        } catch let n as NothingToEngage {
+            throw n
+        } catch {
+            // Reported as not applied, so nothing may stay locked.
+            unlockKeyboard(original)
+            seizer.release()
+            throw error
+        }
+    }
+
+    func restore(_ s: Snapshot?) {
+        var keys = original
+        if case .input(let k)? = s { keys = k }
+        // Empty after a failed `engage` in an agent that had not seen the stored mapping.
+        if let keys, !keys.isEmpty, keyboard.read() == [] { _ = keyboard.write(keys) }
+        unlockKeyboard(keys)
+        seizer.release()
+        if !restorePending { original = nil }
+    }
+
+    /// The keyboard did not take its old mapping back; the daemon then keeps the snapshot for a retry.
+    var restorePending: Bool { keyboard.read().map(KeyboardLock.isLock) ?? false }
+
+    private func lockKeyboard() -> Bool {
+        guard let now = keyboard.read() else { return false }
+        if KeyboardLock.isLock(now) { return true }
+        if original == nil { original = now }
+        keyboard.waitForKeysUp()
+        guard keyboard.write(KeyboardLock.mapping), let after = keyboard.read() else { return false }
+        return KeyboardLock.isLock(after)
+    }
+
+    /// Writes only while the mapping is the lock, so a mapping the owner set meanwhile is never overwritten.
+    private func unlockKeyboard(_ keys: [KeyMapping]?) {
+        guard restorePending else { return }
+        _ = keyboard.write(keys ?? [])
+    }
 }
 
 /// `IOHIDManager` enumeration with each built-in device opened with `kIOHIDOptionsTypeSeizeDevice`.
@@ -165,8 +220,7 @@ final class HIDSeizer: InputSeizing, @unchecked Sendable {
     }
 
     private func kind(_ d: IOHIDDevice) -> String {
-        let product = (IOHIDDeviceGetProperty(d, kIOHIDProductKey as CFString) as? String) ?? ""
-        if product.replacingOccurrences(of: " ", with: "").localizedCaseInsensitiveContains("TouchBar") { return "Touch Bar" }
+        if isTouchBar(product: IOHIDDeviceGetProperty(d, kIOHIDProductKey as CFString) as? String) { return "Touch Bar" }
         let page = (IOHIDDeviceGetProperty(d, kIOHIDPrimaryUsagePageKey as CFString) as? Int) ?? -1
         let usage = (IOHIDDeviceGetProperty(d, kIOHIDPrimaryUsageKey as CFString) as? Int) ?? -1
         let keys = page == kHIDPage_GenericDesktop && (usage == kHIDUsage_GD_Keyboard || usage == kHIDUsage_GD_Keypad)

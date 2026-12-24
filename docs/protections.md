@@ -29,7 +29,9 @@ Golem checks the screen every second. If anything turns the brightness back up o
 
 Input locks the built-in keyboard and trackpad, so a closed lid pressing on the keys does nothing. It needs the **Input Monitoring** permission for GolemAgent, which you grant once in [First run](./first-run.md).
 
-On Apple silicon MacBooks, macOS sometimes keeps hold of the trackpad or the whole keyboard and won't let Golem lock it. `golem status` says so (see below). Nothing gets stuck: if the agent stops, macOS releases the devices at once.
+macOS doesn't let Golem take over the built-in keyboard the way it does the trackpad, so Golem maps every key on it to nothing instead. If you had remapped keys yourself, they come back when the protection ends. If the agent stops while the keyboard is locked, launchd starts it again, and `golem protect input off` unlocks the keys. A restart of the Mac clears the lock too, until Golem applies it again.
+
+Sometimes macOS keeps hold of the trackpad or the Touch Bar and Golem can't lock it. `golem status` names the part that still works.
 
 ## Mic
 
@@ -50,4 +52,4 @@ The reasons you're most likely to see for `not applied`:
 
 - `no agent connected`: the agent isn't running, usually because the owner isn't logged in. See [Running unattended](./running-unattended.md).
 - `permission missing, run golem check`: Input Monitoring hasn't been granted.
-- `macOS does not allow locking the built-in keyboard and trackpad`: macOS refused every built-in input device, as it can on Apple silicon MacBooks.
+- `macOS does not allow locking the built-in keyboard and trackpad`: macOS refused every built-in input device.

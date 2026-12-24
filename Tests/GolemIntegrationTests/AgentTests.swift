@@ -438,6 +438,19 @@ private final class FakeSeizer: InputSeizing {
     func release() { held = 0 }
 }
 
+private final class FakeKeyboard: KeyboardMapping {
+    var keys: [KeyMapping]?
+    var writable = true
+    var waits = 0
+    init(_ keys: [KeyMapping]?) { self.keys = keys }
+    func read() -> [KeyMapping]? { keys }
+    func write(_ mapping: [KeyMapping]) -> Bool {
+        if writable { keys = mapping }
+        return writable
+    }
+    func waitForKeysUp() { waits += 1 }
+}
+
 @Suite("Input protection")
 struct InputProtectionTests {
     @Test func onlyBuiltInKeyboardsAndPointersMatch() {
@@ -454,7 +467,7 @@ struct InputProtectionTests {
 
     @Test func seizesAndReleases() throws {
         let s = FakeSeizer()
-        let i = InputProtection(seizer: s)
+        let i = InputProtection(seizer: s, keyboard: FakeKeyboard(nil))
         #expect(i.capture() == nil)
         try i.engage()
         #expect(s.held == 2)
@@ -467,7 +480,7 @@ struct InputProtectionTests {
         s.granted = false
         let log = EventLog()
         let link = FakeLink(log)
-        let r = Reconciler(drivers: [.input: InputProtection(seizer: s)])
+        let r = Reconciler(drivers: [.input: InputProtection(seizer: s, keyboard: FakeKeyboard(nil))])
         try r.apply(Desired(active: [.input], snapshots: [:]), link: link)
         #expect(link.lastStates == [.input: .notApplied(reason: "permission missing, run golem check")])
         #expect(s.held == 0)
@@ -476,7 +489,7 @@ struct InputProtectionTests {
     @Test func noBuiltInInputIsAppliedWithReason() {
         let s = FakeSeizer()
         s.devices = 0
-        #expect(throws: NothingToEngage.noBuiltInDevice) { try InputProtection(seizer: s).engage() }
+        #expect(throws: NothingToEngage.noBuiltInDevice) { try InputProtection(seizer: s, keyboard: FakeKeyboard(nil)).engage() }
     }
 
     /// A part with no device held is named in the reason; a refused device of a part that is
@@ -487,7 +500,7 @@ struct InputProtectionTests {
         s.refused = ["keyboard", "trackpad"]
         s.heldKinds = ["Touch Bar", "trackpad"]
         let link = FakeLink(EventLog())
-        let r = Reconciler(drivers: [.input: InputProtection(seizer: s)])
+        let r = Reconciler(drivers: [.input: InputProtection(seizer: s, keyboard: FakeKeyboard(nil))])
         try r.apply(Desired(active: [.input], snapshots: [:]), link: link)
         #expect(link.lastStates == [.input: .applied(reason: "keyboard held by macOS, not locked")])
     }
@@ -496,7 +509,7 @@ struct InputProtectionTests {
         let s = FakeSeizer()
         s.refused = ["trackpad"]
         s.heldKinds = ["keyboard", "trackpad"]
-        try InputProtection(seizer: s).engage()
+        try InputProtection(seizer: s, keyboard: FakeKeyboard(nil)).engage()
     }
 
     @Test func trackpadHeldByMacOSLocksKeyboardOnly() throws {
@@ -505,7 +518,7 @@ struct InputProtectionTests {
         s.refused = ["trackpad"]
         s.heldKinds = ["keyboard"]
         let link = FakeLink(EventLog())
-        let r = Reconciler(drivers: [.input: InputProtection(seizer: s)])
+        let r = Reconciler(drivers: [.input: InputProtection(seizer: s, keyboard: FakeKeyboard(nil))])
         try r.apply(Desired(active: [.input], snapshots: [:]), link: link)
         #expect(link.lastStates == [.input: .applied(reason: "trackpad held by macOS, not locked")])
         #expect(s.held == 1)
@@ -516,7 +529,122 @@ struct InputProtectionTests {
         let s = FakeSeizer()
         s.devices = 0
         s.refused = ["keyboard", "trackpad"]
-        #expect(throws: InputError.notAllowedByMacOS) { try InputProtection(seizer: s).engage() }
+        #expect(throws: InputError.notAllowedByMacOS) { try InputProtection(seizer: s, keyboard: FakeKeyboard(nil)).engage() }
+    }
+
+    private let capsToEsc = [KeyMapping(from: 0x7_0000_0039, to: 0x7_0000_0029)]
+
+    /// What macOS does on Apple silicon: the trackpad is held, the keyboard may not be seized.
+    private func appleSilicon() -> FakeSeizer {
+        let s = FakeSeizer()
+        s.devices = 1
+        s.refused = ["keyboard", "trackpad"]
+        s.heldKinds = ["trackpad"]
+        return s
+    }
+
+    @Test func keyboardThatCannotBeSeizedIsLockedAndRestored() throws {
+        let k = FakeKeyboard(capsToEsc)
+        let link = FakeLink(EventLog())
+        let r = Reconciler(drivers: [.input: InputProtection(seizer: appleSilicon(), keyboard: k)])
+        try r.apply(Desired(active: [.input], snapshots: [:]), link: link)
+        #expect(link.lastStates == [.input: .applied(reason: nil)])
+        #expect(link.sent.first == .snapshot(.input, .input(keys: capsToEsc)))
+        #expect(k.keys.map(KeyboardLock.isLock) == true)
+        #expect(k.waits == 1)
+
+        // Engaging again after wake keeps the owner's mapping as the original.
+        try r.reapply(link: link)
+        #expect(!link.sent.contains(.snapshot(.input, .input(keys: []))))
+        #expect(k.waits == 1)
+
+        try r.apply(Desired(active: [], snapshots: [.input: .input(keys: capsToEsc)]), link: link)
+        #expect(k.keys == capsToEsc)
+        #expect(link.sent.contains(.snapshot(.input, nil)))
+    }
+
+    /// The mapping survives a killed agent, so the next one must unlock from the stored snapshot.
+    @Test func newAgentUnlocksAKeyboardLeftLocked() throws {
+        for stored in [capsToEsc, []] {
+            let k = FakeKeyboard(KeyboardLock.mapping)
+            let r = Reconciler(drivers: [.input: InputProtection(seizer: appleSilicon(), keyboard: k)])
+            try r.apply(Desired(active: [], snapshots: [.input: .input(keys: stored)]), link: FakeLink(EventLog()))
+            #expect(k.keys == stored)
+        }
+    }
+
+    @Test func captureStoresASnapshotWithoutAMappingAndNeverTheLock() {
+        #expect(InputProtection(seizer: FakeSeizer(), keyboard: FakeKeyboard([])).capture() == .input(keys: []))
+        #expect(InputProtection(seizer: FakeSeizer(), keyboard: FakeKeyboard(KeyboardLock.mapping)).capture() == .input(keys: []))
+    }
+
+    @Test func refusedMappingKeepsTheKeyboardInTheReason() {
+        let k = FakeKeyboard([])
+        k.writable = false
+        #expect(throws: NothingToEngage("keyboard held by macOS, not locked")) {
+            try InputProtection(seizer: appleSilicon(), keyboard: k).engage()
+        }
+    }
+
+    @Test func keyboardIsLockedEvenWhenNothingCanBeSeized() {
+        let s = appleSilicon()
+        s.devices = 0
+        s.heldKinds = []
+        let k = FakeKeyboard([])
+        #expect(throws: NothingToEngage("trackpad held by macOS, not locked")) {
+            try InputProtection(seizer: s, keyboard: k).engage()
+        }
+        #expect(k.keys.map(KeyboardLock.isLock) == true)
+    }
+
+    /// Not applied means nothing is left locked, e.g. when the permission is revoked while engaged.
+    @Test func failedEngageUnlocksTheKeyboard() throws {
+        let s = appleSilicon()
+        let k = FakeKeyboard(capsToEsc)
+        let i = InputProtection(seizer: s, keyboard: k)
+        try i.engage()
+        s.granted = false
+        #expect(throws: InputError.permissionMissing) { try i.engage() }
+        #expect(k.keys == capsToEsc)
+        #expect(s.held == 0)
+    }
+
+    /// A new agent without the permission unlocks the keyboard before it has seen the stored mapping;
+    /// ending the protection must still bring that mapping back.
+    @Test func storedMappingSurvivesAnAgentWithoutPermission() throws {
+        let s = appleSilicon()
+        s.granted = false
+        let k = FakeKeyboard(KeyboardLock.mapping)
+        let stored: DeviceSnapshots = [.input: .input(keys: capsToEsc)]
+        let r = Reconciler(drivers: [.input: InputProtection(seizer: s, keyboard: k)])
+        try r.apply(Desired(active: [.input], snapshots: stored), link: FakeLink(EventLog()))
+        #expect(k.keys == [])
+        try r.apply(Desired(active: [], snapshots: stored), link: FakeLink(EventLog()))
+        #expect(k.keys == capsToEsc)
+    }
+
+    @Test func failedRestoreKeepsTheSnapshot() throws {
+        let k = FakeKeyboard([])
+        let link = FakeLink(EventLog())
+        let r = Reconciler(drivers: [.input: InputProtection(seizer: appleSilicon(), keyboard: k)])
+        try r.apply(Desired(active: [.input], snapshots: [:]), link: link)
+        k.writable = false
+        let off = Desired(active: [], snapshots: [.input: .input(keys: [])])
+        try r.apply(off, link: link)
+        #expect(!link.sent.contains(.snapshot(.input, nil)))
+        k.writable = true
+        try r.apply(off, link: link)
+        #expect(k.keys == [])
+        #expect(link.sent.contains(.snapshot(.input, nil)))
+    }
+
+    @Test func mappingSetByTheOwnerWhileLockedIsKept() throws {
+        let k = FakeKeyboard([])
+        let i = InputProtection(seizer: appleSilicon(), keyboard: k)
+        try i.engage()
+        k.keys = capsToEsc
+        i.restore(.input(keys: []))
+        #expect(k.keys == capsToEsc)
     }
 }
 
