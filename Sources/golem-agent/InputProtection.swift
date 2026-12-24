@@ -60,6 +60,12 @@ func isBuiltInInput(builtIn: Bool?, usagePage: Int, usage: Int) -> Bool {
     }
 }
 
+/// The Touch Bar's touch sensor: a touchscreen whose Apple multitouch driver says it is built in. The HID device
+/// itself has neither a `Built-In` property nor a product name. An external touchscreen has no such driver.
+func isTouchBarSensor(multitouchBuiltIn: Bool?, usagePage: Int, usage: Int) -> Bool {
+    multitouchBuiltIn == true && usagePage == kHIDPage_Digitizer && usage == kHIDUsage_Dig_TouchScreen
+}
+
 /// The Touch Bar's virtual keyboard, which macOS does not let the agent seize.
 func isTouchBar(product: String?) -> Bool {
     (product ?? "").replacingOccurrences(of: " ", with: "").localizedCaseInsensitiveContains("TouchBar")
@@ -69,6 +75,7 @@ func isTouchBar(product: String?) -> Bool {
 /// them, and if the agent dies the kernel closes them. macOS lets only root seize a keyboard, so the
 /// keyboard is locked by mapping its keys to nothing instead. That mapping outlives the agent, so the
 /// owner's own mapping is captured first and the daemon stores it, as for the display and the mic.
+/// The Touch Bar is silenced through its touch sensor, which feeds its virtual keyboard and all its buttons.
 final class InputProtection: ProtectionDriver {
     let seizer: InputSeizing
     let keyboard: KeyboardMapping
@@ -152,7 +159,7 @@ final class HIDSeizer: InputSeizing, @unchecked Sendable {
         manager = IOHIDManagerCreate(kCFAllocatorDefault, IOOptionBits(kIOHIDOptionsTypeNone))
         let pairs = [(kHIDPage_GenericDesktop, kHIDUsage_GD_Keyboard), (kHIDPage_GenericDesktop, kHIDUsage_GD_Keypad),
                      (kHIDPage_GenericDesktop, kHIDUsage_GD_Mouse), (kHIDPage_GenericDesktop, kHIDUsage_GD_Pointer),
-                     (kHIDPage_Digitizer, kHIDUsage_Dig_TouchPad)]
+                     (kHIDPage_Digitizer, kHIDUsage_Dig_TouchPad), (kHIDPage_Digitizer, kHIDUsage_Dig_TouchScreen)]
         let matching = pairs.map { [kIOHIDDeviceUsagePageKey: $0.0, kIOHIDDeviceUsageKey: $0.1] as [String: Int] }
         IOHIDManagerSetDeviceMatchingMultiple(manager, matching as CFArray)
         let ctx = Unmanaged.passUnretained(self).toOpaque()
@@ -190,9 +197,10 @@ final class HIDSeizer: InputSeizing, @unchecked Sendable {
             engaged = true
             var refused: Set<String> = []
             let all = (IOHIDManagerCopyDevices(manager) as? Set<IOHIDDevice>) ?? []
-            for d in all where Self.isBuiltIn(d) && !seized.contains(d) {
+            for d in all where Self.shouldSeize(d) && !seized.contains(d) {
                 let r = IOHIDDeviceOpen(d, seizeOption)
-                if r == kIOReturnExclusiveAccess || r == kIOReturnNotPrivileged {
+                // The Touch Bar is an extra: no failure on its sensor may undo the rest of the lock.
+                if r == kIOReturnExclusiveAccess || r == kIOReturnNotPrivileged || (r != kIOReturnSuccess && Self.isTouchBarSensor(d)) {
                     refused.insert(kind(d))
                     continue
                 }
@@ -220,7 +228,7 @@ final class HIDSeizer: InputSeizing, @unchecked Sendable {
     }
 
     private func kind(_ d: IOHIDDevice) -> String {
-        if isTouchBar(product: IOHIDDeviceGetProperty(d, kIOHIDProductKey as CFString) as? String) { return "Touch Bar" }
+        if Self.isTouchBarSensor(d) || isTouchBar(product: IOHIDDeviceGetProperty(d, kIOHIDProductKey as CFString) as? String) { return "Touch Bar" }
         let page = (IOHIDDeviceGetProperty(d, kIOHIDPrimaryUsagePageKey as CFString) as? Int) ?? -1
         let usage = (IOHIDDeviceGetProperty(d, kIOHIDPrimaryUsageKey as CFString) as? Int) ?? -1
         let keys = page == kHIDPage_GenericDesktop && (usage == kHIDUsage_GD_Keyboard || usage == kHIDUsage_GD_Keypad)
@@ -233,6 +241,17 @@ final class HIDSeizer: InputSeizing, @unchecked Sendable {
         let page = (IOHIDDeviceGetProperty(d, kIOHIDPrimaryUsagePageKey as CFString) as? Int) ?? -1
         let usage = (IOHIDDeviceGetProperty(d, kIOHIDPrimaryUsageKey as CFString) as? Int) ?? -1
         return "0x\(String(id, radix: 16)) usage \(page)/\(usage)"
+    }
+
+    private static func shouldSeize(_ d: IOHIDDevice) -> Bool { isBuiltIn(d) || isTouchBarSensor(d) }
+
+    /// Reads `MT Built-In` from the multitouch driver, which sits below the HID device in the registry.
+    static func isTouchBarSensor(_ d: IOHIDDevice) -> Bool {
+        let page = (IOHIDDeviceGetProperty(d, kIOHIDPrimaryUsagePageKey as CFString) as? Int) ?? -1
+        let usage = (IOHIDDeviceGetProperty(d, kIOHIDPrimaryUsageKey as CFString) as? Int) ?? -1
+        let builtIn = IORegistryEntrySearchCFProperty(IOHIDDeviceGetService(d), kIOServicePlane, "MT Built-In" as CFString,
+                                                      kCFAllocatorDefault, IOOptionBits(kIORegistryIterateRecursively)) as? Bool
+        return golem_agent.isTouchBarSensor(multitouchBuiltIn: builtIn, usagePage: page, usage: usage)
     }
 
     /// `isBuiltInInput` over the device's primary usage and every usage pair; `HardwareReader` uses it too.
@@ -248,7 +267,7 @@ final class HIDSeizer: InputSeizing, @unchecked Sendable {
 
     // Callbacks run on `queue`.
     private func arrived(_ d: IOHIDDevice) {
-        guard engaged, Self.isBuiltIn(d), !seized.contains(d) else { return }
+        guard engaged, Self.shouldSeize(d), !seized.contains(d) else { return }
         if IOHIDDeviceOpen(d, seizeOption) == kIOReturnSuccess { seized.insert(d) }
     }
 

@@ -465,6 +465,24 @@ struct InputProtectionTests {
         #expect(!isBuiltInInput(builtIn: true, usagePage: kHIDPage_Sensor, usage: 0))
     }
 
+    @Test func onlyABuiltInTouchscreenIsTheTouchBar() {
+        let page = kHIDPage_Digitizer
+        #expect(isTouchBarSensor(multitouchBuiltIn: true, usagePage: page, usage: kHIDUsage_Dig_TouchScreen))
+        // An external touchscreen has no Apple multitouch driver, or one that is not built in.
+        #expect(!isTouchBarSensor(multitouchBuiltIn: nil, usagePage: page, usage: kHIDUsage_Dig_TouchScreen))
+        #expect(!isTouchBarSensor(multitouchBuiltIn: false, usagePage: page, usage: kHIDUsage_Dig_TouchScreen))
+        #expect(!isTouchBarSensor(multitouchBuiltIn: true, usagePage: page, usage: kHIDUsage_Dig_TouchPad))
+    }
+
+    /// The Touch Bar's virtual keyboard is refused, but its sensor is held.
+    @Test func heldTouchBarSensorLeavesNoReason() throws {
+        let s = appleSilicon()
+        s.devices = 2
+        s.refused = ["keyboard", "Touch Bar"]
+        s.heldKinds = ["trackpad", "Touch Bar"]
+        try InputProtection(seizer: s, keyboard: FakeKeyboard([])).engage()
+    }
+
     @Test func seizesAndReleases() throws {
         let s = FakeSeizer()
         let i = InputProtection(seizer: s, keyboard: FakeKeyboard(nil))

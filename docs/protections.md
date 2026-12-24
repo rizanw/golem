@@ -9,7 +9,7 @@ A Mac in a drawer still has a screen that glows, keys that a closed lid presses 
 | Protection | What it does |
 |---|---|
 | `display` | Turns the built-in screen's brightness to 0. |
-| `input` | Locks the built-in keyboard and trackpad. |
+| `input` | Locks the built-in keyboard, trackpad and Touch Bar. |
 | `mic` | Mutes the built-in microphone. |
 
 All three start enabled. Each one acts only while headless mode is on; when headless mode ends, every device goes back to how Golem found it. External displays, keyboards, mice and microphones are never touched.
@@ -27,7 +27,7 @@ Golem checks the screen every second. If anything turns the brightness back up o
 
 ## Input
 
-Input locks the built-in keyboard and trackpad, so a closed lid pressing on the keys does nothing. It needs the **Input Monitoring** permission for GolemAgent, which you grant once in [First run](./first-run.md).
+Input locks the built-in keyboard, trackpad and Touch Bar, so a closed lid pressing on the keys does nothing. It needs the **Input Monitoring** permission for GolemAgent, which you grant once in [First run](./first-run.md).
 
 macOS doesn't let Golem take over the built-in keyboard the way it does the trackpad, so Golem maps every key on it to nothing instead. If you had remapped keys yourself, they come back when the protection ends. If the agent stops while the keyboard is locked, launchd starts it again, and `golem protect input off` unlocks the keys. A restart of the Mac clears the lock too, until Golem applies it again.
 
