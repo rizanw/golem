@@ -77,6 +77,9 @@ public struct RemoteAccessStatus: Equatable, Sendable {
     }
 }
 
+/// The port the web console listens on, and the one `tailscale serve` forwards to.
+public let webConsolePort: UInt16 = 8420
+
 public enum RemoteReason {
     public static let serveUnreadable = "could not read Tailscale serve status"
     public static let serveForeign = "port 443 on this Mac's tailnet name already serves something else"

@@ -5,7 +5,7 @@ import GolemSystem
 
 /// `sudo golem uninstall [--yes] [--purge]`. Turns headless mode off through the daemon, so changed system
 /// settings and device state are restored exactly as `golem off` would restore them, starting the daemon first
-/// if it is down. Then it unloads both launchd jobs, clears the pf anchor and deletes the programs, plists and
+/// if it is down. Then it unloads both launchd jobs, removes our `tailscale serve` handler, clears the pf anchor and deletes the programs, plists and
 /// link. The owner's settings and logs are kept unless `--purge` is given. It needs nothing from Homebrew,
 /// so it still works after `brew uninstall`.
 struct Uninstall: GolemCommand {
@@ -74,7 +74,10 @@ struct Uninstaller {
         }
         _ = ins.run(Installer.launchctl, ["bootout", "system/\(InstallPaths.daemonLabel)"])
 
-        // 4. Clear the pf anchor, now that the daemon is gone and cannot reload it. pf keeps anchor rules in
+        // 4. Take down the web console's Tailscale address, now that no daemon is left to publish it again.
+        closeServe(owner: owner)
+
+        // 5. Clear the pf anchor, now that the daemon is gone and cannot reload it. pf keeps anchor rules in
         // memory, so leaving them would keep tailnet SSH blocked until the next restart.
         let flush = ins.run(Self.pfctl, ["-a", pfAnchor, "-F", "rules"])
         if flush?.status != 0 {
@@ -82,7 +85,7 @@ struct Uninstaller {
                     + "Clear it with: sudo pfctl -a \(pfAnchor) -F rules")
         }
 
-        // 5. Delete the files.
+        // 6. Delete the files.
         var failures: [String] = []
         // Always the fixed socket directory: a GOLEM_SOCKET override must never point removal elsewhere.
         let socketDir = URL(fileURLWithPath: IPCClient.defaultPath).deletingLastPathComponent().path
@@ -107,6 +110,34 @@ struct Uninstaller {
             // `golem` itself is gone now, so the owner has to delete these by hand.
             env.out("To delete them: sudo rm -rf \"\(InstallPaths.directory)\" \(InstallPaths.logFile)")
         }
+    }
+
+    /// Removes the :443 handler only when it is ours; another app's is left alone. Never stops the uninstall:
+    /// a failure, or an unreadable serve config while remote access was on, only prints a warning.
+    private func closeServe(owner: UInt32?) {
+        guard let tailscale = ins.tailscale?(owner) else { return }
+        let facts = tailscale.facts()
+        guard facts.installed else { return }
+        switch facts.serve {
+        case .ours:
+            do { try tailscale.closeServe() } catch { warnServeLeft() }
+        case nil where remoteAccessWasOn():
+            warnServeLeft()
+        case nil, .absent, .foreign:
+            break
+        }
+    }
+
+    private func warnServeLeft() {
+        env.err("Warning: could not remove the web console's Tailscale address.\n"
+                + "If `tailscale serve status` shows a proxy to 127.0.0.1:\(webConsolePort), remove it with: "
+                + "sudo tailscale serve --https=443 off")
+    }
+
+    private func remoteAccessWasOn() -> Bool {
+        guard let data = try? Data(contentsOf: dir.appendingPathComponent("state.json")),
+              let s = try? State.decode(data) else { return false }
+        return s.remoteAccess
     }
 
     private func daemonReachable() -> Bool {

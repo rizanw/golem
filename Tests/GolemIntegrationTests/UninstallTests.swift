@@ -30,6 +30,7 @@ struct UninstallTests {
         var onAgentKickstart: () -> Void = {}
         /// Exit status the fake pfctl returns.
         var pfctlStatus: Int32 = 0
+        let tailscale = FakeTailscale()
 
         init(daemon: Bool = true, state: State? = nil, ledger: [LedgerEntry] = [], lid: LidState = .open) throws {
             root = FileManager.default.temporaryDirectory.appendingPathComponent("golem-uninstall-\(UUID().uuidString)")
@@ -93,6 +94,8 @@ struct UninstallTests {
                     return (0, "")
                 },
                 chownToRoot: false, pause: { _ in })
+            let tailscale = self.tailscale
+            env.install.tailscale = { _ in tailscale }
             let code = CLI.run(args, env: env)
             out = o
             err = e
@@ -247,6 +250,56 @@ struct UninstallTests {
 @Suite("Uninstall pf anchor", .serialized)
 struct UninstallPacketFilterTests {
     typealias Rig = UninstallTests.Rig
+
+    private func served(_ s: TailscaleFacts.Serve?) -> TailscaleFacts {
+        TailscaleFacts(installed: true, backend: .running, dnsName: "mac.example.ts.net", serve: s)
+    }
+
+    @Test func removesOurTailscaleAddress() throws {
+        let rig = try Rig()
+        rig.tailscale.state = served(.ours)
+        #expect(rig.run() == 0)
+        #expect(rig.tailscale.calls == [.facts, .closeServe])
+        #expect(rig.err.isEmpty)
+        rig.assertRemoved()
+    }
+
+    @Test(arguments: [TailscaleFacts.Serve.foreign, .absent])
+    func leavesAnyOtherServeConfigAlone(_ serve: TailscaleFacts.Serve) throws {
+        let rig = try Rig()
+        rig.tailscale.state = served(serve)
+        #expect(rig.run() == 0)
+        #expect(rig.tailscale.calls == [.facts])
+        #expect(rig.err.isEmpty)
+    }
+
+    @Test func failedServeRemovalWarnsAndStillRemoves() throws {
+        let rig = try Rig()
+        rig.tailscale.state = served(.ours)
+        rig.tailscale.failClose = TailscaleError.timedOut(command: "serve")
+        #expect(rig.run() == 0)
+        #expect(rig.err.contains { $0.contains("sudo tailscale serve --https=443 off") })
+        rig.assertRemoved()
+    }
+
+    @Test(arguments: [true, false])
+    func unreadableServeWarnsOnlyWhenRemoteAccessWasOn(_ on: Bool) throws {
+        var st = State.initial
+        st.remoteAccess = on
+        let rig = try Rig(state: st)
+        rig.tailscale.failFacts = "timed out"
+        #expect(rig.run() == 0)
+        #expect(rig.tailscale.calls == [.facts])
+        #expect(rig.err.contains { $0.contains("Tailscale address") } == on)
+        rig.assertRemoved()
+    }
+
+    @Test func refusedUninstallLeavesServeAlone() throws {
+        let rig = try Rig()
+        rig.tailscale.state = served(.ours)
+        #expect(rig.run(euid: 501) == 1)
+        #expect(rig.tailscale.calls.isEmpty)
+    }
 
     @Test func clearsTheAnchorAfterTheDaemonIsBootedOut() throws {
         let rig = try Rig()

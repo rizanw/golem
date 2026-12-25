@@ -41,6 +41,8 @@ struct InstallEnv {
     var signatures: any CodeSignatureReading = CodeSignature()
     /// The release certificate's fingerprint; a set signed with another certificate installs with a warning.
     var releaseSHA256: String = ReleaseCertificate.sha256
+    /// Tailscale for the given owner, used by uninstall. nil unless set, so no test reaches the real one by accident.
+    var tailscale: ((UInt32?) -> any TailscaleControlling)?
 
     static func live() -> InstallEnv {
         let exe = Bundle.main.executableURL ?? URL(fileURLWithPath: CommandLine.arguments[0])
@@ -51,7 +53,8 @@ struct InstallEnv {
             root: URL(fileURLWithPath: "/", isDirectory: true),
             run: InstallEnv.launch,
             chownToRoot: true,
-            pause: { Thread.sleep(forTimeInterval: $0) }
+            pause: { Thread.sleep(forTimeInterval: $0) },
+            tailscale: { Tailscale(ownerUID: $0, webPort: webConsolePort) }
         )
     }
 
