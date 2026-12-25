@@ -562,6 +562,102 @@ struct ListLogicAccountingPropertyTests {
     }
 }
 
+/// A port row as `/api/ports` sends it (only the fields the action rule reads).
+private struct ActionRow: Encodable { var port: Int; var `protocol`: String; var reach: String?; var web: Bool? = true }
+
+private func action(_ js: ListLogic, _ row: ActionRow, ownPort: Int = 8420) throws -> String {
+    try js.eval("portAction(\(ListLogic.json(row)), \(ownPort))")
+}
+
+@Suite("List logic: opening an app from its port")
+struct ListLogicOpenTests {
+    @Test func consolePortIsTheServersPort() throws {
+        #expect(try ListLogic().eval("CONSOLE_PORT", as: Int.self) == Int(WebServer.port))
+    }
+
+    @Test func anEmptyPagePortIsTheSchemesDefault() throws {
+        let js = try ListLogic()
+        #expect(try js.eval("pagePort(\"https:\", \"\")", as: Int.self) == 443)
+        #expect(try js.eval("pagePort(\"http:\", \"\")", as: Int.self) == 80)
+        #expect(try js.eval("pagePort(\"http:\", \"8420\")", as: Int.self) == 8420)
+        #expect(try js.eval("pagePort(\"https:\", \"8443\")", as: Int.self) == 8443)
+    }
+
+    @Test(arguments: ["network", "local"])
+    func theConsolesOwnPortOffersNothing(reach: String) throws {
+        let js = try ListLogic()
+        // Direct: the page came from 8420. Over Tailscale it came from 443, and 8420 is still the console.
+        #expect(try action(js, ActionRow(port: 8420, protocol: "tcp", reach: reach), ownPort: 8420) == "none")
+        #expect(try action(js, ActionRow(port: 8420, protocol: "tcp", reach: reach), ownPort: 443) == "none")
+        let row = try ListLogic.json(ActionRow(port: 443, protocol: "tcp", reach: reach))
+        #expect(try js.eval("portAction(\(row), pagePort(\"https:\", \"\"))", as: String.self) == "none")
+        #expect(try action(js, ActionRow(port: 443, protocol: "tcp", reach: reach)) != "none")
+    }
+
+    @Test(arguments: [22, 445, 548, 5900])
+    func aSystemPortOffersNothing(port: Int) throws {
+        let js = try ListLogic()
+        for reach in ["network", "local"] {
+            #expect(try action(js, ActionRow(port: port, protocol: "tcp", reach: reach)) == "none")
+        }
+        #expect(try action(js, ActionRow(port: port + 1, protocol: "tcp", reach: "network")) == "open")
+    }
+
+    /// Databases, APIs and ports not asked yet: `web` is false, null or, from an older daemon, missing.
+    @Test(arguments: ["network", "local"])
+    func aPortWithoutAWebAppOffersNothing(reach: String) throws {
+        let js = try ListLogic()
+        for web in [#""web":false,"#, #""web":null,"#, ""] {
+            let row = "{\(web)\"port\":55433,\"protocol\":\"tcp\",\"reach\":\"\(reach)\"}"
+            #expect(try js.eval("portAction(\(row), 8420)", as: String.self) == "none", "\(row)")
+        }
+        #expect(try action(js, ActionRow(port: 55433, protocol: "tcp", reach: reach)) != "none")
+    }
+
+    @Test func anIPv6HostKeepsItsBrackets() throws {
+        #expect(try ListLogic().eval("appAddress(\"[fd7a:115c::1]\", 8096)", as: String.self) == "http://[fd7a:115c::1]:8096/")
+    }
+}
+
+@Suite("Every row gets exactly the action its reach allows")
+struct ListLogicPortActionPropertyTests {
+    @Test(arguments: seeds)
+    func actionFollowsProtocolReachAndOwnPort(seed: UInt64) throws {
+        let js = try ListLogic()
+        var g = Seeded(state: seed)
+        for _ in 0..<iterations {
+            let own = [8420, 443, 80, Int.random(in: 1...65535, using: &g)].randomElement(using: &g)!
+            let row = ActionRow(port: [own, 8420, 443, 22, 5900, Int.random(in: 1...65535, using: &g)].randomElement(using: &g)!,
+                                protocol: ["tcp", "tcp", "udp"].randomElement(using: &g)!,
+                                reach: ["network", "local", "unknown", nil].randomElement(using: &g)!,
+                                web: [true, true, true, false, nil].randomElement(using: &g)!)
+            let isApp = row.web == true && row.protocol == "tcp" && row.port != 8420 && row.port != own
+                && ![22, 445, 548, 5900].contains(row.port)
+            let expected = isApp && row.reach == "network" ? "open" : isApp && row.reach == "local" ? "hint" : "none"
+            #expect(try action(js, row, ownPort: own) == expected, "\(row), page port \(own)")
+        }
+    }
+}
+
+@Suite("The app address keeps the console's host")
+struct ListLogicAppAddressPropertyTests {
+    @Test(arguments: seeds)
+    func addressIsPlainHTTPWithThatHostAndPort(seed: UInt64) throws {
+        let js = try ListLogic()
+        var g = Seeded(state: seed)
+        for _ in 0..<iterations {
+            let host: String
+            switch Int.random(in: 0...2, using: &g) {
+            case 0: host = ["mac.local", "localhost", "golem.tail1234.ts.net", "server-\(Int.random(in: 1...999, using: &g))"].randomElement(using: &g)!
+            case 1: host = (0..<4).map { _ in String(Int.random(in: 0...255, using: &g)) }.joined(separator: ".")
+            default: host = "[" + (0..<8).map { _ in String(Int.random(in: 0...0xffff, using: &g), radix: 16) }.joined(separator: ":") + "]"
+            }
+            let port = Int.random(in: 1...65535, using: &g)
+            #expect(try js.eval("appAddress(\(ListLogic.json(host)), \(port))", as: String.self) == "http://\(host):\(port)/")
+        }
+    }
+}
+
 @Suite("List logic: running time and ports in words")
 struct ListLogicTextTests {
     static let durations: [(Int, String)] = [

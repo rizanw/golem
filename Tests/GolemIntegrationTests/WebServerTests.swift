@@ -293,6 +293,15 @@ struct WebServerTests {
         #expect(try RawHTTP.request(rig.port, "GET", "/").headers["content-security-policy"] == "frame-ancestors 'none'")
     }
 
+    /// An opened app gets no handle on the console.
+    @Test func openLinksAreIsolated() throws {
+        let rig = try WebRig()
+        let html = String(decoding: try RawHTTP.request(rig.port, "GET", "/").body, as: UTF8.self)
+        #expect(html.contains(#"open.target = "_blank";"#))
+        #expect(html.contains(#"open.rel = "noopener noreferrer";"#))
+        #expect(!html.contains("window.open("))
+    }
+
     /// A phone saving the console to its home screen gets the Golem icon, without signing in.
     @Test func touchIconIsPublicAndLinkedFromThePage() throws {
         let rig = try WebRig()
@@ -331,8 +340,9 @@ struct WebServerTests {
         #expect(html.contains("Last updated <span id=\"stale-age\">"))
         #expect(html.contains("setInterval(tickStale, 1000)"))
         #expect(html.contains("el.disabled = !report || stale || busy"))
-        // Self-contained: nothing fetched from another origin.
-        #expect(!html.contains("http://") && !html.contains("https://"))
+        // Self-contained: nothing fetched from another origin. The one address is built for the Open link.
+        #expect(html.components(separatedBy: "http://").count == 2 && !html.contains("https://"))
+        #expect(html.contains(#"return "http://" + hostname + ":" + port + "/";"#))
     }
 
     /// Only the open view's list is polled: 1.5 s abort, 0.5 s gap, paused while hidden; sign-out empties it.
