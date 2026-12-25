@@ -66,7 +66,7 @@ struct CheckTests {
            3 things to fix
 
           ▲ Daemon running
-              Run `sudo golem install` to load the daemon (xyz.rzndwb.golem.daemon).
+              Run `sudo /opt/homebrew/bin/golem install` to load the daemon (xyz.rzndwb.golem.daemon).
               Needs: Remote Login (SSH) only
           ▲ Agent running
               Log in as the owner so launchd starts the agent (xyz.rzndwb.golem.agent).
