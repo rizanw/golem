@@ -253,9 +253,10 @@ public enum IPCError: Error, Codable, Equatable, Sendable {
     }
 }
 
-/// Wire and `state.json` shape: `{"kind":"display","brightness":0.7}` or `{"kind":"mic","muted":false,"volume":0.5}`.
+/// Wire and `state.json` shape: `{"kind":"display","brightness":0.7}`, `{"kind":"mic","muted":false,"volume":0.5}`
+/// or `{"kind":"input","keys":[{"from":30064771129,"to":30064771113}]}`.
 extension Snapshot {
-    enum CodingKeys: String, CodingKey { case kind, brightness, muted, volume }
+    enum CodingKeys: String, CodingKey { case kind, brightness, muted, volume, keys }
 
     public func encode(to encoder: Encoder) throws {
         var c = encoder.container(keyedBy: CodingKeys.self)
@@ -267,6 +268,9 @@ extension Snapshot {
             try c.encode("mic", forKey: .kind)
             try c.encode(muted, forKey: .muted)
             try c.encode(volume, forKey: .volume)
+        case .input(let keys):
+            try c.encode("input", forKey: .kind)
+            try c.encode(keys, forKey: .keys)
         }
     }
 
@@ -276,6 +280,7 @@ extension Snapshot {
         switch kind {
         case "display": self = .display(brightness: try c.decode(Float.self, forKey: .brightness))
         case "mic": self = .mic(muted: try c.decode(Bool.self, forKey: .muted), volume: try c.decode(Float.self, forKey: .volume))
+        case "input": self = .input(keys: try c.decode([KeyMapping].self, forKey: .keys))
         default:
             throw DecodingError.dataCorruptedError(forKey: .kind, in: c, debugDescription: "unknown snapshot kind \(kind)")
         }

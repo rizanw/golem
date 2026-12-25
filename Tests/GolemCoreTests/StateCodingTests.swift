@@ -8,6 +8,11 @@ func randomFullState(_ g: inout SeededRandom) -> State {
     if Bool.random(using: &g) {
         snaps[.mic] = .mic(muted: Bool.random(using: &g), volume: Float.random(in: 0...1, using: &g))
     }
+    if Bool.random(using: &g) {
+        snaps[.input] = .input(keys: (0..<Int.random(in: 0...3, using: &g)).map { _ in
+            KeyMapping(from: UInt64.random(in: 0...0xFF_FFFF_FFFF, using: &g), to: UInt64.random(in: 0...0xFF_FFFF_FFFF, using: &g))
+        })
+    }
     let record: GuardRecord? = Bool.random(using: &g)
         ? GuardRecord(at: Date(timeIntervalSince1970: Double.random(in: 0...2_000_000_000, using: &g)),
                       batteryPercent: Int.random(in: 0...100, using: &g))

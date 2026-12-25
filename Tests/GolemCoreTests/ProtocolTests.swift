@@ -113,6 +113,7 @@ struct ProtocolTests {
         (.readiness, #"{"type":"readiness"}"#),
         (.subscribe, #"{"type":"subscribe"}"#),
         (.agentHello(AgentInfo(uid: 501, inputMonitoringGranted: true)), #"{"agent":{"input_monitoring_granted":true,"uid":501},"type":"agent_hello"}"#),
+        (.snapshot(.input, .input(keys: [KeyMapping(from: 2, to: 1)])), #"{"protection":"input","snapshot":{"keys":[{"from":2,"to":1}],"kind":"input"},"type":"snapshot"}"#),
         (.snapshot(.mic, .mic(muted: false, volume: 0.5)), #"{"protection":"mic","snapshot":{"kind":"mic","muted":false,"volume":0.5},"type":"snapshot"}"#),
         (.snapshot(.display, nil), #"{"protection":"display","snapshot":null,"type":"snapshot"}"#),
         (.agentState([.display: .applied(reason: nil), .input: .notApplied(reason: "Input Monitoring not granted")]), #"{"states":{"display":{"applied":true,"reason":null},"input":{"applied":false,"reason":"Input Monitoring not granted"}},"type":"agent_state"}"#),
