@@ -22,11 +22,13 @@ Golem writes down each setting's value before it changes it. The full list of wh
 
 ## What turning it off restores
 
-`golem off` releases the power assertion and puts each setting back the way it found it. There is one exception: if you changed a setting by hand while headless mode was on, Golem leaves your value alone and tells you:
+`golem off` releases the power assertion and puts each setting back the way it found it. If a setting no longer has the value Golem gave it, you must have changed it by hand, so Golem leaves it alone and tells you:
 
 ```
 Left unchanged (changed by hand): <setting>
 ```
+
+Only a change still in place when you turn headless mode off is kept. Until then, Golem sets `disablesleep` again within 30 seconds, and automatic restart again when you change a protection or the threshold, or when the daemon restarts.
 
 ## Turning it off with the lid closed
 

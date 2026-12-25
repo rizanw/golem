@@ -20,7 +20,7 @@ The guard acts only while [headless mode](./headless-mode.md) is on and the Mac 
 2. It schedules a wake in 30 minutes. If the Mac is still on battery and still low, it goes back to sleep. Most of the time is spent asleep, so the battery lasts as long as possible during an outage.
 3. As soon as the charger is plugged in, the episode ends: the Mac wakes fully, the scheduled wake is cancelled and headless mode carries on.
 
-Only the charger ends an episode. A battery that climbs back above the threshold on its own doesn't.
+Only plugging in the charger or turning headless mode off ends an episode.
 
 ## Checking on it
 

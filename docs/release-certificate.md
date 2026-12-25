@@ -4,7 +4,9 @@ group: Security & Privacy
 order: 51
 ---
 
-Every Golem release is signed with one certificate, the Golem release certificate. `golem install` checks that every program carries it before copying anything, and macOS ties the Input Monitoring permission to it. That's why the permission survives every [upgrade](./upgrade.md).
+Every Golem release is signed with one certificate, the Golem release certificate. macOS ties the Input Monitoring permission to it, which is why the permission survives every [upgrade](./upgrade.md).
+
+`golem install` checks the signatures before it copies anything. It refuses programs that are unsigned, tampered with or signed with different certificates. If they share a valid certificate that isn't the release one, as in a build of your own, it warns you and installs them.
 
 ## Check the certificate on your Mac
 

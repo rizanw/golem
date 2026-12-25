@@ -11,7 +11,7 @@ sudo golem uninstall
 brew uninstall golem
 ```
 
-`golem uninstall` turns headless mode off and waits for the protections to hand the built-in devices back. Then it stops both services, clears its firewall anchor and deletes the programs, the launchd files and the `/usr/local/bin/golem` link, as listed in [What Golem changes on your Mac](./what-golem-changes.md). Every setting Golem changed goes back to what it was, unless you changed it yourself in the meantime.
+`golem uninstall` turns headless mode off and waits for the protections to hand the built-in devices back. Then it stops both services, takes down the console's Tailscale address, clears its firewall rules and deletes the programs, the launchd files and the `/usr/local/bin/golem` link. The power settings go back to what they were, unless you changed one yourself in the meantime.
 
 Your settings and logs stay behind, and the uninstaller prints where they are, so a later install picks up where you left off. To delete them as well, add `--purge`:
 
@@ -19,9 +19,15 @@ Your settings and logs stay behind, and the uninstaller prints where they are, s
 sudo golem uninstall --purge
 ```
 
-In a script, add `--yes` to skip the confirmation.
+With the lid closed, the uninstaller asks first, because the Mac will go to sleep. In a script, add `--yes` to skip the question.
 
-`brew uninstall golem` then removes the downloaded release from Homebrew's folder.
+## What stays behind
+
+A few things outside Golem's own files aren't undone:
+
+- **The packet filter (pf)** stays enabled, without Golem's rules.
+- **The `golemd` entry** stays in the application firewall's list. You can delete it in System Settings > Network > Firewall.
+- **The Input Monitoring permission** for GolemAgent. Clear it with `sudo tccutil reset ListenEvent xyz.rzndwb.golem.agent`.
 
 ## If you ran `brew uninstall` first
 

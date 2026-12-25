@@ -16,7 +16,7 @@ Tools like `caffeinate` or menu bar keep-awake apps are made for a Mac that some
 
 - **It runs in the background.** Golem is a system service with a command-line tool and a web console. There is no menu bar icon to click and no app window to keep open.
 - **It owns the whole job of being a server:** staying awake, recovering after a restart, remote access, uptime pings and a status page.
-- **It undoes everything it changes.** Every system setting Golem changes is recorded, and turning it off restores exactly what was there before, unless you changed that setting yourself in the meantime.
+- **It cleans up after itself.** Golem records each power setting before changing it. Turning headless mode off puts the old values back, unless you changed one yourself in the meantime.
 
 ## Works with any Mac
 
@@ -26,7 +26,7 @@ Golem looks at the hardware it runs on and offers only what makes sense there.
 | | Mac mini, Mac Studio, Mac Pro¹ | iMac¹ | MacBook |
 |---|:-:|:-:|:-:|
 | Stay awake around the clock | ✓ | ✓ | ✓ |
-| Restart by itself after a power cut | ✓ | ✓ | ✓ |
+| Restart by itself after a power cut | ✓ | ✓ | ✓² |
 | Remote access, web console, heartbeat | ✓ | ✓ | ✓ |
 | Built-in screen turned off | | ✓ | ✓ |
 | Built-in microphone muted | | ✓ | ✓ |
@@ -35,6 +35,8 @@ Golem looks at the hardware it runs on and offers only what makes sense there.
 | Battery guard | | | ✓ |
 
 ¹ Expected to work, but not tested yet. If you run Golem on one, please share how it went in [Discussions](https://github.com/rizanw/golem/discussions).
+
+² Depends on the MacBook and its settings. After the battery runs flat, some start when the charger is back; others need you to press the power button.
 <!-- /golem:support-table -->
 
 On a MacBook, Golem goes all the way: lid shut, screen dark, keys dead, quietly working until you need it.
@@ -44,7 +46,7 @@ On a MacBook, Golem goes all the way: lid shut, screen dark, keys dead, quietly 
 
 ## Features
 
-- **Headless mode.** Keeps the Mac from sleeping (on a MacBook, even with the lid closed) and turns on automatic restart after a power failure where the Mac supports it. When you turn it off, Golem puts back only the settings it changed. Anything you changed by hand in the meantime stays the way you set it.
+- **Headless mode.** Keeps the Mac from sleeping (on a MacBook, even with the lid closed) and turns on automatic restart after a power failure where the Mac supports it.
 - **Protections.** While headless mode is on, Golem switches off the built-in devices your Mac has:
   - `display` turns off the built-in screen's backlight. External displays are left alone.
   - `input` locks the built-in keyboard and trackpad, so a closed lid pressing on the keys does nothing. External keyboards and mice keep working.
@@ -66,7 +68,7 @@ sudo /opt/homebrew/bin/golem install
 ```
 <!-- /golem:install -->
 
-The first command downloads a prebuilt, signed release; the second installs it and starts Golem. Read the [install guide](https://golem.rzndwb.xyz/install/) for what each step does. To upgrade, run `brew upgrade golem` and then the second command again. To remove Golem, run `sudo golem uninstall` before `brew uninstall golem` ([details](https://golem.rzndwb.xyz/uninstall/)).
+The first command downloads a prebuilt, signed release; the second installs it and starts Golem. Read the [install guide](https://golem.rzndwb.xyz/install/) first if you're connected over Tailscale: new SSH connections from your tailnet are blocked until you run `golem remote on`. To upgrade, run `brew upgrade golem` and then the second command again. To remove Golem, run `sudo golem uninstall` before `brew uninstall golem` ([details](https://golem.rzndwb.xyz/uninstall/)).
 
 ## Documentation
 

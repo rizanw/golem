@@ -10,7 +10,7 @@ Ready to set it up? Start with the [requirements](./requirements.md), then [inst
 
 ## What Golem does
 
-**It keeps the Mac awake.** [Headless mode](./headless-mode.md) stops the Mac from sleeping, even a MacBook with its lid closed. It also turns on automatic restart after a power cut. When you turn headless mode off, Golem puts back exactly the settings it changed.
+**It keeps the Mac awake.** [Headless mode](./headless-mode.md) stops the Mac from sleeping, even a MacBook with its lid closed. It also turns on automatic restart after a power cut. When you turn headless mode off, Golem puts those settings back.
 
 **It switches off the built-in hardware nobody uses.** [Protections](./protections.md) turn off the built-in screen, lock the built-in keyboard and trackpad, and mute the built-in microphone. External displays, keyboards and mice keep working.
 

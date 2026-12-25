@@ -15,7 +15,7 @@ That one command does two things:
 - **SSH:** it lets new SSH connections in from your tailnet. Golem doesn't turn on Remote Login for you; switch it on in System Settings > General > Sharing.
 - **Web console:** if you've set a password, it publishes the console over HTTPS at `https://<your-mac>.<tailnet>.ts.net/` with `tailscale serve`. If something else already serves port 443, Golem leaves it alone.
 
-`golem remote off` blocks **new** SSH connections from your tailnet. Sessions that are already open stay connected.
+`golem remote off` blocks **new** SSH connections from your tailnet and takes down the console's HTTPS address. SSH sessions that are already open stay connected.
 
 > [!WARNING]
 > `golem remote off` asks for confirmation first, because you could lock yourself out.
