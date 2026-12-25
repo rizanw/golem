@@ -29,6 +29,8 @@ struct CLIEnv {
     var now: () -> Date = Date.init
     /// Whether stdin is a terminal the owner can answer a prompt on.
     var stdinIsTerminal: Bool = false
+    /// Whether text output may use colour.
+    var color: Bool = false
     /// Shows `prompt` without a newline and reads one answer line; nil at end of input.
     var ask: (String) -> String? = { _ in nil }
     /// Shows `prompt` and reads one line from the terminal with echo off; nil when it cannot.
@@ -46,6 +48,8 @@ struct CLIEnv {
             err: { FileHandle.standardError.write(Data(($0 + "\n").utf8)) },
             timeZone: .current,
             stdinIsTerminal: isatty(STDIN_FILENO) == 1,
+            color: TextStyle.wantsColor(isTerminal: isatty(STDOUT_FILENO) == 1,
+                                        environment: ProcessInfo.processInfo.environment),
             ask: { prompt in
                 // The prompt goes to stderr so it shows even when stdout is piped.
                 FileHandle.standardError.write(Data(prompt.utf8))

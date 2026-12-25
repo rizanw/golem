@@ -18,7 +18,7 @@ struct Check: GolemCommand {
             }
             env.out(String(decoding: data, as: UTF8.self))
         } else {
-            env.out(CheckText.render(items: items, warnings: warnings))
+            env.out(CheckText.render(items: items, warnings: warnings, style: TextStyle(color: env.color)))
         }
         let code = readinessExitCode(items)
         if code != 0 { throw .quiet(code) }
@@ -26,28 +26,33 @@ struct Check: GolemCommand {
 }
 
 enum CheckText {
-    static func render(items: [Item], warnings: [String]) -> String {
-        var lines: [String] = []
+    /// The header counts unmet items only, like the exit code; an item that is unknown or cannot be met
+    /// on this Mac leaves nothing to fix.
+    static func render(items: [Item], warnings: [String], style: TextStyle = .plain) -> String {
+        let unmet = items.filter { if case .unmet = $0.state { true } else { false } }.count
+        var lines = unmet == 0
+            ? ["🗿 Ready", "   Nothing to fix"]
+            : ["🗿 Not ready", "   " + style.warn("\(StatusText.count(unmet, "thing")) to fix")]
+        lines.append("")
         for item in items {
             switch item.state {
             case .met:
-                lines.append("[met]    \(item.name)")
+                lines.append("  \(style.good("✓")) \(item.name)")
             case .unmet(let action, let needs):
-                lines.append("[unmet]  \(item.name)")
-                lines.append("         \(action)")
-                lines.append("         Needs: \(describe(needs))")
+                lines.append("  " + style.warn("▲ \(item.name)"))
+                lines.append("      \(action)")
+                lines.append("      Needs: \(describe(needs))")
             case .cannotBeMet(let reason):
-                lines.append("[cannot] \(item.name)")
-                lines.append("         Cannot be met on this Mac: \(reason)")
+                lines.append("  " + style.faint("- \(item.name)"))
+                lines.append("      Cannot be met on this Mac: \(reason)")
             case .unknown(let reason):
-                lines.append("[unknown] \(item.name)")
-                lines.append("         Unknown: \(reason)")
+                lines.append("  " + style.faint("? \(item.name)"))
+                lines.append("      Unknown: \(reason)")
             }
         }
         if !warnings.isEmpty {
-            lines.append("")
-            lines.append("Warnings:")
-            lines += warnings.map { "  ! \($0)" }
+            lines += ["", "  Warnings"]
+            lines += warnings.map { "    \(style.warn("!")) \($0)" }
         }
         return lines.joined(separator: "\n")
     }

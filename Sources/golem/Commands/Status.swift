@@ -19,45 +19,123 @@ struct Status: GolemCommand {
             }
             env.out(String(decoding: data, as: UTF8.self))
         } else {
-            env.out(StatusText.render(report, timeZone: env.timeZone, now: env.now()))
+            env.out(StatusText.render(report, timeZone: env.timeZone, now: env.now(),
+                                      style: TextStyle(color: env.color)))
         }
     }
 }
 
-/// The human status report: one labelled line per field.
+/// The human status report: whether the Mac is held awake, then the details in groups.
 enum StatusText {
-    /// Leaves out the lines for hardware the Mac does not have: a protection whose device is
-    /// absent, and the four battery lines when there is no battery. Present or unknown hardware is always shown.
-    static func render(_ r: StatusReport, timeZone: TimeZone, now: Date = Date()) -> String {
-        let hw = r.hardware
-        let battery = hw.battery != .absent
-        var rows: [(String, String)] = [("Headless mode", r.headlessMode ? "on" : "off")]
-        for p in Protection.allCases where device(p, hw) != .absent {
-            rows.append(("\(label(p)) protection", protection(r.protections[p])))
-        }
-        rows.append(("Power source", r.powerSource == .mains ? "mains" : "battery"))
-        if battery {
-            rows.append(("Battery", r.batteryPercent.map { "\($0) %" } ?? "unavailable"))
-            rows.append(("Battery health", health(r)))
-        }
-        rows.append(("Processor load", r.cpuLoadPercent.map { String(format: "%.1f %%", $0) } ?? "unavailable"))
-        rows.append(("Memory", memory(r)))
-        rows.append(("Temperature", temperature(r)))
-        if battery {
-            rows.append(("Low battery threshold", "\(r.lowBatteryThreshold) %"))
-            rows.append(("Last guard sleep", guardSleep(r.lastGuardSleep, timeZone: timeZone)))
-        }
-        rows.append(("Remote access", remote(r.remoteAccess)))
-        rows.append(("Heartbeat", heartbeat(r.heartbeat, timeZone: timeZone, now: now)))
-        // The daemon answered, so it is up. A part whose version it could not learn is nil and prints as unknown.
-        rows.append(("Versions", versionList(r.versions, daemonUp: true, agentUp: true)))
+    /// Where every value starts. Fixed, so a hidden line never moves the others.
+    private static let valueColumn = 20
 
-        let width = rows.map(\.0.count).max()! + 1
-        var lines = rows.map { ($0.0 + ":").padding(toLength: width + 1, withPad: " ", startingAt: 0) + $0.1 }
-        if r.stateReset {
-            lines.append("Note: saved settings were unreadable and have been reset to defaults.")
+    /// Leaves out the lines for hardware the Mac does not have: a protection whose device is
+    /// absent, and the battery lines when there is no battery. Present or unknown hardware is always shown.
+    static func render(_ r: StatusReport, timeZone: TimeZone, now: Date = Date(), style: TextStyle = .plain) -> String {
+        let shown = Protection.allCases.filter { device($0, r.hardware) != .absent }
+        var blocks = [r.headlessMode ? ["🗿 Held awake"] : ["🗿 Sleeps normally", "   Headless mode is off"]]
+        blocks.append(machine(r, timeZone: timeZone))
+        if !shown.isEmpty {
+            blocks.append([row("Protections:", summary(r, shown, style))]
+                          + shown.map { protection($0, r.protections[$0], headless: r.headlessMode, style) })
         }
-        return lines.joined(separator: "\n")
+        blocks.append([row("Heartbeat:", heartbeat(r.heartbeat, timeZone: timeZone, now: now))])
+        blocks.append(remote(r.remoteAccess, style) + localNetwork(r, style))
+        if r.versionSkew { blocks.append(versions(r.versions, style)) }
+        if r.stateReset {
+            blocks.append(["  " + style.warn("▲ Saved settings were unreadable and have been reset to defaults.")])
+        }
+        return blocks.map { $0.joined(separator: "\n") }.joined(separator: "\n\n")
+    }
+
+    /// `label` padded so that `value` starts in the value column.
+    private static func row(_ label: String, _ value: String, indent: Int = 2) -> String {
+        String(repeating: " ", count: indent) + pad(label, valueColumn - indent) + value
+    }
+
+    private static func pad(_ s: String, _ width: Int) -> String {
+        s.padding(toLength: max(width, s.count), withPad: " ", startingAt: 0)
+    }
+
+    /// How the shown protections are doing as a whole.
+    private static func summary(_ r: StatusReport, _ shown: [Protection], _ style: TextStyle) -> String {
+        let enabled = shown.compactMap { r.protections[$0] }.filter(\.enabled)
+        if enabled.isEmpty { return "All off" }
+        guard r.headlessMode else { return "Not active" }
+        let missing = enabled.filter { !$0.applied }.count
+        if missing > 0 { return style.warn("\(missing) not applied") }
+        return enabled.count == shown.count ? "All applied" : "\(enabled.count) applied"
+    }
+
+    static func count(_ n: Int, _ noun: String) -> String { "\(n) \(noun)\(n == 1 ? "" : "s")" }
+
+    /// One protection. A reason is shown even when the protection is applied, e.g. "lid closed" or
+    /// "trackpad held by macOS", so a partial lock is not shown as a full one.
+    static func protection(_ p: Protection, _ s: StatusReport.ProtectionStatus?, headless: Bool, _ style: TextStyle) -> String {
+        let name = label(p).lowercased()
+        guard let s, s.enabled else { return style.faint(item("-", name, "off")) }
+        guard headless else { return style.faint(item("-", name, "waiting for headless mode")) }
+        guard s.applied else { return style.warn(item("▲", name, s.reason ?? "not applied")) }
+        return "    " + style.good("✓") + item("✓", name, s.reason).dropFirst(5)
+    }
+
+    /// `    ✓ name          note`, with the note in the value column.
+    private static func item(_ symbol: String, _ name: String, _ note: String?) -> String {
+        guard let note else { return "    \(symbol) \(name)" }
+        return row("\(symbol) \(name)", note, indent: 4)
+    }
+
+    private static func machine(_ r: StatusReport, timeZone: TimeZone) -> [String] {
+        var lines = [
+            row("Processor:", r.cpuLoadPercent.map { String(format: "%.1f %%", $0) } ?? "unavailable"),
+            row("Memory:", memory(r)),
+            row("Temperature:", temperature(r)),
+            row("Power:", r.powerSource == .mains ? "mains" : "battery"),
+        ]
+        guard r.hardware.battery != .absent else { return lines }
+        // The guard acts only while headless mode is on and the Mac runs on battery.
+        let guarding = r.headlessMode && r.powerSource == .battery
+        lines.append(row("Battery:", (r.batteryPercent.map { "\($0) %" } ?? "unavailable")
+                         + (guarding ? ", sleeps at \(r.lowBatteryThreshold) %" : "")))
+        lines.append(row("Battery health:", health(r)))
+        if let g = r.lastGuardSleep {
+            lines.append(row("Last guard sleep:", guardSleep(g, timeZone: timeZone)))
+        }
+        return lines
+    }
+
+    /// Remote access: off (with the failure, if any), on and reachable over SSH and the web console,
+    /// reachable over SSH only, or not reachable at all.
+    static func remote(_ s: RemoteAccessStatus, _ style: TextStyle) -> [String] {
+        let problem = { (reason: String) in "    " + style.warn("▲ \(reason)") }
+        guard s.on else { return [row("Remote access:", "off")] + (s.reason.map { [problem($0)] } ?? []) }
+        let reason = s.reason ?? "reason unknown"
+        guard s.sshReachable else { return [row("Remote access:", "on, not reachable"), problem(reason)] }
+        return [
+            row("Remote access:", "on"),
+            row("ssh:", s.sshHost ?? "unknown", indent: 4),
+            s.webReachable ? row("web:", s.webConsoleURL ?? "unknown", indent: 4) : style.warn(item("▲", "web", reason)),
+        ]
+    }
+
+    /// The addresses on the local network, which work without remote access. The report does not say whether
+    /// Remote Login is on, and knows about a missing console password only while remote access is on.
+    private static func localNetwork(_ r: StatusReport, _ style: TextStyle) -> [String] {
+        guard let host = r.localHost else { return [] }
+        var lines = ["  Local network", row("ssh:", host, indent: 4)]
+        if r.remoteAccess.reason == RemoteReason.noOwnerPassword {
+            lines.append(style.faint(item("-", "web", "off")))
+        } else if let url = r.localWebURL {
+            lines.append(row("web:", url, indent: 4))
+        }
+        return lines
+    }
+
+    private static func versions(_ v: Versions, _ style: TextStyle) -> [String] {
+        [row("Versions:", style.warn("do not match"))]
+            + [("cli:", v.cli), ("daemon:", v.daemon), ("agent:", v.agent), ("homebrew:", v.homebrew)]
+                .map { row($0.0, $0.1 ?? "unknown", indent: 4) }
     }
 
     /// The built-in device a protection acts on.
@@ -77,30 +155,11 @@ enum StatusText {
         }
     }
 
-    static func protection(_ s: StatusReport.ProtectionStatus?) -> String {
-        guard let s, s.enabled else { return "disabled" }
-        guard s.active else { return "enabled, inactive" }
-        // A reason is shown even when the protection is applied, e.g. "lid closed" or "trackpad held by macOS".
-        if s.applied { return "enabled, active" + (s.reason.map { " (\($0))" } ?? "") }
-        return "enabled, active, not applied" + (s.reason.map { " (\($0))" } ?? "")
-    }
-
-    /// The remote access line: off (with the failure, if any), on and reachable over SSH and the web console,
-    /// reachable over SSH only, or not reachable at all.
-    static func remote(_ s: RemoteAccessStatus) -> String {
-        let reason = s.reason ?? "unknown"
-        guard s.on else { return s.reason.map { "off — \($0)" } ?? "off" }
-        guard s.sshReachable else { return "on — not reachable: \(reason)" }
-        let ssh = "SSH \(s.sshHost ?? "unknown")"
-        guard s.webReachable else { return "on — \(ssh); web console not reachable: \(reason)" }
-        return "on — \(ssh), web console \(s.webConsoleURL ?? "unknown")"
-    }
-
     /// The heartbeat line: the masked host only, never the path, query or user info.
     static func heartbeat(_ h: HeartbeatStatus, timeZone: TimeZone, now: Date) -> String {
         guard h.on else { return "off" }
         let last = h.lastSuccessAt.map { "last success \(localTime($0, timeZone: timeZone, now: now))" } ?? "no success yet"
-        return "\(heartbeatState(h)) · \(last)"
+        return "\(heartbeatState(h)), \(last)"
     }
 
     /// "on (hc-ping.com)" or "off", as printed by `heartbeat set` and `heartbeat clear`. Only the host is shown.
@@ -137,12 +196,10 @@ enum StatusText {
     }
 
     static func temperature(_ r: StatusReport) -> String {
-        let t = r.temperatureC.map { String(format: "%.1f °C", $0) } ?? "unavailable"
-        return "\(t) (thermal state: \(r.thermalState))"
+        "\(r.temperatureC.map { String(format: "%.1f °C", $0) } ?? "unavailable") (\(r.thermalState))"
     }
 
-    static func guardSleep(_ g: StatusReport.GuardSleep?, timeZone: TimeZone) -> String {
-        guard let g else { return "never" }
+    static func guardSleep(_ g: StatusReport.GuardSleep, timeZone: TimeZone) -> String {
         let f = DateFormatter()
         f.locale = Locale(identifier: "en_US_POSIX")
         f.timeZone = timeZone

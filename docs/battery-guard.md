@@ -24,11 +24,11 @@ Only the charger ends an episode. A battery that climbs back above the threshold
 
 ## Checking on it
 
-`golem status` shows the guard's state on Macs with a battery:
+While headless mode is on and the Mac runs on battery, `golem status` shows the charge at which it goes to sleep. If the guard has put the Mac to sleep before, it also shows when:
 
 ```
-Power source: battery
-Battery: 18 %
-Low battery threshold: 20 %
+Power:            battery
+Battery:          18 %, sleeps at 20 %
+Battery health:   91 % (212 cycles)
 Last guard sleep: 2026-12-20 03:14 at 20 %
 ```

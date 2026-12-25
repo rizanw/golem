@@ -5,8 +5,18 @@ import GolemSystem
 @testable import golemd
 @testable import golem
 
-/// The Versions line from a `CLIRig` daemon with no agent and no Homebrew install.
-private let versionsLine = "cli \(GolemVersion.current), daemon 1.2.3, agent unknown, homebrew unknown"
+/// A report with nothing known and everything off; tests change the fields they are about.
+private func bareReport() -> StatusReport {
+    StatusReport(
+        headlessMode: false, protections: [:], powerSource: .mains, batteryPercent: nil,
+        batteryHealthPercent: nil, batteryCycles: nil, cpuLoadPercent: nil, memoryUsedBytes: nil,
+        memoryTotalBytes: nil, temperatureC: nil, thermalState: "nominal", lastGuardSleep: nil,
+        lowBatteryThreshold: 20, stateReset: false)
+}
+
+private func textLines(_ r: StatusReport) -> [String] {
+    StatusText.render(r, timeZone: .gmt).components(separatedBy: "\n")
+}
 
 /// A real IPCServer and Controller on a temporary socket, driven by the CLI in-process.
 private final class CLIRig {
@@ -98,26 +108,33 @@ struct CLITests {
     // MARK: status
 
     @Test func statusGoldenForDefaultState() throws {
-        let rig = try CLIRig()
+        // A fixed sample: without one the report reads this Mac's own thermal state.
+        let rig = try CLIRig(stats: SystemSample(thermalState: "nominal"))
         let r = rig.run("status")
         #expect(r.code == 0)
         #expect(r.err == "")
         #expect(r.out == """
-        Headless mode:         off
-        Display protection:    enabled, inactive
-        Input protection:      enabled, inactive
-        Microphone protection: enabled, inactive
-        Power source:          mains
-        Battery:               unavailable
-        Battery health:        unavailable
-        Processor load:        unavailable
-        Memory:                unavailable
-        Temperature:           unavailable (thermal state: nominal)
-        Low battery threshold: 20 %
-        Last guard sleep:      never
-        Remote access:         off
-        Heartbeat:             off
-        Versions:              \(versionsLine)
+        🗿 Sleeps normally
+           Headless mode is off
+
+          Processor:        unavailable
+          Memory:           unavailable
+          Temperature:      unavailable (nominal)
+          Power:            mains
+          Battery:          unavailable
+          Battery health:   unavailable
+
+          Protections:      Not active
+            - display       waiting for headless mode
+            - input         waiting for headless mode
+            - microphone    waiting for headless mode
+
+          Heartbeat:        off
+
+          Remote access:    off
+          Local network
+            ssh:            studio-mac.local
+            web:            http://studio-mac.local:8420/
         """)
     }
 
@@ -134,43 +151,83 @@ struct CLITests {
         let r = rig.run("status")
         #expect(r.code == 0)
         #expect(r.out == """
-        Headless mode:         on
-        Display protection:    enabled, active, not applied (no agent connected)
-        Input protection:      enabled, active, not applied (no agent connected)
-        Microphone protection: disabled
-        Power source:          battery
-        Battery:               64 %
-        Battery health:        91 % (212 cycles)
-        Processor load:        12.5 %
-        Memory:                8.0 GB of 16.0 GB
-        Temperature:           47.3 °C (thermal state: fair)
-        Low battery threshold: 15 %
-        Last guard sleep:      2025-12-15 12:00 at 15 %
-        Remote access:         off
-        Heartbeat:             off
-        Versions:              \(versionsLine)
+        🗿 Held awake
+
+          Processor:        12.5 %
+          Memory:           8.0 GB of 16.0 GB
+          Temperature:      47.3 °C (fair)
+          Power:            battery
+          Battery:          64 %, sleeps at 15 %
+          Battery health:   91 % (212 cycles)
+          Last guard sleep: 2025-12-15 12:00 at 15 %
+
+          Protections:      2 not applied
+            ▲ display       no agent connected
+            ▲ input         no agent connected
+            - microphone    off
+
+          Heartbeat:        off
+
+          Remote access:    off
+          Local network
+            ssh:            studio-mac.local
+            web:            http://studio-mac.local:8420/
         """)
     }
 
-    @Test func protectionLinesCoverAppliedAndStateResetNote() {
-        var report = StatusReport(
-            headlessMode: true,
-            protections: [
-                .display: .init(enabled: true, active: true, applied: true, reason: nil),
-                .input: .init(enabled: true, active: true, applied: false, reason: "permission missing, run golem check"),
-                .mic: .init(enabled: true, active: false, applied: false, reason: nil),
-            ],
-            powerSource: .mains, batteryPercent: nil, batteryHealthPercent: nil, batteryCycles: 3,
-            cpuLoadPercent: nil, memoryUsedBytes: nil, memoryTotalBytes: nil, temperatureC: nil,
-            thermalState: "nominal", lastGuardSleep: nil, lowBatteryThreshold: 20, stateReset: true)
-        let lines = StatusText.render(report, timeZone: .gmt).split(separator: "\n").map(String.init)
-        #expect(lines[1] == "Display protection:    enabled, active")
-        #expect(lines[2] == "Input protection:      enabled, active, not applied (permission missing, run golem check)")
-        #expect(lines[3] == "Microphone protection: enabled, inactive")
-        #expect(lines[6] == "Battery health:        unavailable (3 cycles)")
-        #expect(lines.last == "Note: saved settings were unreadable and have been reset to defaults.")
-        report.stateReset = false
-        #expect(StatusText.render(report, timeZone: .gmt).split(separator: "\n").count == 15)
+    @Test func theSummaryCountsShownProtections() {
+        typealias P = StatusReport.ProtectionStatus
+        let ok = P(enabled: true, active: true, applied: true, reason: nil)
+        let bad = P(enabled: true, active: true, applied: false, reason: "x")
+        let off = P(enabled: false, active: false, applied: false, reason: nil)
+        func summary(_ d: P, _ i: P, _ m: P, input: Presence = .present) -> String {
+            var r = bareReport()
+            r.headlessMode = true
+            r.protections = [.display: d, .input: i, .mic: m]
+            r.hardware = HardwareProfile(battery: .present, lid: .present, builtInDisplay: .present,
+                                         builtInInput: input, builtInMic: .present)
+            let lines = textLines(r)
+            #expect(lines[0] == "🗿 Held awake")
+            return lines.first { $0.hasPrefix("  Protections:") } ?? ""
+        }
+        #expect(summary(ok, ok, ok) == "  Protections:      All applied")
+        #expect(summary(ok, bad, ok) == "  Protections:      1 not applied")
+        #expect(summary(bad, bad, off) == "  Protections:      2 not applied")
+        #expect(summary(ok, off, off) == "  Protections:      1 applied")
+        #expect(summary(off, off, off) == "  Protections:      All off")
+        #expect(summary(ok, bad, ok, input: .absent) == "  Protections:      All applied")
+    }
+
+    @Test func theSleepChargeShowsOnlyWhileTheGuardActs() {
+        var r = bareReport()
+        r.batteryPercent = 64
+        for (headless, source, expected) in [
+            (true, StatusReport.Source.battery, "64 %, sleeps at 20 %"), (true, .mains, "64 %"),
+            (false, .battery, "64 %"), (false, .mains, "64 %"),
+        ] {
+            r.headlessMode = headless
+            r.powerSource = source
+            #expect(textLines(r).contains("  Battery:          \(expected)"))
+        }
+    }
+
+    @Test func stateResetAndVersionMismatchAreShownOnlyWhenTheyHappen() {
+        var r = bareReport()
+        r.versions = Versions(cli: "1.2.3", daemon: "1.2.3", agent: nil, homebrew: "1.2.4")
+        #expect(!textLines(r).contains { $0.contains("Versions") || $0.contains("Saved settings") })
+        r.versionSkew = true
+        r.stateReset = true
+        #expect(StatusText.render(r, timeZone: .gmt).hasSuffix("""
+          Remote access:    off
+
+          Versions:         do not match
+            cli:            1.2.3
+            daemon:         1.2.3
+            agent:          unknown
+            homebrew:       1.2.4
+
+          ▲ Saved settings were unreadable and have been reset to defaults.
+        """))
     }
 
     @Test func jsonIsTheWireEncodingOfTheReport() throws {
@@ -194,38 +251,70 @@ struct CLITests {
         #expect(obj["last_guard_sleep"] is NSNull)
     }
 
-    // MARK: Remote access line
+    // MARK: Remote access lines
 
     @Test(arguments: [
-        (RemoteAccessStatus.off, "off"),
+        (RemoteAccessStatus.off, ["  Remote access:    off"]),
         (RemoteAccessStatus(on: false, sshReachable: false, webReachable: false,
                             reason: "pfctl timed out", webConsoleURL: nil, sshHost: nil),
-         "off — pfctl timed out"),
+         ["  Remote access:    off", "    ▲ pfctl timed out"]),
         (RemoteAccessStatus(on: true, sshReachable: true, webReachable: true, reason: nil,
                             webConsoleURL: "https://mac.example.ts.net/", sshHost: "mac.example.ts.net"),
-         "on — SSH mac.example.ts.net, web console https://mac.example.ts.net/"),
+         ["  Remote access:    on", "    ssh:            mac.example.ts.net",
+          "    web:            https://mac.example.ts.net/"]),
         (RemoteAccessStatus(on: true, sshReachable: true, webReachable: false, reason: RemoteReason.noOwnerPassword,
                             webConsoleURL: nil, sshHost: "mac.example.ts.net"),
-         "on — SSH mac.example.ts.net; web console not reachable: \(RemoteReason.noOwnerPassword)"),
+         ["  Remote access:    on", "    ssh:            mac.example.ts.net",
+          "    ▲ web           \(RemoteReason.noOwnerPassword)"]),
         (RemoteAccessStatus(on: true, sshReachable: false, webReachable: false, reason: RemoteGap.notConnected.nextStep,
                             webConsoleURL: nil, sshHost: nil),
-         "on — not reachable: \(RemoteGap.notConnected.nextStep)"),
-    ])
-    func remoteAccessLineCoversEveryForm(_ status: RemoteAccessStatus, _ expected: String) {
-        let report = StatusReport(
-            headlessMode: false, protections: [:], powerSource: .mains, batteryPercent: nil,
-            batteryHealthPercent: nil, batteryCycles: nil, cpuLoadPercent: nil, memoryUsedBytes: nil,
-            memoryTotalBytes: nil, temperatureC: nil, thermalState: "nominal", lastGuardSleep: nil,
-            lowBatteryThreshold: 20, stateReset: false, remoteAccess: status)
-        let lines = StatusText.render(report, timeZone: .gmt).split(separator: "\n").map(String.init)
-        #expect(lines.first { $0.hasPrefix("Remote access:") } == "Remote access:         \(expected)")
+         ["  Remote access:    on, not reachable", "    ▲ \(RemoteGap.notConnected.nextStep)"]),
+    ] as [(RemoteAccessStatus, [String])])
+    func remoteAccessCoversEveryForm(_ status: RemoteAccessStatus, _ expected: [String]) {
+        #expect(StatusText.remote(status, .plain) == expected)
     }
 
-    @Test func remoteAccessLineAfterTurningOnThroughTheCLI() throws {
+    @Test func localWebConsoleIsOffWithoutAPassword() {
+        var r = bareReport()
+        #expect(!textLines(r).contains("  Local network"))
+        r.localHost = "studio-mac.local"
+        r.localWebURL = "http://studio-mac.local:8420/"
+        #expect(textLines(r).contains("    web:            http://studio-mac.local:8420/"))
+        r.remoteAccess = RemoteAccessStatus(on: true, sshReachable: true, webReachable: false,
+                                            reason: RemoteReason.noOwnerPassword, webConsoleURL: nil, sshHost: "m")
+        #expect(textLines(r).contains("    - web           off"))
+        #expect(!textLines(r).contains { $0.contains("8420") })
+    }
+
+    @Test func remoteAccessLinesAfterTurningOnThroughTheCLI() throws {
         let rig = try CLIRig()
         try #require(rig.run("remote", "on").code == 0)
-        let lines = rig.run("status").out.split(separator: "\n").map(String.init)
-        #expect(lines.first { $0.hasPrefix("Remote access:") } == "Remote access:         on — SSH mac.example.ts.net, web console https://mac.example.ts.net/")
+        #expect(rig.run("status").out.contains("""
+          Remote access:    on
+            ssh:            mac.example.ts.net
+            web:            https://mac.example.ts.net/
+        """))
+    }
+
+    // MARK: colour
+
+    @Test func colourNeedsATerminalAndNoOptOut() {
+        #expect(TextStyle.wantsColor(isTerminal: true, environment: ["TERM": "xterm-256color"]))
+        #expect(TextStyle.wantsColor(isTerminal: true, environment: ["NO_COLOR": ""]))
+        #expect(!TextStyle.wantsColor(isTerminal: false, environment: [:]))
+        #expect(!TextStyle.wantsColor(isTerminal: true, environment: ["NO_COLOR": "1"]))
+        #expect(!TextStyle.wantsColor(isTerminal: true, environment: ["TERM": "dumb"]))
+    }
+
+    @Test func jsonNeverHasColour() throws {
+        let rig = try CLIRig()
+        for (args, coloured) in [(["status"], true), (["status", "--json"], false)] {
+            var out = ""
+            var env = CLIEnv(socketPath: rig.path, out: { out += $0 }, err: { _ in }, timeZone: .gmt)
+            env.color = true
+            #expect(CLI.run(args, env: env) == 0)
+            #expect(out.contains("\u{1B}") == coloured)
+        }
     }
 
     // MARK: commands
@@ -667,15 +756,25 @@ struct CLITests {
 
 @Suite("Status text for protections")
 struct StatusProtectionTextTests {
+    private func line(_ enabled: Bool, active: Bool = true, applied: Bool = false, _ reason: String? = nil,
+                      headless: Bool = true) -> String {
+        StatusText.protection(.input, .init(enabled: enabled, active: active, applied: applied, reason: reason),
+                              headless: headless, .plain)
+    }
+
     /// An applied protection keeps its reason visible, so a partial lock is not shown as a full one.
     @Test func appliedReasonIsShown() {
-        typealias P = StatusReport.ProtectionStatus
-        #expect(StatusText.protection(P(enabled: true, active: true, applied: true, reason: nil)) == "enabled, active")
-        #expect(StatusText.protection(P(enabled: true, active: true, applied: true,
-                                        reason: "keyboard and trackpad held by macOS, not locked"))
-                == "enabled, active (keyboard and trackpad held by macOS, not locked)")
-        #expect(StatusText.protection(P(enabled: true, active: true, applied: false, reason: "x"))
-                == "enabled, active, not applied (x)")
+        #expect(line(true, applied: true) == "    ✓ input")
+        #expect(line(true, applied: true, "keyboard and trackpad held by macOS, not locked")
+                == "    ✓ input         keyboard and trackpad held by macOS, not locked")
+    }
+
+    @Test func otherStatesSayWhyNothingIsLocked() {
+        #expect(line(true, "x") == "    ▲ input         x")
+        #expect(line(true, active: false) == "    ▲ input         not applied")
+        #expect(line(true, active: false, headless: false) == "    - input         waiting for headless mode")
+        #expect(line(false) == "    - input         off")
+        #expect(StatusText.protection(.mic, nil, headless: true, .plain) == "    - microphone    off")
     }
 }
 
@@ -697,7 +796,7 @@ struct HeartbeatCLITests {
     }
 
     private func heartbeatLine(_ r: CLIResult) -> String? {
-        r.out.split(separator: "\n").map(String.init).first { $0.hasPrefix("Heartbeat:") }
+        r.out.split(separator: "\n").map(String.init).first { $0.hasPrefix("  Heartbeat:") }
     }
 
     @Test func showSetClearRoundTrip() throws {
@@ -822,14 +921,14 @@ struct HeartbeatCLITests {
         let rig = try CLIRig(heartbeat: client, heartbeatNow: Self.successAt)
         #expect(run(rig, "heartbeat", "set", Self.secretURL).code == 0)
         // The send at set time is still pending.
-        #expect(heartbeatLine(run(rig, "status")) == "Heartbeat:             on (hc-ping.com) · no success yet")
+        #expect(heartbeatLine(run(rig, "status")) == "  Heartbeat:        on (hc-ping.com), no success yet")
 
         client.autoReply = .success(200)
         #expect(run(rig, "heartbeat", "test").code == 0)
         let today = run(rig, "status", now: Self.successAt.addingTimeInterval(3_600))
-        #expect(heartbeatLine(today) == "Heartbeat:             on (hc-ping.com) · last success 12:04")
+        #expect(heartbeatLine(today) == "  Heartbeat:        on (hc-ping.com), last success 12:04")
         let later = run(rig, "status", now: Self.successAt.addingTimeInterval(86_400))
-        #expect(heartbeatLine(later) == "Heartbeat:             on (hc-ping.com) · last success 2025-12-15 12:04")
+        #expect(heartbeatLine(later) == "  Heartbeat:        on (hc-ping.com), last success 2025-12-15 12:04")
 
         for r in [today, later, run(rig, "status", "--json")] {
             for secret in ["0f3c-secret-uuid", "token", "abc", "user", "pw@", Self.secretURL] {
@@ -844,12 +943,12 @@ struct HeartbeatCLITests {
         // 2025-12-16 02:00 local is the next day there, though still the same day in UTC.
         let nextDayLocal = Self.successAt.addingTimeInterval(6 * 3_600 + 56 * 60)
         #expect(StatusText.heartbeat(h, timeZone: jakarta, now: nextDayLocal)
-                == "on (hc-ping.com) · last success 2025-12-15 19:04")
+                == "on (hc-ping.com), last success 2025-12-15 19:04")
         #expect(StatusText.heartbeat(h, timeZone: .gmt, now: nextDayLocal)
-                == "on (hc-ping.com) · last success 12:04")
+                == "on (hc-ping.com), last success 12:04")
         #expect(StatusText.heartbeat(.off, timeZone: .gmt, now: nextDayLocal) == "off")
         #expect(StatusText.heartbeat(HeartbeatStatus(on: true, host: nil, lastSuccessAt: nil), timeZone: .gmt,
-                                     now: nextDayLocal) == "on (hidden) · no success yet")
+                                     now: nextDayLocal) == "on (hidden), no success yet")
     }
 }
 
@@ -892,25 +991,13 @@ struct StatusTextHiddenLinesTests {
             lowBatteryThreshold: 5 + Int(g.next() % 46), stateReset: g.next() % 4 == 0, hardware: hw)
     }
 
-    private static let note = "Note: saved settings were unreadable and have been reset to defaults."
-
-    /// The label/value pairs of a rendering, in order; the state-reset note is not a pair.
-    private static func pairs(_ text: String) -> [(String, String)] {
-        text.split(separator: "\n").map(String.init).filter { $0 != note }.map { line in
-            let colon = line.firstIndex(of: ":")!
-            let value = line[line.index(after: colon)...].drop { $0 == " " }
-            return (String(line[..<colon]), String(value))
-        }
-    }
-
-    private static func hiddenLabels(_ hw: HardwareProfile) -> Set<String> {
-        var hidden: Set<String> = []
+    /// The lines of `text` for hardware `hw` does not have, by how each one starts.
+    private static func hiddenPrefixes(_ hw: HardwareProfile) -> [String] {
+        var hidden: [String] = []
         for p in Protection.allCases where StatusText.device(p, hw) == .absent {
-            hidden.insert("\(StatusText.label(p)) protection")
+            hidden += ["✓", "▲", "-"].map { "    \($0) \(StatusText.label(p).lowercased())" }
         }
-        if hw.battery == .absent {
-            hidden.formUnion(["Battery", "Battery health", "Low battery threshold", "Last guard sleep"])
-        }
+        if hw.battery == .absent { hidden += ["  Battery:", "  Battery health:", "  Last guard sleep:"] }
         return hidden
     }
 
@@ -921,66 +1008,60 @@ struct StatusTextHiddenLinesTests {
         var allPresent = report
         allPresent.hardware = HardwareProfile(battery: .present, lid: .present, builtInDisplay: .present,
                                               builtInInput: .present, builtInMic: .present)
-        let full = StatusText.render(allPresent, timeZone: .gmt, now: Date(timeIntervalSince1970: 1_765_800_000))
-        let text = StatusText.render(report, timeZone: .gmt, now: Date(timeIntervalSince1970: 1_765_800_000))
+        let now = Date(timeIntervalSince1970: 1_765_800_000)
+        // The Protections heading sums up the shown protections, so it may differ and is left out.
+        let hidden = Self.hiddenPrefixes(report.hardware) + ["  Protections:"]
+        let body = { (r: StatusReport) in
+            StatusText.render(r, timeZone: .gmt, now: now).components(separatedBy: "\n\n").map { block in
+                block.components(separatedBy: "\n").filter { line in !hidden.contains { line.hasPrefix($0) } }
+                    .joined(separator: "\n")
+            }.filter { !$0.isEmpty }
+        }
+        let text = StatusText.render(report, timeZone: .gmt, now: now)
+        for prefix in Self.hiddenPrefixes(report.hardware) { #expect(!text.contains("\n\(prefix)")) }
+        #expect(body(report) == body(allPresent))
+    }
 
-        let hidden = Self.hiddenLabels(report.hardware)
-        let kept = Self.pairs(full).filter { !hidden.contains($0.0) }
-        let width = kept.map { $0.0.count }.max()! + 2
-        var expected = kept.map { ($0.0 + ":").padding(toLength: width, withPad: " ", startingAt: 0) + $0.1 }
-        if report.stateReset { expected.append(Self.note) }
-        #expect(text == expected.joined(separator: "\n"))
-        if hidden.isEmpty { #expect(text == full) }
+    @Test(arguments: 0..<100)
+    func colourOnlyAddsCodes(_ seed: Int) {
+        var g = SplitMix(UInt64(seed) &+ 9_000)
+        let report = Self.randomReport(&g)
+        let plain = StatusText.render(report, timeZone: .gmt)
+        let coloured = StatusText.render(report, timeZone: .gmt, style: TextStyle(color: true))
+        #expect(!plain.contains("\u{1B}"))
+        #expect(coloured.replacingOccurrences(of: "\u{1B}\\[[0-9]+m", with: "", options: .regularExpression) == plain)
     }
 
     @Test func noBatteryNoBuiltInsGolden() {
-        let report = StatusReport(
-            headlessMode: true, protections: [:], powerSource: .mains, batteryPercent: nil,
-            batteryHealthPercent: nil, batteryCycles: nil, cpuLoadPercent: 3.0, memoryUsedBytes: nil,
-            memoryTotalBytes: nil, temperatureC: nil, thermalState: "nominal", lastGuardSleep: nil,
-            lowBatteryThreshold: 20, stateReset: false,
-            hardware: HardwareProfile(battery: .absent, lid: .absent, builtInDisplay: .absent,
-                                      builtInInput: .absent, builtInMic: .absent))
+        var report = bareReport()
+        report.headlessMode = true
+        report.cpuLoadPercent = 3.0
+        report.hardware = HardwareProfile(battery: .absent, lid: .absent, builtInDisplay: .absent,
+                                          builtInInput: .absent, builtInMic: .absent)
         #expect(StatusText.render(report, timeZone: .gmt) == """
-        Headless mode:  on
-        Power source:   mains
-        Processor load: 3.0 %
-        Memory:         unavailable
-        Temperature:    unavailable (thermal state: nominal)
-        Remote access:  off
-        Heartbeat:      off
-        Versions:       cli unknown, daemon unknown, agent unknown, homebrew unknown
+        🗿 Held awake
+
+          Processor:        3.0 %
+          Memory:           unavailable
+          Temperature:      unavailable (nominal)
+          Power:            mains
+
+          Heartbeat:        off
+
+          Remote access:    off
         """)
     }
 
-    @Test func presentOrUnknownMatchesTodaysGolden() {
-        // Present and unknown hardware render the full golden text, with no line hidden.
-        for presence in [Presence.present, .unknown] {
-            let report = StatusReport(
-                headlessMode: false, protections: [:], powerSource: .battery, batteryPercent: 64,
-                batteryHealthPercent: 91, batteryCycles: 212, cpuLoadPercent: nil, memoryUsedBytes: nil,
-                memoryTotalBytes: nil, temperatureC: nil, thermalState: "nominal", lastGuardSleep: nil,
-                lowBatteryThreshold: 20, stateReset: false,
-                hardware: HardwareProfile(battery: presence, lid: presence, builtInDisplay: presence,
-                                          builtInInput: presence, builtInMic: presence))
-            #expect(StatusText.render(report, timeZone: .gmt) == """
-            Headless mode:         off
-            Display protection:    disabled
-            Input protection:      disabled
-            Microphone protection: disabled
-            Power source:          battery
-            Battery:               64 %
-            Battery health:        91 % (212 cycles)
-            Processor load:        unavailable
-            Memory:                unavailable
-            Temperature:           unavailable (thermal state: nominal)
-            Low battery threshold: 20 %
-            Last guard sleep:      never
-            Remote access:         off
-            Heartbeat:             off
-            Versions:              cli unknown, daemon unknown, agent unknown, homebrew unknown
-            """)
+    @Test func unknownHardwareIsShownLikePresentHardware() {
+        let texts = [Presence.present, .unknown].map { presence in
+            var report = bareReport()
+            report.hardware = HardwareProfile(battery: presence, lid: presence, builtInDisplay: presence,
+                                              builtInInput: presence, builtInMic: presence)
+            return StatusText.render(report, timeZone: .gmt)
         }
+        #expect(texts[0] == texts[1])
+        #expect(texts[0].contains("    - display       off\n    - input         off\n    - microphone    off"))
+        #expect(texts[0].contains("  Battery:          unavailable"))
     }
 }
 
@@ -992,8 +1073,11 @@ struct CheckUnknownAndSkewTests {
 
     @Test func unknownItemPrintsReasonAndKeepsExitZero() {
         #expect(CheckText.render(items: noAgentItems, warnings: []) == """
-        [unknown] Input Monitoring granted
-                 Unknown: \(Readiness.grantUnknownReason)
+        🗿 Ready
+           Nothing to fix
+
+          ? Input Monitoring granted
+              Unknown: \(Readiness.grantUnknownReason)
         """)
         #expect(readinessExitCode(noAgentItems) == 0)
     }
@@ -1020,9 +1104,9 @@ struct CheckUnknownAndSkewTests {
         env.facts = { _ in facts }
         #expect(CLI.run(["check"], env: env) == 1)
         #expect(out.joined(separator: "\n").contains("""
-        [unmet]  Versions match
-                 Versions differ (cli 1.2.3, daemon 1.2.3, agent 1.2.3, homebrew 1.2.4). \(Readiness.reinstallAction)
-                 Needs: Remote Login (SSH) only
+          ▲ Versions match
+              Versions differ (cli 1.2.3, daemon 1.2.3, agent 1.2.3, homebrew 1.2.4). \(Readiness.reinstallAction)
+              Needs: Remote Login (SSH) only
         """))
     }
 }
