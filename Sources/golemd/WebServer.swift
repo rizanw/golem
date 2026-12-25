@@ -54,7 +54,7 @@ enum WebServerError: Error, CustomStringConvertible, Equatable {
 /// Connections and every piece of state live on `queue`, the controller's serial queue; only the
 /// listener's own state callbacks run on a private queue, so `start` can wait for the bind result.
 final class WebServer: @unchecked Sendable {
-    static let port: UInt16 = 8420
+    static let port: UInt16 = webConsolePort
     static let maxConnections = 32
     static let readTimeout: TimeInterval = 10
 

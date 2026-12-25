@@ -75,7 +75,7 @@ public func readiness(_ f: Facts) -> (items: [Item], warnings: [String]) {
     var items: [Item] = []
 
     items.append(Item(name: "Daemon running", state: f.daemonUp ? .met : .unmet(
-        action: "Run `sudo golem install` to load the daemon (xyz.rzndwb.golem.daemon).",
+        action: "Run `\(kegInstallCommand)` to load the daemon (xyz.rzndwb.golem.daemon).",
         needs: .remoteLogin)))
 
     items.append(Item(name: "Agent running", state: f.agent != nil ? .met : .unmet(
