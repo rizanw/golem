@@ -544,7 +544,7 @@ body:has(#stale:not([hidden])) .spark { filter: grayscale(1); opacity: 0.5; }
 .list-note.is-ink { color: var(--ink); }
 .list-note .btn { margin-top: 0.625rem; display: flex; }
 .wide-only { display: none; }
-.list-head.port-head, .port-main { display: grid; grid-template-columns: 4.25rem 2.75rem minmax(0, 1fr); gap: 0 0.75rem; align-items: baseline; }
+.list-head.port-head, .port-main { display: grid; grid-template-columns: 3.25rem 2rem minmax(0, 1fr); gap: 0 0.5rem; align-items: baseline; }
 .port { padding: 0.6875rem 1rem; border-top: 0.5px solid var(--sep); }
 .port-num { font-weight: 650; }
 .port-proto { color: var(--mute); font-size: 0.8125rem; font-weight: 600; text-transform: uppercase; }
@@ -552,8 +552,14 @@ body:has(#stale:not([hidden])) .spark { filter: grayscale(1); opacity: 0.5; }
 .port-holder.is-quiet { color: var(--mute); }
 .holder-link { color: var(--blue); text-decoration: none; padding: 0.625rem 0; margin: -0.625rem 0; }
 .holder-link:hover { text-decoration: underline; text-underline-offset: 0.2em; }
-.port-reach { display: block; margin: 0.125rem 0 0 7.75rem; color: var(--mute); font-size: 0.8125rem; }
+.port-reach { display: block; margin: 0.125rem 0 0 6.25rem; color: var(--mute); font-size: 0.8125rem; }
 .port-reach.is-network { color: var(--teal-ink); font-weight: 600; }
+.port-hint { display: block; margin: 0.125rem 0 0 6.25rem; color: var(--mute); font-size: 0.8125rem; }
+.port-foot { display: flex; align-items: center; justify-content: space-between; gap: 0 0.25rem; }
+.port-open { position: relative; flex: none; display: inline-flex; align-items: center; justify-content: center; min-width: 3.75rem; min-height: 2rem; margin-top: 0.25rem; border-radius: 999px; background: var(--fill); color: var(--blue); font-size: 0.875rem; font-weight: 600; text-decoration: none; }
+/* The tap target is 2.75rem tall: it grows down into the row's padding, clear of the holder link above. */
+.port-open::after { content: ""; position: absolute; inset: 0 -0.5rem -0.75rem; }
+.port-open:hover { text-decoration: underline; text-underline-offset: 0.2em; }
 
 .login { display: grid; justify-items: center; gap: 1rem; width: min(24rem, 100%); margin: 12vh auto 0; padding: 2rem 1.5rem 1.5rem; border-radius: 28px; background: var(--card); box-shadow: var(--shadow); text-align: center; }
 .login-icon { width: 4.5rem; height: 4.5rem; }
@@ -610,9 +616,12 @@ body:has(#stale:not([hidden])) .spark { filter: grayscale(1); opacity: 0.5; }
   #processes-view .proc-detail .proc-head { padding-left: 1rem; padding-right: 1rem; }
   #processes-view .proc-detail .proc-name { margin-left: 1rem; }
   #processes-view .proc-detail .proc-detail { padding: 0 1rem 0.75rem 2rem; }
-  .list-head.port-head, .port { display: grid; grid-template-columns: 5rem 4rem minmax(0, 1fr) 12rem; gap: 0 0.75rem; align-items: baseline; }
-  .port-main { display: contents; }
+  .list-head.port-head, .port { display: grid; grid-template-columns: 5rem 4rem minmax(0, 1fr) 12rem 3.75rem; gap: 0 0.75rem; align-items: baseline; }
+  .port-main, .port-foot { display: contents; }
   .port-reach { margin: 0; }
+  .port-hint { grid-column: 3 / -1; margin: 0.125rem 0 0; }
+  .port-open { margin: -0.25rem 0; }
+  .port-open::after { inset: -0.375rem -0.5rem; }
   .list-tools { grid-template-columns: minmax(0, 1fr) auto; align-items: center; column-gap: 1.25rem; }
   .list-tools > .tools-row:last-child, .tools-note { grid-column: 1 / -1; }
   .segmented { min-width: 20rem; }
@@ -1031,10 +1040,54 @@ body:has(#stale:not([hidden])) .spark { filter: grayscale(1); opacity: 0.5; }
 <script>
 "use strict";
 // Plain JavaScript with no build step. Everything shown comes from the daemon's latest status
-// report or list reply; the page keeps nothing of its own in browser storage.
+// report or list reply; the session token is all the page keeps in browser storage.
 
 const POLL_TIMEOUT_MS = 2500;
 const POLL_GAP_MS = 2000;
+
+// session-logic start
+// Where the session token lives, and how it goes with each request. DOM-free like the list logic
+// below: the tests cut this block out between its markers and run it with a fake storage and `fetch`.
+
+const TOKEN_KEY = "golem_session";
+
+/** Keeps the session token in `storage`, shared by every console tab, or in this tab's memory when
+    the storage is missing or refuses. Read on every `get`, so a sign-in in another tab counts here. */
+function makeTokenStore(storage) {
+  let memory = null;   // set only while the storage has refused this tab's token
+  const attempt = (use) => { try { return use(storage); } catch (_) { return null; } };
+  return {
+    get() {
+      return memory ?? attempt((s) => s.getItem(TOKEN_KEY));
+    },
+    set(token) {
+      memory = null;
+      try {
+        storage.setItem(TOKEN_KEY, token);
+      } catch (_) {
+        memory = token;
+        attempt((s) => s.removeItem(TOKEN_KEY));   // an older token must not outlive this one
+      }
+    },
+    /** Forgets `sent` only if it is still the kept token: a late reply cannot undo a newer sign-in. */
+    drop(sent) {
+      if (memory === sent) memory = null;
+      attempt((s) => { if (s.getItem(TOKEN_KEY) === sent) s.removeItem(TOKEN_KEY); });
+    },
+  };
+}
+
+/** `fetch` with the token from `tokens` in the Authorization header; a 401 drops the token it sent. */
+async function apiFetch(path, init = {}) {
+  const sent = tokens.get();
+  const headers = { ...init.headers };
+  if (sent) headers.Authorization = `Bearer ${sent}`;
+  const res = await fetch(path, { ...init, headers });
+  if (sent && res.status === 401) tokens.drop(sent);
+  return res;
+}
+
+// session-logic end
 
 // list-logic start
 // Pure list logic for the Processes and Ports views. Keep the DOM out of this block: the tests cut
@@ -1312,6 +1365,33 @@ function buildPortList(rows, opts) {
   return { ports, hiddenByFilter: matching.length - ports.length };
 }
 
+/** The console's own port (`WebServer.port`); its row offers nothing to open. */
+const CONSOLE_PORT = 8420;
+
+/** macOS sharing services, never web apps: SSH, file sharing (SMB, AFP) and Screen Sharing. */
+const SYSTEM_PORTS = [22, 445, 548, 5900];
+
+/** The page's own port as a number, from `location`: it leaves the port empty when it is the scheme's default. */
+function pagePort(protocol, port) {
+  return port ? Number(port) : protocol === "https:" ? 443 : 80;
+}
+
+/**
+ * What a port row offers: "open" (a link to the app), "hint" (how to make it reachable) or "none".
+ * Only a web app offers anything: the daemon asks each port for its front page and sends the answer as `web`.
+ */
+function portAction(row, ownPort) {
+  if (row.web !== true) return "none";
+  if (row.protocol !== "tcp" || row.port === CONSOLE_PORT || row.port === ownPort) return "none";
+  if (SYSTEM_PORTS.includes(row.port)) return "none";
+  return row.reach === "network" ? "open" : row.reach === "local" ? "hint" : "none";
+}
+
+/** The app's address: plain HTTP whatever the console uses. `hostname` keeps an IPv6 address's brackets. */
+function appAddress(hostname, port) {
+  return "http://" + hostname + ":" + port + "/";
+}
+
 /** "on (hc-ping.com)" or "off", as `golem heartbeat set|clear` print it; a host that cannot be shown is "(hidden)". */
 function heartbeatState(h) {
   if (!h || !h.on) return "off";
@@ -1384,6 +1464,13 @@ function stateLine(s) {
 // hardware-logic end
 
 const $ = (id) => document.getElementById(id);
+
+/** Null when the browser blocks storage: even naming it can throw. */
+function browserStorage() {
+  try { return window.localStorage; } catch (_) { return null; }
+}
+
+const tokens = makeTokenStore(browserStorage());
 const view = { login: $("login-view"), console: $("console-view") };
 
 let report = null;        // last good status report
@@ -1395,16 +1482,21 @@ let lastGoodAt = 0;       // Date.now() when the last poll succeeded
 let staleTicker = null;   // 1 s interval that counts the banner up
 let ageTicker = null;     // 1 s interval that keeps "Updated N s ago" true
 
-/** POST JSON; the daemon refuses any POST without Content-Type: application/json. */
-function postJSON(path, body, signal) {
-  return fetch(path, {
+/** The options of a JSON POST; the daemon refuses any POST without Content-Type: application/json. */
+function jsonPost(body, signal) {
+  return {
     method: "POST",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify(body),
     credentials: "same-origin",
     cache: "no-store",
     signal,
-  });
+  };
+}
+
+/** POST JSON with the session token. */
+function postJSON(path, body, signal) {
+  return apiFetch(path, jsonPost(body, signal));
 }
 
 /** "Try again at HH:MM" from a 429 `{"retry_at": ISO-8601}`, in local time. */
@@ -1485,7 +1577,7 @@ async function poll() {
   const ctl = new AbortController();
   const timeout = setTimeout(() => ctl.abort(), POLL_TIMEOUT_MS);
   try {
-    const res = await fetch("/api/status", { credentials: "same-origin", cache: "no-store", signal: ctl.signal });
+    const res = await apiFetch("/api/status", { credentials: "same-origin", cache: "no-store", signal: ctl.signal });
     if (res.status === 401) return sessionEnded();
     if (res.status === 429) return signedOut(await retryMessage(res), "warn");
     if (!res.ok) throw new Error(`status ${res.status}`);
@@ -2122,7 +2214,7 @@ const LIST_GAP_MS = 500;
 const LIST_MAX_AGE_MS = 5000;   // older than this, the list is out of date
 const LIST_PATHS = { processes: "/api/processes", ports: "/api/ports" };
 
-/** Per-view state, made at sign-in and dropped at sign-out; nothing goes to browser storage. */
+/** Per-view state, made at sign-in and dropped at sign-out; none of it goes to browser storage. */
 function newViewState() {
   return {
     processes: { search: "", sort: "cpu", grouped: true, showSystem: false, open: null, scrollY: 0 },
@@ -2192,7 +2284,7 @@ async function pollList() {
   const started = Date.now();
   const list = lists[name];
   try {
-    const res = await fetch(LIST_PATHS[name], { credentials: "same-origin", cache: "no-store", signal: ctl.signal });
+    const res = await apiFetch(LIST_PATHS[name], { credentials: "same-origin", cache: "no-store", signal: ctl.signal });
     if (!current()) return;
     if (res.status === 401) return sessionEnded();
     if (res.status === 429) return signedOut(await retryMessage(res), "warn");
@@ -2615,8 +2707,15 @@ function newPortRow() {
   const holder = el("span", "port-holder");
   main.append(num, proto, holder);
   const reach = el("span", "port-reach");
-  li.append(main, reach);
-  li._parts = { num, proto, holder, reach, holderText: null };
+  const open = el("a", "port-open", "Open");
+  open.target = "_blank";
+  open.rel = "noopener noreferrer";   // the app gets no handle on this tab
+  open.tabIndex = 0;                  // Safari can skip plain links when tabbing
+  const foot = el("span", "port-foot");
+  foot.append(reach, open);
+  const hint = el("span", "port-hint", LOCAL_HINT);
+  li.append(main, foot, hint);
+  li._parts = { num, proto, holder, reach, open, hint, holderText: null };
   return li;
 }
 
@@ -2626,6 +2725,9 @@ function holderText(r) {
   if (r.holder_kind === "unknown" || r.holder_name == null) return { text: "Holder unknown", quiet: true };
   return { text: String(r.holder_name), quiet: false };
 }
+
+// Read after "This Mac only" in the same row.
+const LOCAL_HINT = "To open it, make the app listen on all interfaces. That exposes it to your home network.";
 
 function fillPortRow(li, r) {
   const p = li._parts;
@@ -2654,8 +2756,43 @@ function fillPortRow(li, r) {
   }
   p.holder.classList.toggle("is-quiet", h.quiet);
   const network = r.reach === "network";
+  const action = portAction(r, pagePort(location.protocol, location.port));
   setNodeText(p.reach, network ? "Open to the network" : r.reach === "local" ? "This Mac only" : "Reach unknown");
   p.reach.classList.toggle("is-network", network);
+  setShown(p.hint, action === "hint");
+  setShown(p.open, action === "open");
+  if (action !== "open") return;
+  const href = appAddress(location.hostname, r.port);
+  if (p.open.getAttribute("href") !== href) p.open.setAttribute("href", href);
+  const held = r.holder_kind === "unknown" || r.holder_name == null ? "" : `, ${h.text}`;
+  const label = `Open port ${r.port}${held}, in a new tab`;
+  if (p.open.getAttribute("aria-label") !== label) p.open.setAttribute("aria-label", label);
+}
+
+/** The Open link that has focus, as its row's key and port; null when focus is elsewhere. */
+function focusedOpenLink() {
+  const a = document.activeElement;
+  const li = a && a.classList.contains("port-open") ? a.closest(".port") : null;
+  return li && { key: li.dataset.key, port: li._parts.num.textContent };
+}
+
+let lostOpenLink = null;   // the Open link whose focus waits for the link to come back
+
+/**
+ * After a redraw that dropped focus from the Open link `was`: focus goes to the link in the same row,
+ * else to the first one for that port, since an app that restarted has a new row. That row gets its link
+ * only once the daemon has asked the port again, so until then the link is remembered, unless the port
+ * leaves the list or focus moves elsewhere.
+ */
+function refocusOpenLink(was) {
+  lostOpenLink = null;
+  const now = document.activeElement;
+  if (!was || (now && now !== document.body && !now.hidden)) return;
+  const rows = [...portParts.list.children].filter((li) => li._parts.num.textContent === was.port);
+  const linked = rows.filter((li) => !li._parts.open.hidden);
+  const li = linked.find((n) => n.dataset.key === was.key) || linked[0];
+  if (li) li._parts.open.focus({ preventScroll: true });
+  else if (rows.length) lostOpenLink = was;
 }
 
 /** Draws the Ports view from the last reply and the view state, lowest number first. */
@@ -2664,6 +2801,7 @@ function drawPorts(list, st) {
   if (!st) return;
   const body = $("ports-body");
   const parts = portParts;
+  const focused = focusedOpenLink() || lostOpenLink;
   const attach = (nodes) => {
     const same = nodes.length === body.children.length && nodes.every((n, i) => body.children[i] === n);
     if (!same) body.replaceChildren(...nodes);
@@ -2707,6 +2845,7 @@ function drawPorts(list, st) {
     ...(hiddenByFilter > 0 && !filterOnly ? [parts.filtered] : []),
     ...(none ? [] : [parts.head, parts.list]),
   ]);
+  refocusOpenLink(focused);   // last: attaching the parts again drops focus too
 }
 LIST_RENDERERS.ports = (list, st) => { drawPorts(list, st); if (list.reply) returnToPort(); };
 
@@ -2894,8 +3033,11 @@ $("login-form").addEventListener("submit", async (e) => {
   btn.disabled = true;
   btn.textContent = "Signing in…";
   try {
-    const res = await postJSON("/api/login", { password });
-    if (res.status === 204) {
+    // Not through apiFetch: a wrong password's 401 must not drop another tab's live session.
+    const res = await fetch("/api/login", jsonPost({ password }));
+    const reply = res.status === 200 ? await res.json().catch(() => null) : null;
+    if (reply && reply.token) {
+      tokens.set(reply.token);
       msg.textContent = "";
       $("password").value = "";
       $("state-line").textContent = "Connecting…";
@@ -2932,9 +3074,11 @@ $("logout-btn").addEventListener("click", async () => {
   const btn = $("logout-btn");
   btn.disabled = true;
   try {
+    const sent = tokens.get();
     const res = await postJSON("/api/logout", {});
     resumeView = null;
     if (res.status === 204 || res.status === 401) {
+      tokens.drop(sent);
       history.replaceState(null, "", "#overview");
       signedOut("Signed out.", "info");
     }
@@ -2946,7 +3090,7 @@ $("logout-btn").addEventListener("click", async () => {
   }
 });
 
-// The cookie is HttpOnly, so the first poll is how the page learns whether it is signed in.
+// A stored token may have ended, so the first poll is how the page learns whether it is signed in.
 startPolling();
 </script>
 </body>

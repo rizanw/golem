@@ -41,7 +41,7 @@ final class Daemon: @unchecked Sendable {
                                 now: now, externalDisplay: externalDisplay, stats: stats, log: log)
         server.controller = controller
         // The lists are read on the sampler's own queue, never the controller's.
-        let sampler = sampler ?? ActivitySampler(reader: ProcessReader(), catalog: LaunchdCatalog())
+        let sampler = sampler ?? ActivitySampler(reader: ProcessReader(), catalog: LaunchdCatalog(), frontPages: FrontPageClient())
         self.sampler = sampler
         web = WebServer(controller: controller, sampler: sampler, queue: queue, clock: now, port: webPort, log: log)
         remote = RemoteAccessService(tailscale: tailscale, filter: filter, webPort: webPort,

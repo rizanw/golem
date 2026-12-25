@@ -108,11 +108,39 @@ struct ActivityAPITests {
         #expect(jsonObject(r.body)["error"] as? String == "Cannot read the kernel's port table: operation not permitted")
     }
 
+    /// The first list starts the check and does not wait for it; a later one carries the answer.
+    @Test func aPortsRequestAsksAndALaterOneAnswers() async throws {
+        let asked = FakeFrontPages()
+        let clock = SharedClock()
+        let s = ActivitySampler(reader: sampleMachine(), catalog: FakeLaunchdCatalog(), clock: { clock.now }, frontPages: asked)
+        func web() async throws -> [UInt16: Bool?] {
+            let r = try WireJSON.decoder().decode(PortListReply.self, from: await ask(s, .ports).body)
+            return Dictionary(r.ports.map { ($0.port, $0.web) }, uniquingKeysWith: { a, _ in a })
+        }
+        _ = await ask(s, .processes)
+        s.queue.sync {}
+        #expect(asked.ports.isEmpty)
+
+        // The check hangs, yet lists keep coming.
+        #expect(try await web()[32400] == .some(nil))
+        clock.advance(2)
+        #expect(try await web()[32400] == .some(nil))
+        s.queue.sync {}
+        #expect(asked.ports == [32400])   // not SSH, UDP or a port of unknown reach
+
+        asked.answer(32400, true)
+        s.queue.sync {}
+        clock.advance(2)
+        #expect(try await web()[32400] == .some(true))
+        #expect(try await web()[22] == .some(nil))
+    }
+
     /// A real process started with options: neither the options nor their values reach the reply.
     @Test func noStartOptionsInAReply() async throws {
         let marker = "golem-secret-\(UUID().uuidString.prefix(8))"
         // Spawned with no inherited descriptors, so other tests' connections are not held open.
-        let child = try #require(ChildProcess.spawn("/bin/sh", ["-c", "sleep 30 # --token=\(marker)", marker]))
+        // bash itself, since /bin/sh starts another shell and changes name; two commands keep it from becoming sleep.
+        let child = try #require(ChildProcess.spawn("/bin/bash", ["-c", "sleep 30; : --token=\(marker)", marker]))
         defer { kill(child, SIGKILL); var st: Int32 = 0; waitpid(child, &st, 0) }
 
         let s = ActivitySampler(reader: ProcessReader(), catalog: FakeLaunchdCatalog())
@@ -121,7 +149,7 @@ struct ActivityAPITests {
         let text = String(decoding: r.body, as: UTF8.self)
         let reply = try WireJSON.decoder().decode(ProcessListReply.self, from: r.body)
         let row = try #require(reply.processes.first { $0.pid == child })
-        #expect(row.name == "sh")
+        #expect(row.name == "bash")
         #expect(!text.contains(marker))
         #expect(!text.contains("--token"))
         #expect(!text.contains("sleep 30"))
@@ -175,15 +203,18 @@ extension HTTPResponse {
 extension WebRig {
     /// Sends one request through the router on `queue` and awaits its reply.
     func route(_ method: String, _ path: String, token: String?, body: String = "") async -> HTTPResponse {
-        let req = request(method, path, token: token, body: body)
-        return await withCheckedContinuation { c in
+        await route(request(method, path, token: token, body: body))
+    }
+
+    func route(_ req: HTTPRequest) async -> HTTPResponse {
+        await withCheckedContinuation { c in
             queue.async { [web] in web.route(req, device: "127.0.0.1") { c.resume(returning: $0) } }
         }
     }
 
     func request(_ method: String, _ path: String, token: String?, body: String = "") -> HTTPRequest {
         var headers = [HTTPHeader(name: "host", value: "127.0.0.1:8420")]
-        if let token { headers.append(HTTPHeader(name: "cookie", value: "hm_session=\(token)")) }
+        if let token { headers.append(HTTPHeader(name: "authorization", value: "Bearer \(token)")) }
         if method != "GET" { headers.append(HTTPHeader(name: "content-type", value: "application/json")) }
         return HTTPRequest(method: method, target: path, headers: headers, body: Data(body.utf8))
     }

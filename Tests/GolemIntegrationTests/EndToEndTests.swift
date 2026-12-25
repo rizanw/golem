@@ -56,8 +56,8 @@ struct EndToEndTests {
         return try RawHTTP.request(port, "POST", "/api/login", headers: [Self.json], body: body)
     }
 
-    private func command(_ port: UInt16, _ cookie: String, _ body: String) throws -> (Int, [String: Any]) {
-        let r = try RawHTTP.request(port, "POST", "/api/command", headers: [Self.json, "Cookie: \(cookie)"], body: body)
+    private func command(_ port: UInt16, _ token: String, _ body: String) throws -> (Int, [String: Any]) {
+        let r = try RawHTTP.request(port, "POST", "/api/command", headers: [Self.json, bearer(token)], body: body)
         return (r.status, jsonObject(r.body))
     }
 
@@ -92,16 +92,16 @@ struct EndToEndTests {
         // The right password gives a session and the status report.
         #expect(try login(port, "wrong password here").status == 401)
         let signedIn = try login(port, password)
-        #expect(signedIn.status == 204)
-        let cookie = String(try #require(signedIn.headers["set-cookie"]).prefix { $0 != ";" })
-        let st = try RawHTTP.request(port, "GET", "/api/status", headers: ["Cookie: \(cookie)"])
+        #expect(signedIn.status == 200)
+        let token = try sessionToken(signedIn)
+        let st = try RawHTTP.request(port, "GET", "/api/status", headers: [bearer(token)])
         #expect(st.status == 200)
         #expect(status(jsonObject(st.body))["headless_mode"] as? Bool == false)
 
         // Control from the web is the same state the CLI sees.
-        #expect(try command(port, cookie, #"{"type":"command","command":"set_mode","on":true}"#).0 == 200)
-        #expect(try command(port, cookie, #"{"type":"command","command":"set_protection","protection":"mic","enabled":false}"#).0 == 200)
-        let (thCode, thObj) = try command(port, cookie, #"{"type":"command","command":"set_threshold","percent":30}"#)
+        #expect(try command(port, token, #"{"type":"command","command":"set_mode","on":true}"#).0 == 200)
+        #expect(try command(port, token, #"{"type":"command","command":"set_protection","protection":"mic","enabled":false}"#).0 == 200)
+        let (thCode, thObj) = try command(port, token, #"{"type":"command","command":"set_threshold","percent":30}"#)
         #expect(thCode == 200)
         #expect(status(thObj)["low_battery_threshold"] as? Int == 30)
         let cliStatus = rig.cli("status", "--json")
@@ -112,33 +112,33 @@ struct EndToEndTests {
         #expect(rig.power.sleepDisabledValue)
 
         // A refused action shows the reason and the unchanged state.
-        let (badCode, badObj) = try command(port, cookie, #"{"type":"command","command":"set_threshold","percent":99}"#)
+        let (badCode, badObj) = try command(port, token, #"{"type":"command","command":"set_threshold","percent":99}"#)
         #expect(badCode == 422)
         #expect((badObj["error"] as? String)?.isEmpty == false)
         #expect(status(badObj)["low_battery_threshold"] as? Int == 30)
 
         // Off with the lid closed warns and needs confirmation.
         let off = #"{"type":"command","command":"set_mode","on":false,"confirm":false}"#
-        let (warnCode, warnObj) = try command(port, cookie, off)
+        let (warnCode, warnObj) = try command(port, token, off)
         #expect(warnCode == 409)
         #expect(warnObj["warning"] as? String == sleepWarning)
         #expect(rig.queue.sync { rig.daemon.controller.state.headlessMode })
         let confirmed = off.replacingOccurrences(of: #""confirm":false"#, with: #""confirm":true"#)
-        #expect(try command(port, cookie, confirmed).0 == 200)
+        #expect(try command(port, token, confirmed).0 == 200)
         #expect(rig.queue.sync { rig.daemon.controller.state.headlessMode } == false)
 
         // A password change from the CLI ends the session; the new password signs in.
         let changed = rig.cli("password", stdin: "another long password")
         #expect(changed.code == 0)
-        #expect(try RawHTTP.request(port, "GET", "/api/status", headers: ["Cookie: \(cookie)"]).status == 401)
+        #expect(try RawHTTP.request(port, "GET", "/api/status", headers: [bearer(token)]).status == 401)
         #expect(try login(port, password).status == 401)
         let again = try login(port, "another long password")
-        #expect(again.status == 204)
+        #expect(again.status == 200)
 
         // Signing out ends the session.
-        let cookie2 = String(try #require(again.headers["set-cookie"]).prefix { $0 != ";" })
-        #expect(try RawHTTP.request(port, "POST", "/api/logout", headers: [Self.json, "Cookie: \(cookie2)"],
+        let token2 = try sessionToken(again)
+        #expect(try RawHTTP.request(port, "POST", "/api/logout", headers: [Self.json, bearer(token2)],
                                     body: "{}").status == 204)
-        #expect(try RawHTTP.request(port, "GET", "/api/status", headers: ["Cookie: \(cookie2)"]).status == 401)
+        #expect(try RawHTTP.request(port, "GET", "/api/status", headers: [bearer(token2)]).status == 401)
     }
 }

@@ -14,24 +14,31 @@ extension WebRig {
         return try RawHTTP.request(port, "POST", "/api/login", headers: [Self.json], body: body)
     }
 
-    /// Signs in and returns the session token from `Set-Cookie`.
+    /// Signs in and returns the session token from the reply.
     func signIn() throws -> String {
         let r = try login()
-        try #require(r.status == 204, "login: \(r.status)")
-        let cookie = try #require(r.headers["set-cookie"])
-        return String(cookie.prefix { $0 != ";" }.dropFirst("hm_session=".count))
+        try #require(r.status == 200, "login: \(r.status)")
+        return try sessionToken(r)
     }
 
     func get(_ path: String, token: String?) throws -> HTTPReply {
-        try RawHTTP.request(port, "GET", path, headers: token.map { ["Cookie: hm_session=\($0)"] } ?? [])
+        try RawHTTP.request(port, "GET", path, headers: token.map { [bearer($0)] } ?? [])
     }
 
     func post(_ path: String, token: String?, body: String = "{}", headers: [String] = [WebRig.json]) throws -> HTTPReply {
-        try RawHTTP.request(port, "POST", path, headers: headers + (token.map { ["Cookie: hm_session=\($0)"] } ?? []),
+        try RawHTTP.request(port, "POST", path, headers: headers + (token.map { [bearer($0)] } ?? []),
                             body: body)
     }
 
     func advance(_ t: TimeInterval) { queue.sync { now = now.addingTimeInterval(t) } }
+}
+
+/// The header that signs a request in.
+func bearer(_ token: String) -> String { "Authorization: Bearer \(token)" }
+
+/// The token in a sign-in reply.
+func sessionToken(_ r: HTTPReply) throws -> String {
+    try #require(jsonObject(r.body)["token"] as? String, "no token in the sign-in reply")
 }
 
 func jsonObject(_ d: Data) -> [String: Any] {
@@ -43,11 +50,11 @@ struct WebLoginTests {
     @Test func correctPasswordGivesASessionAndStatus() throws {
         let rig = try WebRig()
         let r = try rig.login()
-        #expect(r.status == 204)
-        let cookie = try #require(r.headers["set-cookie"])
-        #expect(cookie.hasPrefix("hm_session="))
-        #expect(cookie.contains("HttpOnly") && cookie.contains("SameSite=Strict") && cookie.contains("Path=/"))
-        let token = String(cookie.prefix { $0 != ";" }.dropFirst("hm_session=".count))
+        #expect(r.status == 200)
+        #expect(r.headers["content-type"] == "application/json")
+        #expect(r.headers["cache-control"] == "no-store")
+        #expect(Set(jsonObject(r.body).keys) == ["token"])
+        let token = try sessionToken(r)
 
         let s = try rig.get("/api/status", token: token)
         #expect(s.status == 200)
@@ -62,11 +69,61 @@ struct WebLoginTests {
         #expect(status == expected)
     }
 
-    @Test func wrongPasswordIs401WithNoCookie() throws {
+    @Test func wrongPasswordIs401WithNoToken() throws {
         let rig = try WebRig()
         let r = try rig.login("not the right one")
         #expect(r.status == 401)
-        #expect(r.headers["set-cookie"] == nil)
+        #expect(r.body.isEmpty)
+    }
+
+    /// A browser would send a cookie to every other port of this Mac.
+    @Test func noReplySetsACookie() throws {
+        let rig = try WebRig()
+        let signedIn = try rig.login()
+        let token = try sessionToken(signedIn)
+        let replies: [(String, HTTPReply)] = [
+            ("page", try rig.get("/", token: nil)),
+            ("sign-in", signedIn),
+            ("wrong password", try rig.login("not the right one")),
+            ("no session", try rig.get("/api/status", token: nil)),
+            ("status", try rig.get("/api/status", token: token)),
+            ("command", try rig.post("/api/command", token: token, body: #"{"type":"command","command":"set_threshold","percent":30}"#)),
+            ("sign-out", try rig.post("/api/logout", token: token)),
+            ("ended session", try rig.get("/api/status", token: token)),
+        ]
+        for (name, r) in replies { #expect(r.headers["set-cookie"] == nil, "\(name)") }
+    }
+
+    /// For any live token and API route, only the Authorization header signs the request in.
+    @Test func aLiveTokenAnywhereElseIs401() async throws {
+        let rig = try WebRig()
+        let routes = [("GET", "/api/status"), ("GET", "/api/processes"), ("GET", "/api/ports"), ("POST", "/api/command"),
+                      ("POST", "/api/heartbeat"), ("POST", "/api/heartbeat/test"), ("POST", "/api/logout")]
+        for _ in 0..<20 {
+            let token = rig.session()
+            let command = #"{"type":"command","command":"set_mode","on":true,"token":"\#(token)"}"#
+            for (method, path) in routes {
+                let elsewhere: [(target: String, header: (String, String)?, body: String)] = [
+                    (path, ("cookie", "hm_session=\(token)"), "{}"),
+                    (path, ("cookie", "golem_session=\(token)"), "{}"),
+                    (path, ("cookie", "Authorization=Bearer \(token)"), "{}"),
+                    ("\(path)?token=\(token)", nil, "{}"),
+                    ("\(path)?access_token=\(token)&authorization=Bearer%20\(token)", nil, "{}"),
+                    (path, nil, command),
+                    (path, ("authorization", token), "{}"),
+                    (path, ("authorization", "Basic \(token)"), "{}"),
+                    (path, ("x-authorization", "Bearer \(token)"), "{}"),
+                ]
+                for e in elsewhere {
+                    var req = rig.request(method, e.target, token: nil, body: e.body)
+                    if let (name, value) = e.header { req.headers.append(HTTPHeader(name: name, value: value)) }
+                    #expect(await rig.route(req).status == 401, "\(method) \(e.target) \(e.header?.0 ?? "body")")
+                }
+            }
+            // Still live: none of the requests above ended it.
+            #expect(await rig.route("GET", "/api/status", token: token).status == 200)
+        }
+        #expect(rig.queue.sync { rig.controller.state.headlessMode } == false)
     }
 
     @Test func malformedLoginBodyIs400() throws {
@@ -85,15 +142,15 @@ struct WebLoginTests {
         rig.advance(299)
         #expect(try rig.login().status == 429)
         rig.advance(1)
-        #expect(try rig.login().status == 204)
+        #expect(try rig.login().status == 200)
     }
 
     @Test func successResetsTheCount() throws {
         let rig = try WebRig()
         for _ in 0..<4 { _ = try rig.login("wrong password!!") }
-        #expect(try rig.login().status == 204)
+        #expect(try rig.login().status == 200)
         for _ in 0..<4 { #expect(try rig.login("wrong password!!").status == 401) }
-        #expect(try rig.login().status == 204)
+        #expect(try rig.login().status == 200)
     }
 
     @Test func secondLoginWhileOneIsInFlightGets429Now() throws {
@@ -120,9 +177,9 @@ struct WebLoginTests {
         #expect(jsonObject(second.body)["retry_at"] as? String == ISO8601DateFormatter().string(from: rig.now))
         gate.signal()
         #expect(firstDone.wait(timeout: .now() + 5) == .success)
-        #expect(firstStatus == 204)
+        #expect(firstStatus == 200)
         rig.queue.sync { rig.web.verify = { OwnerPassword.verify($0, $1) } }
-        #expect(try rig.login().status == 204)
+        #expect(try rig.login().status == 200)
     }
 
     @Test func logoutEndsTheSession() throws {
@@ -154,7 +211,7 @@ struct WebLoginTests {
         try rig.queue.sync { try rig.web.passwordChanged(next) }
         #expect(try rig.get("/api/status", token: token).status == 401)
         #expect(try rig.login().status == 401)
-        #expect(try rig.login("another long password").status == 204)
+        #expect(try rig.login("another long password").status == 200)
     }
 
     @Test func passwordChangeOverTheSocketEndsWebSessions() throws {
@@ -174,14 +231,14 @@ struct WebLoginTests {
 
         let body = String(decoding: try JSONEncoder().encode(["password": WebRig.password]), as: UTF8.self)
         let login = try RawHTTP.request(port, "POST", "/api/login", headers: [WebRig.json], body: body)
-        #expect(login.status == 204)
-        let cookie = try #require(login.headers["set-cookie"]).prefix { $0 != ";" }
-        #expect(try RawHTTP.request(port, "GET", "/api/status", headers: ["Cookie: \(cookie)"]).status == 200)
+        #expect(login.status == 200)
+        let auth = bearer(try sessionToken(login))
+        #expect(try RawHTTP.request(port, "GET", "/api/status", headers: [auth]).status == 200)
 
         guard case .webConsole = try IPCClient(path: sock).send(.setPassword("another long password")) else {
             Issue.record("set_password failed"); return
         }
-        #expect(try RawHTTP.request(port, "GET", "/api/status", headers: ["Cookie: \(cookie)"]).status == 401)
+        #expect(try RawHTTP.request(port, "GET", "/api/status", headers: [auth]).status == 401)
     }
 
     @Test func wrongMethodIs405() throws {
@@ -244,7 +301,7 @@ struct WebCSRFTests {
         }
         #expect(try rig.post("/api/login", token: nil, body: body, headers: ["Content-Type: text/plain"]).status == 403)
         // None of those counted as a failure.
-        #expect(try rig.login().status == 204)
+        #expect(try rig.login().status == 200)
     }
 
     // Check order: size (431/413/411) → session (401) → CSRF (403) → decode (400).
@@ -256,7 +313,7 @@ struct WebCSRFTests {
         // Session ok: CSRF beats a body that would not decode.
         #expect(try rig.post("/api/command", token: token, body: "nope", headers: ["Content-Type: text/plain"]).status == 403)
         // Size beats everything.
-        let big = "POST /api/logout HTTP/1.1\r\nHost: x\r\nCookie: hm_session=\(token)\r\nContent-Type: text/plain\r\nContent-Length: 5000\r\n\r\n"
+        let big = "POST /api/logout HTTP/1.1\r\nHost: x\r\n\(bearer(token))\r\nContent-Type: text/plain\r\nContent-Length: 5000\r\n\r\n"
         #expect(RawHTTP.parse(try RawHTTP.exchange(rig.port, big))?.status == 413)
         // Login: CSRF beats decode.
         #expect(try rig.post("/api/login", token: nil, body: "nope", headers: ["Content-Type: text/plain"]).status == 403)
