@@ -10,7 +10,7 @@ signal(SIGPIPE, SIG_IGN)
 HIDSeizer.requestAccess()
 
 let agent = Agent(drivers: [
-    .display: DisplayProtection(),
+    .display: DisplayProtection(touchBar: SystemTouchBar()),
     .input: InputProtection(),
     .mic: MicProtection(),
 ], access: HIDSeizer.accessGranted)

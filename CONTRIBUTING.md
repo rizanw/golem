@@ -57,7 +57,7 @@ cd golem
 sudo ./dist/golem install
 ```
 
-`scripts/build.sh` builds a release and puts `golemd`, `golem`, `GolemAgent.app` and the launchd files in `dist/`. Run the install from your own account with `sudo`, not from a root shell: Golem remembers whoever ran `sudo` as the owner. If Golem from Homebrew is already installed, your build replaces it; run `sudo /opt/homebrew/bin/golem install` to go back. Before you go back to 0.1.0, run `golem protect input off` and check that the built-in keyboard types: 0.1.0 cannot unlock it and would reset your settings.
+`scripts/build.sh` builds a release and puts `golemd`, `golem`, `GolemAgent.app` and the launchd files in `dist/`. Run the install from your own account with `sudo`, not from a root shell: Golem remembers whoever ran `sudo` as the owner. If Golem from Homebrew is already installed, your build replaces it; run `sudo /opt/homebrew/bin/golem install` to go back. Before you go back to 0.1.0, run `golem protect input off` and `golem protect display off`, and check that the built-in keyboard types and the Touch Bar is lit: 0.1.0 can undo neither and would reset your settings.
 
 To point the CLI at a daemon you started yourself, without installing it, set `GOLEM_SOCKET` to that daemon's socket path. Before you install on your own Mac, read [What Golem changes on your Mac](docs/what-golem-changes.md).
 

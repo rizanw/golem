@@ -10,5 +10,5 @@ Golem works around a few things macOS doesn't make easy. Here is where it falls 
 - **The trackpad or Touch Bar sometimes refuses to lock.** macOS can keep hold of either one, so only the rest gets locked. `golem status` tells you when this happens.
 - **The battery guard puts the Mac to sleep.** It then wakes every 30 minutes to check, until the charger is back.
 - **Recovering unattended after a restart needs automatic login,** and FileVault doesn't allow automatic login.
-- **The display protection relies on a private Apple framework,** which a future macOS release could break.
+- **The display protection relies on private Apple frameworks,** which a future macOS release could break.
 - **On your local network the console is plain HTTP.** [Web console security](./web-console-security.md) explains what that means and how to avoid it.

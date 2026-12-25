@@ -8,7 +8,7 @@ A Mac in a drawer still has a screen that glows, keys that a closed lid presses 
 
 | Protection | What it does |
 |---|---|
-| `display` | Turns the built-in screen's brightness to 0. |
+| `display` | Turns the built-in screen's brightness to 0 and the Touch Bar off. |
 | `input` | Locks the built-in keyboard, trackpad and Touch Bar. |
 | `mic` | Mutes the built-in microphone. |
 
@@ -24,6 +24,8 @@ If your Mac has no such device, for example a Mac mini with no built-in screen, 
 ## Display
 
 Golem checks the screen every second. If anything turns the brightness back up or the lid opens, it goes dark again within about a second. When the protection ends, the screen gets its old brightness back.
+
+On a MacBook with a Touch Bar, the bar goes dark and comes back together with the screen.
 
 ## Input
 

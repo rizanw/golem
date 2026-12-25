@@ -48,7 +48,7 @@ final class DisplayServicesBacklight: Backlight {
     func lidState() -> LidState { power.lidState() }
 }
 
-/// Keeps the built-in display dark: brightness zero switches a MacBook's backlight off.
+/// Keeps the built-in display dark: brightness zero switches a MacBook's backlight off. A Touch Bar is switched off with it.
 /// External displays are never touched. A 1-second poll reports any brightness change or the panel coming
 /// back (lid opened) so the agent engages again, and finishes a restore that the closed lid held back.
 final class DisplayProtection: ProtectionDriver, @unchecked Sendable {
@@ -58,6 +58,9 @@ final class DisplayProtection: ProtectionDriver, @unchecked Sendable {
     static let dark: Float = 0.001
 
     let backlight: Backlight
+    let touchBar: TouchBarPower?
+    /// The Touch Bar did not switch off. The poll then ignores it, or it would engage again every second.
+    private var touchBarRefused = false
     private let lock = NSLock()
     /// Brightness from before engaging, as first seen; nil until the panel could be read.
     private var original: Float?
@@ -67,8 +70,9 @@ final class DisplayProtection: ProtectionDriver, @unchecked Sendable {
     private var handler: (@Sendable () -> Void)?
     private var timer: DispatchSourceTimer?
 
-    init(backlight: Backlight = DisplayServicesBacklight(), pollInterval: TimeInterval? = 1) {
+    init(backlight: Backlight = DisplayServicesBacklight(), touchBar: TouchBarPower? = nil, pollInterval: TimeInterval? = 1) {
         self.backlight = backlight
+        self.touchBar = touchBar
         if let pollInterval {
             let t = DispatchSource.makeTimerSource(queue: DispatchQueue(label: "golem-agent.display"))
             t.schedule(deadline: .now() + pollInterval, repeating: pollInterval, leeway: .milliseconds(200))
@@ -102,12 +106,19 @@ final class DisplayProtection: ProtectionDriver, @unchecked Sendable {
             }
             if original == nil { original = b }
             if b > Self.dark, !backlight.setBrightness(0) { throw SetFailed() }
+            if let touchBar, touchBar.isOn() == true, !touchBar.setOn(false) {
+                touchBarRefused = true
+                throw NothingToEngage("Touch Bar could not be turned off")
+            }
+            touchBarRefused = false
         }
     }
 
     func restore(_ s: Snapshot?) {
         lock.withLock {
             engaged = false
+            touchBarRefused = false
+            lightTouchBar()
             var value = original
             if case .display(let b)? = s { value = b }
             original = nil
@@ -118,15 +129,20 @@ final class DisplayProtection: ProtectionDriver, @unchecked Sendable {
 
     var restorePending: Bool { lock.withLock { pendingRestore != nil } }
 
+    private func lightTouchBar() {
+        if touchBar?.isOn() == false { _ = touchBar?.setOn(true) }
+    }
+
     /// One poll tick; internal for tests.
     func poll() {
         let notify: (@Sendable () -> Void)? = lock.withLock {
             if let v = pendingRestore, backlight.brightness() != nil {
                 if backlight.setBrightness(v) { pendingRestore = nil }
+                lightTouchBar()
                 return nil
             }
-            guard engaged, let b = backlight.brightness(), b > Self.dark else { return nil }
-            return handler
+            guard engaged, let b = backlight.brightness() else { return nil }
+            return b > Self.dark || (!touchBarRefused && touchBar?.isOn() == true) ? handler : nil
         }
         notify?()
     }

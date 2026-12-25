@@ -321,6 +321,18 @@ private final class FakeBacklight: Backlight {
     func lidState() -> LidState { lid }
 }
 
+private final class FakeTouchBar: TouchBarPower {
+    var on: Bool?
+    var works = true
+    init(_ on: Bool?) { self.on = on }
+    func isOn() -> Bool? { on }
+    func setOn(_ v: Bool) -> Bool {
+        guard works, on != nil else { return false }
+        on = v
+        return true
+    }
+}
+
 private final class Counter: @unchecked Sendable {
     private let lock = NSLock()
     private var n = 0
@@ -330,6 +342,54 @@ private final class Counter: @unchecked Sendable {
 
 @Suite("Display protection")
 struct DisplayProtectionTests {
+    @Test func touchBarGoesDarkWithTheScreenAndComesBack() throws {
+        let b = FakeBacklight()
+        let t = FakeTouchBar(true)
+        let d = DisplayProtection(backlight: b, touchBar: t, pollInterval: nil)
+        let calls = Counter()
+        d.observeChanges { calls.hit() }
+        try d.engage()
+        #expect(t.on == false)
+        d.poll()
+        #expect(calls.count == 0)
+        t.on = true  // lit again by macOS, while the screen stays dark
+        d.poll()
+        #expect(calls.count == 1)
+        try d.engage()
+        #expect(t.on == false)
+        d.restore(.display(brightness: 0.7))
+        #expect(t.on == true)
+        #expect(b.value == 0.7)
+    }
+
+    /// The switch outlives the agent, so a new one must light the bar from the stored snapshot.
+    @Test func newAgentLightsATouchBarLeftOff() {
+        let t = FakeTouchBar(false)
+        DisplayProtection(backlight: FakeBacklight(), touchBar: t, pollInterval: nil).restore(.display(brightness: 0.7))
+        #expect(t.on == true)
+    }
+
+    @Test func touchBarThatStaysOnIsReportedOnceAndNotRetriedByThePoll() {
+        let b = FakeBacklight()
+        let t = FakeTouchBar(true)
+        t.works = false
+        let d = DisplayProtection(backlight: b, touchBar: t, pollInterval: nil)
+        let calls = Counter()
+        d.observeChanges { calls.hit() }
+        #expect(throws: NothingToEngage("Touch Bar could not be turned off")) { try d.engage() }
+        #expect(b.value == 0)
+        d.poll()
+        #expect(calls.count == 0)
+    }
+
+    @Test func macWithoutATouchBarIsUnaffected() throws {
+        let t = FakeTouchBar(nil)
+        let d = DisplayProtection(backlight: FakeBacklight(), touchBar: t, pollInterval: nil)
+        try d.engage()
+        d.restore(nil)
+        #expect(t.on == nil)
+    }
+
     @Test func capturesEngagesAndRestores() throws {
         let b = FakeBacklight()
         let d = DisplayProtection(backlight: b, pollInterval: nil)
