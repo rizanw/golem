@@ -51,9 +51,9 @@ struct ActivityListTests {
         ])
         let expected = """
         {"age_ms":0,"at":"2027-01-15T08:00:00Z","ports":[\
-        {"holder_kind":"process","holder_name":"Remote Login","pid":140,"port":22,"protocol":"tcp","reach":"network","started_at":"2027-01-15T07:00:00Z"},\
-        {"holder_kind":"service_manager","holder_name":"macOS service manager (launchd)","pid":null,"port":5353,"protocol":"udp","reach":"local","started_at":null},\
-        {"holder_kind":"unknown","holder_name":null,"pid":null,"port":49152,"protocol":"tcp","reach":null,"started_at":null}]}
+        {"holder_kind":"process","holder_name":"Remote Login","pid":140,"port":22,"protocol":"tcp","reach":"network","started_at":"2027-01-15T07:00:00Z","web":null},\
+        {"holder_kind":"service_manager","holder_name":"macOS service manager (launchd)","pid":null,"port":5353,"protocol":"udp","reach":"local","started_at":null,"web":null},\
+        {"holder_kind":"unknown","holder_name":null,"pid":null,"port":49152,"protocol":"tcp","reach":null,"started_at":null,"web":null}]}
         """
         #expect(try json(reply) == expected)
         #expect(try WireJSON.decoder().decode(PortListReply.self, from: Data(expected.utf8)) == reply)

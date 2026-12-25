@@ -210,10 +210,12 @@ public struct PortRow: Codable, Equatable, Sendable {
     /// The longest-running process holding the port; `nil` when there is nothing to link to.
     public var pid: Int32?
     public var startedAt: Date?
+    /// Whether the port answers with a web page; `nil` when it was not asked or has not answered yet.
+    public var web: Bool?
 
     public init(
         port: UInt16, proto: PortProtocol, reach: PortReach?, holderName: String?,
-        holderKind: PortHolderKind, pid: Int32?, startedAt: Date?
+        holderKind: PortHolderKind, pid: Int32?, startedAt: Date?, web: Bool? = nil
     ) {
         self.port = port
         self.proto = proto
@@ -222,10 +224,11 @@ public struct PortRow: Codable, Equatable, Sendable {
         self.holderKind = holderKind
         self.pid = pid
         self.startedAt = startedAt
+        self.web = web
     }
 
     enum CodingKeys: String, CodingKey {
-        case port, reach, pid
+        case port, reach, pid, web
         case proto = "protocol"
         case holderName = "holder_name"
         case holderKind = "holder_kind"
@@ -241,6 +244,7 @@ public struct PortRow: Codable, Equatable, Sendable {
         try c.encode(holderKind, forKey: .holderKind)
         try c.encode(pid, forKey: .pid)
         try c.encode(startedAt, forKey: .startedAt)
+        try c.encode(web, forKey: .web)
     }
 }
 

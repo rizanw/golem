@@ -108,6 +108,33 @@ struct ActivityAPITests {
         #expect(jsonObject(r.body)["error"] as? String == "Cannot read the kernel's port table: operation not permitted")
     }
 
+    /// The first list starts the check and does not wait for it; a later one carries the answer.
+    @Test func aPortsRequestAsksAndALaterOneAnswers() async throws {
+        let asked = FakeFrontPages()
+        let clock = SharedClock()
+        let s = ActivitySampler(reader: sampleMachine(), catalog: FakeLaunchdCatalog(), clock: { clock.now }, frontPages: asked)
+        func web() async throws -> [UInt16: Bool?] {
+            let r = try WireJSON.decoder().decode(PortListReply.self, from: await ask(s, .ports).body)
+            return Dictionary(r.ports.map { ($0.port, $0.web) }, uniquingKeysWith: { a, _ in a })
+        }
+        _ = await ask(s, .processes)
+        s.queue.sync {}
+        #expect(asked.ports.isEmpty)
+
+        // The check hangs, yet lists keep coming.
+        #expect(try await web()[32400] == .some(nil))
+        clock.advance(2)
+        #expect(try await web()[32400] == .some(nil))
+        s.queue.sync {}
+        #expect(asked.ports == [32400])   // not SSH, UDP or a port of unknown reach
+
+        asked.answer(32400, true)
+        s.queue.sync {}
+        clock.advance(2)
+        #expect(try await web()[32400] == .some(true))
+        #expect(try await web()[22] == .some(nil))
+    }
+
     /// A real process started with options: neither the options nor their values reach the reply.
     @Test func noStartOptionsInAReply() async throws {
         let marker = "golem-secret-\(UUID().uuidString.prefix(8))"

@@ -15,13 +15,16 @@ final class ActivitySampler: @unchecked Sendable {
     private let catalog: LaunchdCataloging
     private let clock: () -> Date
     private let cores: Int
+    /// Finds out which ports hold a web app; `nil` asks no port.
+    private let webApps: WebAppChecker?
 
     init(reader: ProcessReading, catalog: LaunchdCataloging, clock: @escaping () -> Date = Date.init,
-         cores: Int = ProcessInfo.processInfo.activeProcessorCount) {
+         cores: Int = ProcessInfo.processInfo.activeProcessorCount, frontPages: FrontPageAsking? = nil) {
         self.reader = reader
         self.catalog = catalog
         self.clock = clock
         self.cores = max(cores, 1)
+        webApps = frontPages.map { [queue] in WebAppChecker(client: $0, queue: queue, clock: clock) }
     }
 
     /// A sample younger than this is reused, with its encoded bytes.
@@ -52,6 +55,8 @@ final class ActivitySampler: @unchecked Sendable {
                 cached = enc
             }
             done(enc.response(list, ageMs: max(0, Int((clock().timeIntervalSince(enc.at) * 1000).rounded()))))
+            // After the reply, and only for the ports list: no port is asked unless someone looks at it.
+            if list == .ports, let rows = enc.portRows { webApps?.check(rows) }
         }
     }
 
@@ -100,7 +105,11 @@ final class ActivitySampler: @unchecked Sendable {
         let ports: Result<[PortRow], ListError>
         do {
             let kernel = try reader.openPorts()
-            ports = .success(portRows(processes: procs, sockets: sockets, kernelPorts: kernel, groups: groups))
+            ports = .success(portRows(processes: procs, sockets: sockets, kernelPorts: kernel, groups: groups).map {
+                var row = $0
+                row.web = webApps?.answer(for: row)
+                return row
+            })
         } catch {
             // A partial list could make a used port look free, so none is sent.
             ports = .failure(ListError(reason: "Cannot read the kernel's port table: \(error)"))
@@ -151,6 +160,8 @@ final class ActivitySampler: @unchecked Sendable {
         var finishedAt: Date
         var processes: Body
         var ports: Body
+        /// The rows behind `ports`; `nil` when they could not be read.
+        var portRows: [PortRow]?
 
         init(_ s: Sample, finishedAt: Date) {
             at = s.at
@@ -167,6 +178,7 @@ final class ActivitySampler: @unchecked Sendable {
             }
             processes = body(s.processes)
             ports = body(s.ports)
+            portRows = try? s.ports.get()
         }
 
         /// `{"age_ms":…,"at":…,"<list>":[…]}`, keys sorted like `WireJSON.encoder()`.
