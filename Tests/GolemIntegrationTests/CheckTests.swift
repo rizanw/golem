@@ -38,15 +38,18 @@ struct CheckTests {
         #expect(r.code == 0)
         #expect(r.err == "")
         #expect(r.out == """
-        [met]    Daemon running
-        [met]    Agent running
-        [met]    Input Monitoring granted
-        [met]    Supported platform
-        [met]    Automatic login user is the owner
-        [met]    Versions match
+        🗿 Ready
+           Nothing to fix
 
-        Warnings:
-          ! \(Readiness.cannotRecoverWarning)
+          ✓ Daemon running
+          ✓ Agent running
+          ✓ Input Monitoring granted
+          ✓ Supported platform
+          ✓ Automatic login user is the owner
+          ✓ Versions match
+
+          Warnings
+            ! \(Readiness.cannotRecoverWarning)
         """)
     }
 
@@ -59,24 +62,27 @@ struct CheckTests {
         let platform = readiness(facts).items[3]
         guard case .cannotBeMet(let reason) = platform.state else { Issue.record("expected cannotBeMet"); return }
         #expect(r.out == """
-        [unmet]  Daemon running
-                 Run `sudo golem install` to load the daemon (xyz.rzndwb.golem.daemon).
-                 Needs: Remote Login (SSH) only
-        [unmet]  Agent running
-                 Log in as the owner so launchd starts the agent (xyz.rzndwb.golem.agent).
-                 Needs: Remote Login (SSH) only
-        [unknown] Input Monitoring granted
-                 Unknown: \(Readiness.grantUnknownReason)
-        [cannot] Supported platform
-                 Cannot be met on this Mac: \(reason)
-        [unmet]  Automatic login user is the owner
-                 Set automatic login to the owner: `sudo sysadminctl -autologin set -userName <owner>`.
-                 Needs: Remote Login (SSH) only
-        [met]    Versions match
+        🗿 Not ready
+           3 things to fix
 
-        Warnings:
-          ! \(Readiness.manualPowerOnWarning)
-          ! \(Readiness.diskReadableWarning)
+          ▲ Daemon running
+              Run `sudo golem install` to load the daemon (xyz.rzndwb.golem.daemon).
+              Needs: Remote Login (SSH) only
+          ▲ Agent running
+              Log in as the owner so launchd starts the agent (xyz.rzndwb.golem.agent).
+              Needs: Remote Login (SSH) only
+          ? Input Monitoring granted
+              Unknown: \(Readiness.grantUnknownReason)
+          - Supported platform
+              Cannot be met on this Mac: \(reason)
+          ▲ Automatic login user is the owner
+              Set automatic login to the owner: `sudo sysadminctl -autologin set -userName <owner>`.
+              Needs: Remote Login (SSH) only
+          ✓ Versions match
+
+          Warnings
+            ! \(Readiness.manualPowerOnWarning)
+            ! \(Readiness.diskReadableWarning)
         """)
     }
 
@@ -86,7 +92,7 @@ struct CheckTests {
                           autorestartSupported: true, powerAttachStart: false, versions: readyFacts.versions)
         let r = check(facts: { _ in facts })
         #expect(r.code == 0)
-        #expect(r.out.contains("[cannot] Supported platform"))
+        #expect(r.out.contains("  - Supported platform"))
     }
 
     @Test func jsonListsEveryItemWithExplicitNulls() throws {
@@ -121,8 +127,8 @@ struct CheckTests {
         })
         #expect(r.code == 1)
         #expect(r.err == "")
-        #expect(r.out.hasPrefix("[unmet]  Daemon running"))
-        #expect(r.out.contains("[unmet]  Agent running"))
+        #expect(r.out.contains("  ▲ Daemon running"))
+        #expect(r.out.contains("  ▲ Agent running"))
     }
 
     @Test func liveProbesRunWithTheDaemonDown() {

@@ -14,7 +14,7 @@ A home server has to come back by itself after a power cut or a restart, with no
 
 ## What needs the owner logged in
 
-The [protections](./protections.md) run in the agent, which starts only when the owner logs in. Until then, `golem status` shows them as `not applied (no agent connected)`. To have them back without anyone at the Mac, turn on automatic login for the owner in System Settings > Users & Groups.
+The [protections](./protections.md) run in the agent, which starts only when the owner logs in. Until then, `golem status` marks them with `▲` and `no agent connected`. To have them back without anyone at the Mac, turn on automatic login for the owner in System Settings > Users & Groups.
 
 ## FileVault or automatic login
 

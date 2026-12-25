@@ -39,14 +39,14 @@ Mic mutes the built-in microphone, or sets its input volume to 0 when it can't b
 
 `golem status` shows one line per protection:
 
-| Status | Meaning |
+| Line | Meaning |
 |---|---|
-| `disabled` | You turned this protection off. |
-| `enabled, inactive` | It will act once headless mode is on. |
-| `enabled, active` | It is working. A note in brackets may add detail, such as `lid closed, built-in display off`. |
-| `enabled, active, not applied (…)` | It should be working but isn't. The reason is in brackets. |
+| `✓ display` | It is working. A note may add detail, such as `lid closed, built-in display off`. |
+| `▲ display` | It should be working but isn't. The reason is next to it. |
+| `- display  waiting for headless mode` | It will act once headless mode is on. |
+| `- display  off` | You turned this protection off. |
 
-The reasons you're most likely to see for `not applied`:
+The reasons you're most likely to see next to `▲`:
 
 - `no agent connected`: the agent isn't running, usually because the owner isn't logged in. See [Running unattended](./running-unattended.md).
 - `permission missing, run golem check`: Input Monitoring hasn't been granted.

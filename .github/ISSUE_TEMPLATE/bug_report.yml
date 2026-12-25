@@ -26,7 +26,7 @@ body:
     id: status
     attributes:
       label: Output of `golem status`
-      description: The heartbeat URL is shown as its host only, so this is safe to paste.
+      description: Replace your Mac's name and addresses first. The heartbeat URL is shown as its host only.
       render: text
   - type: input
     id: environment

@@ -52,7 +52,7 @@ private final class EndToEndRig {
     }
 
     func heartbeatLine() -> String? {
-        run("status").out.split(separator: "\n").map(String.init).first { $0.hasPrefix("Heartbeat:") }
+        run("status").out.split(separator: "\n").map(String.init).first { $0.hasPrefix("  Heartbeat:") }
     }
 }
 
@@ -140,7 +140,7 @@ struct HeartbeatEndToEndTests {
         let test = rig.run("heartbeat", "test")
         #expect(test.code == 1)
         #expect(test.err == "HTTP 404")
-        #expect(rig.heartbeatLine() == "Heartbeat:             on (127.0.0.1) · no success yet")
+        #expect(rig.heartbeatLine() == "  Heartbeat:        on (127.0.0.1), no success yet")
         // Headless mode commands still answer after failed sends.
         #expect(rig.run("status").code == 0)
     }
